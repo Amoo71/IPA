@@ -20,3 +20,6 @@ lto = "thin"
 codegen-units = 1
 strip = "debuginfo"
 panic = "unwind"
+
+[patch.crates-io]
+librespot-core = { path = "vendor/librespot-core" }
