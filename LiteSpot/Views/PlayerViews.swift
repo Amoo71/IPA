@@ -168,7 +168,8 @@ struct PlayerView: View {
             .font(.title3)
             .buttonStyle(.plain)
 
-            if let d = player.state?.device, d.supportsVolume != false, let v = d.volumePercent {
+            // On this iPhone the hardware volume buttons control loudness; the slider is for remote devices.
+            if !player.isLocal, let d = player.state?.device, d.supportsVolume != false, let v = d.volumePercent {
                 HStack(spacing: 10) {
                     Image(systemName: "speaker.fill").foregroundStyle(.secondary)
                     Slider(value: Binding(get: { volume ?? Double(v) }, set: { volume = $0 }), in: 0...100) { editing in

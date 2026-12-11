@@ -8,11 +8,11 @@ publish = false
 crate-type = ["staticlib", "rlib"]
 
 [dependencies]
-librespot-core = "0.8.0"
-librespot-playback = { version = "0.8.0", default-features = false, features = ["native-tls"] }
-librespot-connect = "0.8.0"
+librespot-core = { path = "vendor/librespot/core" }
+librespot-playback = { path = "vendor/librespot/playback", default-features = false, features = ["native-tls"] }
+librespot-connect = { path = "vendor/librespot/connect" }
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "macros"] }
-log = "0.4"
+log = { version = "0.4", features = ["std"] }
 
 [profile.release]
 opt-level = 3
@@ -20,6 +20,3 @@ lto = "thin"
 codegen-units = 1
 strip = "debuginfo"
 panic = "unwind"
-
-[patch.crates-io]
-librespot-core = { path = "vendor/librespot-core" }

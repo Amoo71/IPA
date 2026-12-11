@@ -144,6 +144,9 @@ final class PlayerStore {
                 pending = action
                 openDevices()
             }
+        } catch let e as APIError where e.message.localizedCaseInsensitiveContains("restriction") {
+            // Spotify refuses commands that don't fit the current state (e.g. pause while loading): just resync.
+            await refresh()
         } catch let e as APIError where e.status == 403 {
             lastError = "Spotify hat den Befehl abgelehnt: \(e.message)"
         } catch {

@@ -134,6 +134,12 @@ final class Engine {
         onEvent?(kind)
     }
 
+    func copyLog() -> String {
+        guard let p = ls_copy_log() else { return "" }
+        defer { ls_free_string(p) }
+        return String(cString: p)
+    }
+
     // MARK: Direct control (instant, works from the lock screen)
 
     func playPause() { _ = ls_play_pause() }

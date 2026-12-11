@@ -10,6 +10,7 @@ void ls_stop(void);
 int32_t ls_status(void);
 char *ls_copy_error(void);
 char *ls_copy_device_id(void);
+char *ls_copy_log(void);
 void ls_free_string(char *s);
 bool ls_has_credentials(const char *cache_dir);
 void ls_logout(const char *cache_dir);

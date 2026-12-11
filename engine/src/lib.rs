@@ -118,6 +118,51 @@ pub unsafe extern "C" fn ls_render(left: *mut f32, right: *mut f32, frames: u32)
     filled as u32
 }
 
+// MARK: - Log capture (last 600 lines, viewable/shareable in the app)
+
+static LOG: LazyLock<Mutex<VecDeque<String>>> = LazyLock::new(|| Mutex::new(VecDeque::with_capacity(600)));
+
+struct RingLogger;
+
+impl log::Log for RingLogger {
+    fn enabled(&self, m: &log::Metadata) -> bool {
+        m.target().starts_with("librespot") || m.target().starts_with("litespot") || m.level() <= log::Level::Warn
+    }
+    fn log(&self, r: &log::Record) {
+        if !self.enabled(r.metadata()) {
+            return;
+        }
+        let t = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() % 86_400)
+            .unwrap_or(0);
+        let line = format!(
+            "{:02}:{:02}:{:02} {} {}: {}",
+            t / 3600, (t / 60) % 60, t % 60, r.level(), r.target(), r.args()
+        );
+        let mut q = LOG.lock().unwrap();
+        if q.len() >= 600 {
+            q.pop_front();
+        }
+        q.push_back(line);
+    }
+    fn flush(&self) {}
+}
+
+fn init_logging() {
+    static ONCE: OnceLock<()> = OnceLock::new();
+    ONCE.get_or_init(|| {
+        let _ = log::set_logger(&RingLogger);
+        log::set_max_level(log::LevelFilter::Debug);
+    });
+}
+
+#[no_mangle]
+pub extern "C" fn ls_copy_log() -> *mut c_char {
+    let q = LOG.lock().unwrap();
+    to_c(q.iter().cloned().collect::<Vec<_>>().join("\n").replace('\0', ""))
+}
+
 /// kind: 0 ready, 1 playing, 2 paused, 3 stopped, 4 end of track, 5 loading,
 ///       6 unavailable, 7 position changed, 8 volume, 9 error, 10 session lost,
 ///       11 audio output start, 12 audio output stop
@@ -239,7 +284,10 @@ async fn run(dir: PathBuf, name: String, token: String, bitrate: i32, gen: u64) 
                 PlayerEvent::Stopped { .. } => (3, 0),
                 PlayerEvent::EndOfTrack { .. } => (4, 0),
                 PlayerEvent::Loading { position_ms, .. } => (5, position_ms),
-                PlayerEvent::Unavailable { .. } => (6, 0),
+                PlayerEvent::Unavailable { track_id, .. } => {
+                    log::warn!(target: "litespot", "track unavailable: {track_id:?}");
+                    (6, 0)
+                }
                 PlayerEvent::Seeked { position_ms, .. } => (7, position_ms),
                 PlayerEvent::PositionCorrection { position_ms, .. } => (7, position_ms),
                 PlayerEvent::VolumeChanged { .. } => (8, 0),
@@ -277,6 +325,8 @@ pub unsafe extern "C" fn ls_start(
     let name = cstr(device_name);
     let token = cstr(access_token);
     let _ = std::fs::create_dir_all(&dir);
+    init_logging();
+    log::info!(target: "litespot", "start engine, bitrate {bitrate}, token {}", if token.is_empty() { "cached" } else { "fresh" });
 
     ls_stop();
     let gen = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
@@ -285,6 +335,7 @@ pub unsafe extern "C" fn ls_start(
 
     runtime().spawn(async move {
         if let Err(e) = run(dir, name, token, bitrate, gen).await {
+            log::error!(target: "litespot", "engine stopped: {e}");
             if GENERATION.load(Ordering::SeqCst) == gen {
                 set_error(e.to_string());
             }

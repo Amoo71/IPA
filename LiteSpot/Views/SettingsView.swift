@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct EngineCard: View {
     @Environment(PlayerStore.self) private var player
@@ -67,6 +68,10 @@ struct SettingsView: View {
                     Text("Die eingebaute Engine meldet dein iPhone als Spotify-Connect-Gerät „\(Engine.deviceName)“ an und spielt die Musik selbst ab. Bereits gehörte Songs werden lokal zwischengespeichert (max. 1 GB), damit Wiederholungen keinen Akku fürs Netz kosten.")
                 }
 
+                Section {
+                    NavigationLink("Engine-Log anzeigen") { EngineLogView() }
+                }
+
                 Section("Audioqualität") {
                     Picker("Qualität", selection: $engine.quality) {
                         ForEach(Engine.Quality.allCases) { Text($0.label).tag($0) }
@@ -100,5 +105,33 @@ struct SettingsView: View {
         case .ready: Label("Bereit", systemImage: "checkmark.circle.fill").foregroundStyle(Color.brand)
         case .error: Label("Fehler", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
         }
+    }
+}
+
+struct EngineLogView: View {
+    @Environment(PlayerStore.self) private var player
+    @State private var text = ""
+
+    var body: some View {
+        ScrollView {
+            Text(text.isEmpty ? "Noch keine Einträge." : text)
+                .font(.caption2.monospaced())
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+        }
+        .navigationTitle("Engine-Log")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { UIPasteboard.general.string = text } label: { Image(systemName: "doc.on.doc") }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                ShareLink(item: text) { Image(systemName: "square.and.arrow.up") }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { text = player.engine.copyLog() } label: { Image(systemName: "arrow.clockwise") }
+            }
+        }
+        .onAppear { text = player.engine.copyLog() }
     }
 }
