@@ -11,7 +11,10 @@ pub(crate) const IOS_CLIENT_ID: &str = "58bd3c95768941ea9eb4350aaa033eb3";
 // android or ios needs to be mocked, the `os_version` has to be set to a valid version.
 // Otherwise, client-token or login5 requests will fail with a generic invalid-credential error.
 /// See [std::env::consts::OS]
-pub const OS: &str = std::env::consts::OS;
+// LiteSpot: Spotify's access points reject iOS-platform logins made with a Keymaster
+// token ("TryAnotherAP"), the same issue upstream works around for Android. Identify as
+// Linux (ARM) like librespot on a Raspberry Pi, which uses the Keymaster flow end to end.
+pub const OS: &str = if cfg!(target_os = "ios") { "linux" } else { std::env::consts::OS };
 
 // valid versions for some os:
 // 'android': 30
