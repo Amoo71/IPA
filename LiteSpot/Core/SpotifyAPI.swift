@@ -35,7 +35,13 @@ final class SpotifyAPI {
         return URLSession(configuration: cfg)
     }()
 
+    /// Small response cache (60 s) + request de-duplication: fewer requests, less radio time, no 429 bursts.
+    @ObservationIgnored private var cache: [URL: (at: Date, data: Data)] = [:]
+    @ObservationIgnored private var inflight: [URL: Task<Data, Error>] = [:]
+
     init(auth: AuthManager) { self.auth = auth }
+
+    func clearCache() { cache.removeAll() }
 
     // MARK: Core
 
@@ -63,10 +69,22 @@ final class SpotifyAPI {
             auth.invalidateAccessToken()
             return try await raw(method, url, body: body, retried: true)
         }
-        if status == 429 && !retried {
-            let wait = Double((resp as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After") ?? "1") ?? 1
-            try await Task.sleep(for: .seconds(min(wait, 5)))
-            return try await raw(method, url, body: body, retried: true)
+        if status == 429 {
+            let wait = Int((resp as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 2
+            let env = try? JSONDecoder().decode(ErrorEnvelope.self, from: data)
+            if !retried && wait <= 6 {
+                try await Task.sleep(for: .seconds(Double(max(wait, 1))))
+                return try await raw(method, url, body: body, retried: true)
+            }
+            let msg: String
+            if env?.error.reason != nil {
+                msg = "Kontingent deiner Developer-App ist erreicht. Versuch es später nochmal."
+            } else if auth.usingSharedWebClient {
+                msg = "Spotify drosselt die gemeinsame Kennung (429). Richte in den Einstellungen deine eigene Client ID ein."
+            } else {
+                msg = "Spotify drosselt gerade (429). In \(wait) s nochmal versuchen."
+            }
+            throw APIError(status: 429, message: msg, reason: env?.error.reason)
         }
         if status >= 400 {
             let env = try? JSONDecoder().decode(ErrorEnvelope.self, from: data)
@@ -87,7 +105,18 @@ final class SpotifyAPI {
     }
 
     func get<T: Decodable>(url: URL) async throws -> T {
-        let (data, _) = try await raw("GET", url)
+        if let hit = cache[url], Date().timeIntervalSince(hit.at) < 60 {
+            return try decoder.decode(T.self, from: hit.data)
+        }
+        if let running = inflight[url] {
+            return try decoder.decode(T.self, from: try await running.value)
+        }
+        let task = Task { try await self.raw("GET", url).0 }
+        inflight[url] = task
+        defer { inflight[url] = nil }
+        let data = try await task.value
+        cache[url] = (Date(), data)
+        if cache.count > 200 { cache = cache.filter { Date().timeIntervalSince($0.value.at) < 60 } }
         return try decoder.decode(T.self, from: data)
     }
 
@@ -147,14 +176,20 @@ final class SpotifyAPI {
     // MARK: Liked songs
 
     func isSaved(trackID: String) async throws -> Bool {
-        let r: [Bool] = try await get("me/tracks/contains", ["ids": trackID])
-        return r.first ?? false
+        do {
+            let r: [Bool] = try await get("me/tracks/contains", ["ids": trackID])
+            return r.first ?? false
+        } catch let e as APIError where [400, 403, 404, 410].contains(e.status) {
+            let r: [Bool] = try await get("me/library/contains", ["uris": "spotify:track:\(trackID)"])
+            return r.first ?? false
+        }
     }
 
     func setSaved(trackID: String, _ saved: Bool) async throws {
+        defer { clearCache() }
         do {
             try await send(saved ? "PUT" : "DELETE", "me/tracks", ["ids": trackID])
-        } catch let e as APIError where e.status == 404 || e.status == 403 {
+        } catch let e as APIError where [400, 403, 404, 410].contains(e.status) {
             try await send(saved ? "PUT" : "DELETE", "me/library", ["uris": "spotify:track:\(trackID)"])
         }
     }

@@ -13,6 +13,7 @@ extension View {
             self.scrollContentBackground(.hidden)
                 .background(Color.clear)
                 .containerBackground(.clear, for: .navigation)
+                .reportsScroll()
         } else {
             self.scrollContentBackground(.hidden)
                 .background(Color.clear)

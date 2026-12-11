@@ -17,10 +17,12 @@ struct LiteSpotApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if auth.isLoggedIn {
-                    RootView()
-                } else {
+                if !auth.isLoggedIn {
                     LoginView()
+                } else if !auth.hasWebClient && !auth.webSetupSkipped {
+                    WebSetupView()
+                } else {
+                    RootView()
                 }
             }
             .environment(auth)

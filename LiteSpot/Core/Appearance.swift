@@ -105,6 +105,7 @@ final class Appearance {
     var nav: NavStyle
     var accent: AccentChoice
     var showLabels: Bool
+    var autoHideBar: Bool
     var intensity: Double
     var pauseInLowPower: Bool
 
@@ -114,12 +115,13 @@ final class Appearance {
         nav = NavStyle(rawValue: d.string(forKey: "ap.nav") ?? "") ?? .floating
         accent = AccentChoice(rawValue: d.string(forKey: "ap.accent") ?? "") ?? .mint
         showLabels = d.object(forKey: "ap.labels") as? Bool ?? true
+        autoHideBar = d.object(forKey: "ap.autohide") as? Bool ?? true
         intensity = d.object(forKey: "ap.intensity") as? Double ?? 1.0
         pauseInLowPower = d.object(forKey: "ap.lowpower") as? Bool ?? true
     }
 
     /// Changes whenever any setting changes (used to trigger saving).
-    var signature: String { "\(theme.rawValue)|\(nav.rawValue)|\(accent.rawValue)|\(showLabels)|\(intensity)|\(pauseInLowPower)" }
+    var signature: String { "\(theme.rawValue)|\(nav.rawValue)|\(accent.rawValue)|\(showLabels)|\(autoHideBar)|\(intensity)|\(pauseInLowPower)" }
 
     func save() {
         let d = UserDefaults.standard
@@ -127,6 +129,7 @@ final class Appearance {
         d.set(nav.rawValue, forKey: "ap.nav")
         d.set(accent.rawValue, forKey: "ap.accent")
         d.set(showLabels, forKey: "ap.labels")
+        d.set(autoHideBar, forKey: "ap.autohide")
         d.set(intensity, forKey: "ap.intensity")
         d.set(pauseInLowPower, forKey: "ap.lowpower")
     }

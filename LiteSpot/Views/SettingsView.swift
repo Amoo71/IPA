@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Environment(SpotifyAPI.self) private var api
     @Environment(\.dismiss) private var dismiss
     @State private var user: SUser?
+    @State private var showWebSetup = false
 
     var body: some View {
         @Bindable var look = Appearance.shared
@@ -62,6 +63,7 @@ struct SettingsView: View {
                         }
                     }
                     Toggle("Beschriftungen anzeigen", isOn: $look.showLabels)
+                    Toggle("Beim Scrollen automatisch einziehen", isOn: $look.autoHideBar)
                 } header: {
                     Text("Navigation")
                 }
@@ -85,6 +87,18 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    LabeledContent("Verbindung", value: auth.hasWebClient ? "Eigene Client ID" : "Gemeinsam (kann drosseln)")
+                    Button(auth.hasWebClient ? "Client ID ändern" : "Eigene Client ID einrichten") { showWebSetup = true }
+                    if auth.hasWebClient {
+                        Button("Eigene Client ID trennen", role: .destructive) { auth.disconnectWebClient(); api.clearCache() }
+                    }
+                } header: {
+                    Text("Startseite, Suche & Bibliothek")
+                } footer: {
+                    Text("Spotify drosselt die gemeinsame Kennung stark (Fehler 429). Mit deiner eigenen Client ID hast du ein eigenes Kontingent.")
+                }
+
+                Section {
                     if let name = user?.displayName { LabeledContent("Angemeldet als", value: name) }
                     Button("Abmelden", role: .destructive) {
                         player.engine.logout()
@@ -101,6 +115,7 @@ struct SettingsView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
             }
             .task { user = try? await api.me() }
+            .sheet(isPresented: $showWebSetup) { WebSetupView(asSheet: true) }
             .onChange(of: look.signature) { _, _ in look.save() }
         }
         .tint(Color.brand)

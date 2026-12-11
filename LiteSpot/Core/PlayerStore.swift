@@ -49,7 +49,7 @@ final class PlayerStore {
             // already on its way
         } else if engine.hasCredentials {
             engine.ensureRunning()
-        } else if let token = try? await api.auth.validToken() {
+        } else if let token = try? await api.auth.engineToken() {
             engine.start(token: token)
         }
         if userID == nil { userID = try? await api.me().id }
@@ -96,7 +96,7 @@ final class PlayerStore {
             if case .error(let msg) = engine.status, !retriedWithFreshToken,
                msg.localizedCaseInsensitiveContains("credential") || msg.localizedCaseInsensitiveContains("auth") {
                 retriedWithFreshToken = true
-                Task { if let t = try? await api.auth.validToken() { engine.start(token: t) } }
+                Task { if let t = try? await api.auth.engineToken() { engine.start(token: t) } }
             }
         case 10:
             // Connection dropped (e.g. after the app was suspended): reconnect quietly.

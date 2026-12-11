@@ -63,8 +63,12 @@ struct SearchView: View {
         .listStyle(.plain)
         .screenBackground()
         .navigationTitle("Suche")
-        .searchable(text: $query, prompt: "Songs, Artists, Alben")
-        .autocorrectionDisabled()
+        // Own glass search field pinned to the top, so it never ends up under the bottom bar.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            GlassSearchField(text: $query)
+                .padding(.horizontal)
+                .padding(.bottom, 8)
+        }
         .overlay {
             if query.isEmpty {
                 ContentUnavailableView("Was willst du hören?", systemImage: "magnifyingglass", description: Text("Suche nach Songs, Artists, Alben und Playlists."))
@@ -85,5 +89,54 @@ struct SearchView: View {
                 self.error = error.localizedDescription
             }
         }
+    }
+}
+
+
+// MARK: - Liquid Glass search field
+
+struct GlassSearchField: View {
+    @Binding var text: String
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(focused ? Color.brand : .secondary)
+                    .symbolEffect(.bounce, value: focused)
+                TextField("Songs, Artists, Alben", text: $text)
+                    .focused($focused)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                if !text.isEmpty {
+                    Button { withAnimation(ChromeState.spring) { text = "" } } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(BubbleButtonStyle())
+                    .transition(.scale.combined(with: .opacity))
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 46)
+            .glass(Capsule(), interactive: true)
+            .contentShape(Capsule())
+            .onTapGesture { focused = true }
+
+            if focused {
+                Button("Abbrechen") {
+                    withAnimation(ChromeState.spring) {
+                        text = ""
+                        focused = false
+                    }
+                }
+                .font(.subheadline.weight(.semibold))
+                .buttonStyle(BubbleButtonStyle())
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+        .animation(ChromeState.spring, value: focused)
+        .animation(ChromeState.spring, value: text.isEmpty)
     }
 }
