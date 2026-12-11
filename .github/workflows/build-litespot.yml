@@ -62,6 +62,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
             2>&1 | tee xcodebuild.log | grep -E "error:|ld: |Undefined|BUILD|ARCHIVE" || true
           test -d "$PWD/build/LiteSpot.xcarchive/Products/Applications/LiteSpot.app"
 
@@ -76,10 +77,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -eu
+          # Unique release per build (stable download, no overwrite race) ...
+          TAG="litespot-b${GITHUB_RUN_NUMBER}"
+          FILE="build/LiteSpot-b${GITHUB_RUN_NUMBER}.ipa"
+          cp build/LiteSpot.ipa "$FILE"
+          gh release create "$TAG" "$FILE" --title "LiteSpot Build ${GITHUB_RUN_NUMBER}" \
+            --notes "Unsigniertes LiteSpot-IPA für LiveContainer. Commit ${GITHUB_SHA}" --target "$GITHUB_SHA" --latest=false
+          # ... and the always-latest link.
           gh release view litespot-latest >/dev/null 2>&1 || \
             gh release create litespot-latest --title "LiteSpot (latest build)" \
               --notes "Unsigniertes LiteSpot-IPA für LiveContainer / Sideloading." --target "$GITHUB_SHA" --latest=false
           gh release upload litespot-latest build/LiteSpot.ipa --clobber
+          echo "Download: https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/LiteSpot-b${GITHUB_RUN_NUMBER}.ipa"
 
       - name: Upload log on failure
         if: failure()
