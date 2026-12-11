@@ -203,3 +203,29 @@ extension Array {
         return filter { seen.insert(key($0)).inserted }
     }
 }
+
+// MARK: - Now playing (straight from the engine, no Web API)
+
+struct NowTrack: Equatable {
+    let uri: String
+    let name: String
+    let artists: [String]
+    let album: String
+    let coverURL: URL?
+    let durationMs: Int
+
+    var artistLine: String { artists.joined(separator: ", ") }
+    var trackID: String? { uri.hasPrefix("spotify:track:") ? String(uri.dropFirst("spotify:track:".count)) : nil }
+
+    init?(json: String) {
+        guard let data = json.data(using: .utf8),
+              let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let uri = o["uri"] as? String else { return nil }
+        self.uri = uri
+        name = o["name"] as? String ?? ""
+        artists = o["artists"] as? [String] ?? []
+        album = o["album"] as? String ?? ""
+        coverURL = (o["cover"] as? String).flatMap { $0.isEmpty ? nil : URL(string: $0) }
+        durationMs = (o["duration_ms"] as? NSNumber)?.intValue ?? 0
+    }
+}

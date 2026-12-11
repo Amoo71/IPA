@@ -2,254 +2,226 @@ import Foundation
 import Observation
 import UIKit
 
-/// Holds the playback state.
-/// - Built-in engine active: event driven (refresh on every engine event) + a slow 15 s safety poll.
-/// - Other device: polls 3 s while playing, 10 s while paused.
-/// - Nothing at all while the app is in the background and the engine isn't playing.
+/// Playback state, driven entirely by the built-in engine's events.
+/// No polling, no Web API round trips for play/pause/skip – everything is instant.
 @MainActor
 @Observable
 final class PlayerStore {
-    enum RemoteAction { case play, pause, toggle, next, previous, seek(Int) }
+    var track: NowTrack?
+    var isPlaying = false
+    var isLoading = false
+    var shuffle = false
+    var repeatMode = 0          // 0 off, 1 context, 2 track
+    var isLiked: Bool?
+    var toast: String?
+    var userID: String?
 
-    var state: PlaybackState?
-    var fetchedAt = Date()
-    var devices: [SDevice] = []
-    var showDevices = false
-    var lastError: String?
+    @ObservationIgnored private(set) var positionMs = 0
+    @ObservationIgnored private(set) var positionAt = Date()
+    /// Bumped when the position jumps (seek/new track) so progress views can resync.
+    var positionEpoch = 0
 
-    @ObservationIgnored private let api: SpotifyAPI
-    @ObservationIgnored private var pollTask: Task<Void, Never>?
-    @ObservationIgnored private var pending: ((String?) async throws -> Void)?
     @ObservationIgnored let engine = Engine.shared
-
-    @ObservationIgnored private var refreshTask: Task<Void, Never>?
+    @ObservationIgnored private let api: SpotifyAPI
+    @ObservationIgnored private var pending: (() -> Bool)?
+    @ObservationIgnored private var toastTask: Task<Void, Never>?
+    @ObservationIgnored private var retriedWithFreshToken = false
 
     init(api: SpotifyAPI) {
         self.api = api
+        engine.onEvent = { [weak self] kind, value, json in self?.handle(kind: kind, value: value, json: json) }
         NowPlaying.shared.configure(player: self)
-        engine.onEvent = { [weak self] kind in
-            Task { @MainActor in await self?.engineEvent(kind: kind) }
-        }
     }
 
-    var track: STrack? { state?.item }
-    var isPlaying: Bool { state?.isPlaying ?? false }
-
-    /// True when the active Spotify Connect device is the built-in engine on this iPhone.
-    var isLocal: Bool { isLocalDevice(state?.device) }
+    var likedSongsContext: String? { userID.map { "spotify:user:\($0):collection" } }
 
     func progress(at date: Date) -> Int {
-        guard let s = state else { return 0 }
-        guard s.isPlaying else { return s.progressMs }
-        let p = s.progressMs + Int(date.timeIntervalSince(fetchedAt) * 1000)
-        return min(p, s.item?.durationMs ?? p)
+        guard isPlaying else { return positionMs }
+        let p = positionMs + Int(date.timeIntervalSince(positionAt) * 1000)
+        return min(p, track?.durationMs ?? p)
     }
 
-    // MARK: Polling / events
+    // MARK: Engine bootstrap
 
-    func startPolling() {
-        guard pollTask == nil, api.auth.isLoggedIn else { return }
-        pollTask = Task { [weak self] in
-            while !Task.isCancelled {
-                guard let self else { return }
-                await self.refresh()
-                var delay: Double = self.isLocal ? 15 : (self.isPlaying ? 3 : 10)
-                if !self.isLocal, let s = self.state, s.isPlaying, let d = s.item?.durationMs {
-                    let left = Double(d - self.progress(at: Date())) / 1000
-                    if left > 0 { delay = min(delay, left + 0.4) }
+    /// Starts the engine; if it has no stored credentials yet, uses the login token once.
+    func bootstrap() async {
+        if engine.isConnecting {
+            // already on its way
+        } else if engine.hasCredentials {
+            engine.ensureRunning()
+        } else if let token = try? await api.auth.validToken() {
+            engine.start(token: token)
+        }
+        if userID == nil { userID = try? await api.me().id }
+    }
+
+    // MARK: Events
+
+    private func setPosition(_ ms: UInt32) {
+        positionMs = Int(ms)
+        positionAt = Date()
+        positionEpoch &+= 1
+    }
+
+    private func handle(kind: Int32, value: UInt32, json: String?) {
+        switch kind {
+        case 0:
+            retriedWithFreshToken = false
+            if let name = engine.username, !name.isEmpty { userID = name }
+            if let action = pending {
+                pending = nil
+                if !action() { showToast("Abspielen fehlgeschlagen") }
+            }
+        case 1:
+            isPlaying = true
+            isLoading = false
+            setPosition(value)
+        case 2:
+            isPlaying = false
+            isLoading = false
+            setPosition(value)
+        case 3:
+            isPlaying = false
+            isLoading = false
+        case 5:
+            isLoading = true
+            setPosition(value)
+        case 6:
+            showToast("Song nicht verfügbar – übersprungen")
+        case 7:
+            setPosition(value)
+        case 9:
+            isLoading = false
+            // Stored credentials rejected? Try once with a fresh login token.
+            if case .error(let msg) = engine.status, !retriedWithFreshToken,
+               msg.localizedCaseInsensitiveContains("credential") || msg.localizedCaseInsensitiveContains("auth") {
+                retriedWithFreshToken = true
+                Task { if let t = try? await api.auth.validToken() { engine.start(token: t) } }
+            }
+        case 10:
+            // Connection dropped (e.g. after the app was suspended): reconnect quietly.
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                if UIApplication.shared.applicationState == .active { engine.ensureRunning() }
+            }
+        case 13:
+            if let t = json.flatMap(NowTrack.init(json:)) {
+                let changed = t.uri != track?.uri
+                track = t
+                if changed {
+                    isLiked = nil
+                    Task { await refreshLiked() }
                 }
-                try? await Task.sleep(for: .seconds(delay))
             }
+        case 14:
+            shuffle = value == 1
+        case 15:
+            repeatMode = Int(value)
+        default:
+            break
         }
-    }
-
-    func stopPolling() {
-        pollTask?.cancel()
-        pollTask = nil
-    }
-
-    /// Called whenever the engine reports something (play, pause, next track, ...).
-    /// Play/pause/position are applied instantly from the engine; the Web API is only asked
-    /// (debounced) for metadata such as the new track.
-    func engineEvent(kind: Int32) async {
-        if kind == 0, state?.device == nil {
-            if let id = engine.deviceID { try? await api.transfer(to: id, play: false) }
-        }
-        if isLocal, var s = state, [1, 2, 3, 5, 7].contains(kind) {
-            s.isPlaying = engine.localPlaying
-            s.progressMs = engine.localProgress()
-            state = s
-            fetchedAt = Date()
-            NowPlaying.shared.update(state: state, fetchedAt: fetchedAt, local: true)
-        }
-        guard [0, 1, 4, 5, 6, 10].contains(kind) else { return } // only track changes need the API
-        refreshTask?.cancel()
-        refreshTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(500))
-            guard !Task.isCancelled else { return }
-            await self?.refresh()
-            // Spotify's API sometimes still reports the previous track: check once more.
-            try? await Task.sleep(for: .milliseconds(1500))
-            guard !Task.isCancelled else { return }
-            await self?.refresh()
-        }
-    }
-
-    func refresh() async {
-        do {
-            var s = try await api.playbackState()
-            if var st = s, isLocalDevice(st.device) {
-                st.isPlaying = engine.localPlaying
-                st.progressMs = engine.localProgress()
-                s = st
-            }
-            state = s
-            fetchedAt = Date()
-        } catch {}
-        NowPlaying.shared.update(state: state, fetchedAt: fetchedAt, local: isLocal)
-    }
-
-    private func isLocalDevice(_ d: SDevice?) -> Bool {
-        guard let d else { return false }
-        if let id = engine.deviceID, d.id == id { return true }
-        return d.name == Engine.deviceName
-    }
-
-    func loadDevices() async {
-        do { devices = try await api.devices() } catch { lastError = error.localizedDescription }
-    }
-
-    func openDevices() {
-        showDevices = true
-        Task { await loadDevices() }
+        NowPlaying.shared.update(player: self)
     }
 
     // MARK: Commands
 
-    /// Device to target when nothing is active: the built-in engine.
-    private var fallbackDevice: String? {
-        state?.device == nil && engine.isReady ? engine.deviceID : nil
-    }
-
-    private func perform(retryWith action: ((String?) async throws -> Void)? = nil, _ op: () async throws -> Void) async {
-        do {
-            try await op()
-            try? await Task.sleep(for: .milliseconds(350))
-            await refresh()
-        } catch let e as APIError where e.isNoDevice {
-            if let action, engine.isReady, let id = engine.deviceID {
-                do { try await action(id); try? await Task.sleep(for: .milliseconds(350)); await refresh() }
-                catch { lastError = error.localizedDescription }
-            } else {
-                pending = action
-                openDevices()
-            }
-        } catch let e as APIError where e.message.localizedCaseInsensitiveContains("restriction") {
-            // Spotify refuses commands that don't fit the current state (e.g. pause while loading): just resync.
-            await refresh()
-        } catch let e as APIError where e.status == 403 {
-            lastError = "Spotify hat den Befehl abgelehnt: \(e.message)"
-        } catch {
-            lastError = error.localizedDescription
-        }
-    }
-
-    func play(context: String? = nil, uris: [String]? = nil, offsetURI: String? = nil) async {
-        let action: (String?) async throws -> Void = { [api] device in
-            try await api.play(context: context, uris: uris, offsetURI: offsetURI, deviceID: device)
-        }
-        let target = fallbackDevice
-        await perform(retryWith: action) { try await action(target) }
-    }
-
-    func playShuffled(context: String) async {
-        try? await api.shuffle(true)
-        await play(context: context)
-    }
-
-    func togglePlay() async {
-        guard var s = state else {
-            openDevices()
-            return
-        }
-        let wasPlaying = s.isPlaying
-        s.progressMs = progress(at: Date())
-        s.isPlaying.toggle()
-        state = s
-        fetchedAt = Date()
-        if isLocal { engine.playPause(); return }
-        await perform(retryWith: wasPlaying ? nil : { [api] d in try await api.resume(deviceID: d) }) {
-            if wasPlaying { try await api.pause() } else { try await api.resume() }
-        }
-    }
-
-    func next() async {
-        if isLocal { engine.next(); return }
-        await perform { try await api.next() }
-    }
-
-    func previous() async {
-        if isLocal { engine.previous(); return }
-        if progress(at: Date()) > 4000 { await seek(0) } else { await perform { try await api.previous() } }
-    }
-
-    func seek(_ ms: Int) async {
-        if var s = state { s.progressMs = ms; state = s; fetchedAt = Date() }
-        if isLocal { engine.seek(ms); return }
-        await perform { try await api.seek(ms) }
-    }
-
-    func toggleShuffle() async {
-        let on = !(state?.shuffleState ?? false)
-        state?.shuffleState = on
-        await perform { try await api.shuffle(on) }
-    }
-
-    func cycleRepeat() async {
-        let next: String
-        switch state?.repeatState ?? "off" {
-        case "off": next = "context"
-        case "context": next = "track"
-        default: next = "off"
-        }
-        state?.repeatState = next
-        await perform { try await api.repeatMode(next) }
-    }
-
-    func setVolume(_ v: Int) async {
-        do { try await api.volume(v) } catch { lastError = error.localizedDescription }
-    }
-
-    func select(_ device: SDevice) async {
-        guard let id = device.id else { return }
-        showDevices = false
-        if let action = pending {
-            pending = nil
-            await perform { try await action(id) }
+    /// Runs a command now, or as soon as the engine is connected.
+    private func run(_ action: @escaping () -> Bool) {
+        if engine.isReady {
+            if !action() { showToast("Befehl fehlgeschlagen") }
         } else {
-            await perform { try await api.transfer(to: id, play: isPlaying) }
+            pending = action
+            showToast("Verbinde mit Spotify …")
+            Task { await bootstrap() }
         }
     }
 
-    func playHere() async {
-        guard let id = engine.deviceID else { return }
-        showDevices = false
-        await perform { try await api.transfer(to: id, play: true) }
-    }
-
-    /// Lock screen / Control Center / headphone buttons.
-    func remote(_ action: RemoteAction) async {
-        switch action {
-        case .play: if isLocal { engine.play() } else if !isPlaying { await togglePlay() }
-        case .pause: if isLocal { engine.pause() } else if isPlaying { await togglePlay() }
-        case .toggle: await togglePlay()
-        case .next: await next()
-        case .previous: await previous()
-        case .seek(let ms): await seek(ms)
+    func play(context: String? = nil, uris: [String]? = nil, offsetURI: String? = nil) {
+        let shuffle = self.shuffle
+        isLoading = true
+        run { [engine] in
+            if let context {
+                return engine.load(context: context, track: offsetURI, shuffle: shuffle)
+            }
+            if let uris, !uris.isEmpty {
+                let index = offsetURI.flatMap { uris.firstIndex(of: $0) } ?? 0
+                return engine.load(tracks: uris, index: index, shuffle: shuffle)
+            }
+            return false
         }
     }
 
-    func openSpotifyApp() {
-        if let url = URL(string: "spotify:") { UIApplication.shared.open(url) }
+    func playShuffled(context: String) {
+        shuffle = true
+        isLoading = true
+        run { [engine] in engine.load(context: context, track: nil, shuffle: true) }
+    }
+
+    func togglePlay() {
+        guard track != nil else { return }
+        positionMs = progress(at: Date())
+        positionAt = Date()
+        isPlaying.toggle()
+        engine.playPause()
+        NowPlaying.shared.update(player: self)
+    }
+
+    func resume() { if !isPlaying { togglePlay() } }
+    func pause() { if isPlaying { togglePlay() } }
+
+    func next() { engine.next() }
+
+    func previous() { engine.previous() }
+
+    func seek(_ ms: Int) {
+        setPosition(UInt32(max(ms, 0)))
+        engine.seek(ms)
+        NowPlaying.shared.update(player: self)
+    }
+
+    func toggleShuffle() {
+        shuffle.toggle()
+        engine.setShuffle(shuffle)
+    }
+
+    func cycleRepeat() {
+        repeatMode = (repeatMode + 1) % 3
+        engine.setRepeat(repeatMode)
+    }
+
+    func addToQueue(_ uri: String) {
+        run { [engine] in engine.addToQueue(uri) }
+        showToast("Zur Warteschlange hinzugefügt")
+    }
+
+    // MARK: Likes
+
+    func refreshLiked() async {
+        guard let id = track?.trackID else { return }
+        isLiked = (try? await api.isSaved(trackID: id))
+    }
+
+    func toggleLike() {
+        guard let id = track?.trackID else { return }
+        let newValue = !(isLiked ?? false)
+        isLiked = newValue
+        Task {
+            do { try await api.setSaved(trackID: id, newValue) } catch {
+                isLiked = !newValue
+                showToast("Konnte Lieblingssongs nicht ändern")
+            }
+        }
+        showToast(newValue ? "Zu Lieblingssongs hinzugefügt" : "Aus Lieblingssongs entfernt")
+    }
+
+    // MARK: Toast
+
+    func showToast(_ text: String) {
+        toast = text
+        toastTask?.cancel()
+        toastTask = Task {
+            try? await Task.sleep(for: .seconds(2.2))
+            if !Task.isCancelled { toast = nil }
+        }
     }
 }

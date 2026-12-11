@@ -1,93 +1,98 @@
 import SwiftUI
 import UIKit
 
-struct EngineCard: View {
-    @Environment(PlayerStore.self) private var player
-    private var engine: Engine { player.engine }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Image(systemName: "iphone.radiowaves.left.and.right")
-                    .font(.title2)
-                    .foregroundStyle(Color.brand)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Direkt auf diesem iPhone abspielen").font(.headline)
-                    Text("Einmal aktivieren – danach brauchst du die Spotify-App nicht mehr.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            Button {
-                Task { await engine.activate() }
-            } label: {
-                HStack {
-                    if engine.isBusy || engine.status == .connecting { ProgressView().tint(.black) }
-                    Text("Wiedergabe aktivieren").fontWeight(.bold)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .foregroundStyle(.black)
-                .background(Color.brand, in: Capsule())
-            }
-            .buttonStyle(.plain)
-            if case .error(let msg) = engine.status {
-                Text(msg).font(.footnote).foregroundStyle(.red)
-            }
-        }
-        .padding(16)
-        .glass(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .padding(.horizontal)
-    }
-}
-
 struct SettingsView: View {
     @Environment(PlayerStore.self) private var player
     @Environment(AuthManager.self) private var auth
+    @Environment(SpotifyAPI.self) private var api
     @Environment(\.dismiss) private var dismiss
+    @State private var user: SUser?
 
     var body: some View {
-        @Bindable var engine = player.engine
+        @Bindable var look = Appearance.shared
         NavigationStack {
             Form {
+                Section("Theme") {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 12) {
+                            ForEach(ThemeKind.allCases) { theme in
+                                ThemeCard(theme: theme, selected: look.theme == theme)
+                                    .onTapGesture { withAnimation(.snappy) { look.theme = theme } }
+                            }
+                        }
+                        .padding(.vertical, 6)
+                    }
+                    if look.theme != .oled {
+                        VStack(alignment: .leading) {
+                            Text("Intensität").font(.subheadline)
+                            Slider(value: $look.intensity, in: 0.4...1.6)
+                        }
+                    }
+                    Toggle("Effekte im Stromsparmodus pausieren", isOn: $look.pauseInLowPower)
+                }
+
+                Section("Akzentfarbe") {
+                    HStack(spacing: 14) {
+                        ForEach(AccentChoice.allCases) { a in
+                            Circle()
+                                .fill(a.color)
+                                .frame(width: 32, height: 32)
+                                .overlay(Circle().stroke(.white, lineWidth: look.accent == a ? 3 : 0))
+                                .onTapGesture { look.accent = a }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+
+                Section {
+                    ForEach(NavStyle.allCases) { style in
+                        Button { withAnimation(.snappy) { look.nav = style } } label: {
+                            HStack(spacing: 14) {
+                                Image(systemName: style.icon)
+                                    .font(.title3)
+                                    .frame(width: 30)
+                                    .foregroundStyle(Color.brand)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(style.title).foregroundStyle(.primary)
+                                    Text(style.detail).font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if look.nav == style { Image(systemName: "checkmark").foregroundStyle(Color.brand) }
+                            }
+                        }
+                    }
+                    Toggle("Beschriftungen anzeigen", isOn: $look.showLabels)
+                } header: {
+                    Text("Navigation")
+                }
+
                 Section {
                     HStack {
                         Text("Status")
                         Spacer()
                         statusLabel
                     }
-                    if engine.hasCredentials {
-                        Button("Engine neu verbinden") { engine.restart() }
-                        Button("Wiedergabe-Login entfernen", role: .destructive) { engine.logout() }
-                    } else {
-                        Button("Wiedergabe aktivieren") { Task { await engine.activate() } }
-                    }
-                } header: {
-                    Text("Wiedergabe auf diesem iPhone")
-                } footer: {
-                    Text("Die eingebaute Engine meldet dein iPhone als Spotify-Connect-Gerät „\(Engine.deviceName)“ an und spielt die Musik selbst ab. Bereits gehörte Songs werden lokal zwischengespeichert (max. 1 GB), damit Wiederholungen keinen Akku fürs Netz kosten.")
-                }
-
-                Section {
-                    NavigationLink("Engine-Log anzeigen") { EngineLogView() }
-                }
-
-                Section("Audioqualität") {
-                    Picker("Qualität", selection: $engine.quality) {
+                    Picker("Qualität", selection: Binding(get: { player.engine.quality }, set: { player.engine.setQuality($0) })) {
                         ForEach(Engine.Quality.allCases) { Text($0.label).tag($0) }
                     }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                    .onChange(of: engine.quality) { _, _ in engine.restart() }
+                    Button("Audio testen (kurzer Ton)") { AudioOutput.shared.testTone() }
+                    Button("Neu verbinden") { player.engine.start(token: nil) }
+                    NavigationLink("Engine-Log") { EngineLogView() }
+                } header: {
+                    Text("Wiedergabe")
+                } footer: {
+                    Text("Gespielte Songs werden lokal zwischengespeichert (max. 1 GB), damit Wiederholungen kein Netz brauchen. Lautstärke über die iPhone-Tasten.")
                 }
 
                 Section {
-                    Button("Bei Spotify abmelden", role: .destructive) {
-                        player.stopPolling()
-                        engine.logout()
+                    if let name = user?.displayName { LabeledContent("Angemeldet als", value: name) }
+                    Button("Abmelden", role: .destructive) {
+                        player.engine.logout()
                         auth.logout()
                         dismiss()
                     }
+                } header: {
+                    Text("Konto")
                 }
             }
             .navigationTitle("Einstellungen")
@@ -95,7 +100,10 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
             }
+            .task { user = try? await api.me() }
+            .onChange(of: look.signature) { _, _ in look.save() }
         }
+        .tint(Color.brand)
     }
 
     @ViewBuilder private var statusLabel: some View {
@@ -105,6 +113,27 @@ struct SettingsView: View {
         case .ready: Label("Bereit", systemImage: "checkmark.circle.fill").foregroundStyle(Color.brand)
         case .error: Label("Fehler", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
         }
+    }
+}
+
+private struct ThemeCard: View {
+    let theme: ThemeKind
+    let selected: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ZStack {
+                LinearGradient(colors: theme.swatch, startPoint: .topLeading, endPoint: .bottomTrailing)
+                Image(systemName: theme.icon).font(.title2).foregroundStyle(.white.opacity(0.9))
+            }
+            .frame(width: 96, height: 120)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(selected ? Color.brand : .clear, lineWidth: 3))
+            Text(theme.title).font(.caption.weight(.semibold))
+            Text(theme.subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .frame(width: 96)
+        .contentShape(Rectangle())
     }
 }
 

@@ -1,7 +1,28 @@
 import SwiftUI
 
 extension Color {
-    static let brand = Color(red: 0.40, green: 0.86, blue: 0.62)
+    /// Accent colour chosen in settings (observed: views update when it changes).
+    static var brand: Color { Appearance.shared.accent.color }
+}
+
+extension View {
+    /// Lets the app-wide theme background show through lists, scroll views and navigation stacks.
+    @ViewBuilder
+    func screenBackground() -> some View {
+        if #available(iOS 18.0, *) {
+            self.scrollContentBackground(.hidden)
+                .background(Color.clear)
+                .containerBackground(.clear, for: .navigation)
+        } else {
+            self.scrollContentBackground(.hidden)
+                .background(Color.clear)
+        }
+    }
+
+    /// Transparent list row (theme stays visible).
+    func clearRow() -> some View {
+        listRowBackground(Color.clear)
+    }
 }
 
 // MARK: - Artwork
@@ -78,6 +99,9 @@ struct TrackRow: View {
                 .foregroundStyle(.tertiary)
         }
         .contentShape(Rectangle())
+        .contextMenu {
+            Button { player.addToQueue(track.uri) } label: { Label("Zur Warteschlange", systemImage: "text.line.last.and.arrowtriangle.forward") }
+        }
     }
 }
 
@@ -117,15 +141,15 @@ struct PlayButtons: View {
     var body: some View {
         HStack(spacing: 14) {
             Button {
-                Task { await player.playShuffled(context: contextURI) }
+                player.playShuffled(context: contextURI)
             } label: {
                 Image(systemName: "shuffle")
                     .font(.title3.weight(.semibold))
                     .frame(width: 48, height: 48)
-                    .background(.white.opacity(0.08), in: Circle())
+                    .glassCircle()
             }
             Button {
-                Task { await player.play(context: contextURI) }
+                player.play(context: contextURI)
             } label: {
                 Image(systemName: "play.fill")
                     .font(.title2)
@@ -141,6 +165,7 @@ struct PlayButtons: View {
 // MARK: - Navigation
 
 enum Route: Hashable {
+    case liked
     case playlist(SPlaylist)
     case album(id: String, name: String)
     case artist(id: String, name: String)
@@ -150,6 +175,7 @@ extension View {
     func withRoutes() -> some View {
         navigationDestination(for: Route.self) { route in
             switch route {
+            case .liked: LikedSongsView()
             case .playlist(let p): PlaylistView(playlist: p)
             case .album(let id, let name): AlbumView(id: id, name: name)
             case .artist(let id, let name): ArtistView(id: id, name: name)

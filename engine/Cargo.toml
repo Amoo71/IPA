@@ -11,6 +11,8 @@ crate-type = ["staticlib", "rlib"]
 librespot-core = { path = "vendor/librespot/core" }
 librespot-playback = { path = "vendor/librespot/playback", default-features = false, features = ["native-tls"] }
 librespot-connect = { path = "vendor/librespot/connect" }
+librespot-metadata = { path = "vendor/librespot/metadata" }
+serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "macros"] }
 log = { version = "0.4", features = ["std"] }
 

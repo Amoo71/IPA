@@ -101,7 +101,7 @@ final class SpotifyAPI {
         try await raw(method, url(path, query), body: body)
     }
 
-    // MARK: Endpoints
+    // MARK: Endpoints (browsing only – playback is handled by the engine)
 
     func me() async throws -> SUser { try await get("me") }
     func myPlaylists() async throws -> Paging<SPlaylist> { try await get("me/playlists", ["limit": "50"]) }
@@ -111,37 +111,51 @@ final class SpotifyAPI {
     func topTracks() async throws -> Paging<STrack> { try await get("me/top/tracks", ["limit": "20", "time_range": "short_term"]) }
     func topArtists() async throws -> Paging<SArtist> { try await get("me/top/artists", ["limit": "12", "time_range": "medium_term"]) }
     func playlist(_ id: String) async throws -> SPlaylist { try await get("playlists/\(id)") }
-    func playlistItems(_ id: String) async throws -> Paging<PlaylistEntry> { try await get("playlists/\(id)/items", ["limit": "50"]) }
+
+    func playlistItems(_ id: String) async throws -> Paging<PlaylistEntry> {
+        do {
+            return try await get("playlists/\(id)/items", ["limit": "50"])
+        } catch let e as APIError where e.status == 404 || e.status == 403 || e.status == 400 {
+            return try await get("playlists/\(id)/tracks", ["limit": "50"])
+        }
+    }
+
     func album(_ id: String) async throws -> FullAlbum { try await get("albums/\(id)") }
     func artist(_ id: String) async throws -> SArtist { try await get("artists/\(id)") }
     func artistAlbums(_ id: String) async throws -> Paging<SAlbum> {
-        try await get("artists/\(id)/albums", ["include_groups": "album,single", "limit": "10"])
+        try await get("artists/\(id)/albums", ["include_groups": "album,single", "limit": "20"])
     }
+
+    private struct TopTracks: Decodable { let tracks: [STrack] }
+    func artistTopTracks(_ id: String) async throws -> [STrack] {
+        (try await get("artists/\(id)/top-tracks", ["market": "from_token"]) as TopTracks).tracks
+    }
+
+    private struct NewReleases: Decodable { let albums: Paging<SAlbum> }
+    func newReleases() async throws -> [SAlbum] {
+        (try await get("browse/new-releases", ["limit": "12"]) as NewReleases).albums.items
+    }
+
     func search(_ q: String) async throws -> SearchResults {
-        try await get("search", ["q": q, "type": "track,artist,album,playlist", "limit": "10"])
+        do {
+            return try await get("search", ["q": q, "type": "track,artist,album,playlist", "limit": "20"])
+        } catch let e as APIError where e.status == 400 {
+            return try await get("search", ["q": q, "type": "track,artist,album,playlist", "limit": "10"])
+        }
     }
 
-    // MARK: Player
+    // MARK: Liked songs
 
-    func playbackState() async throws -> PlaybackState? { try await getOptional("me/player") }
-    func devices() async throws -> [SDevice] { (try await get("me/player/devices") as DevicesResponse).devices }
-
-    func play(context: String? = nil, uris: [String]? = nil, offsetURI: String? = nil, deviceID: String? = nil) async throws {
-        var body: [String: Any] = [:]
-        if let context { body["context_uri"] = context }
-        if let uris { body["uris"] = uris }
-        if let offsetURI { body["offset"] = ["uri": offsetURI] }
-        try await send("PUT", "me/player/play", deviceID.map { ["device_id": $0] } ?? [:], body: body.isEmpty ? nil : body)
+    func isSaved(trackID: String) async throws -> Bool {
+        let r: [Bool] = try await get("me/tracks/contains", ["ids": trackID])
+        return r.first ?? false
     }
-    func pause() async throws { try await send("PUT", "me/player/pause") }
-    func resume(deviceID: String? = nil) async throws { try await send("PUT", "me/player/play", deviceID.map { ["device_id": $0] } ?? [:]) }
-    func next() async throws { try await send("POST", "me/player/next") }
-    func previous() async throws { try await send("POST", "me/player/previous") }
-    func seek(_ ms: Int) async throws { try await send("PUT", "me/player/seek", ["position_ms": String(ms)]) }
-    func shuffle(_ on: Bool) async throws { try await send("PUT", "me/player/shuffle", ["state": on ? "true" : "false"]) }
-    func repeatMode(_ mode: String) async throws { try await send("PUT", "me/player/repeat", ["state": mode]) }
-    func volume(_ percent: Int) async throws { try await send("PUT", "me/player/volume", ["volume_percent": String(percent)]) }
-    func transfer(to id: String, play: Bool) async throws {
-        try await send("PUT", "me/player", body: ["device_ids": [id], "play": play])
+
+    func setSaved(trackID: String, _ saved: Bool) async throws {
+        do {
+            try await send(saved ? "PUT" : "DELETE", "me/tracks", ["ids": trackID])
+        } catch let e as APIError where e.status == 404 || e.status == 403 {
+            try await send(saved ? "PUT" : "DELETE", "me/library", ["uris": "spotify:track:\(trackID)"])
+        }
     }
 }

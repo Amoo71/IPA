@@ -15,15 +15,14 @@ struct SearchView: View {
                     Section("Songs") {
                         ForEach(Array(tracks.enumerated()), id: \.offset) { _, t in
                             Button {
-                                Task {
-                                    if let album = t.album {
-                                        await player.play(context: album.uri, offsetURI: t.uri)
-                                    } else {
-                                        await player.play(uris: [t.uri])
-                                    }
+                                if let album = t.album {
+                                    player.play(context: album.uri, offsetURI: t.uri)
+                                } else {
+                                    player.play(uris: [t.uri])
                                 }
                             } label: { TrackRow(track: t) }
                             .buttonStyle(.plain)
+                            .clearRow()
                         }
                     }
                 }
@@ -34,6 +33,7 @@ struct SearchView: View {
                                 NavigationLink(value: Route.artist(id: id, name: a.name)) {
                                     MediaRow(title: a.name, subtitle: "Artist", images: a.images, circle: true)
                                 }
+                                .clearRow()
                             }
                         }
                     }
@@ -44,6 +44,7 @@ struct SearchView: View {
                             NavigationLink(value: Route.album(id: al.id, name: al.name)) {
                                 MediaRow(title: al.name, subtitle: [al.year, al.artists?.first?.name ?? ""].filter { !$0.isEmpty }.joined(separator: " · "), images: al.images)
                             }
+                            .clearRow()
                         }
                     }
                 }
@@ -53,12 +54,14 @@ struct SearchView: View {
                             NavigationLink(value: Route.playlist(p)) {
                                 MediaRow(title: p.name, subtitle: p.owner?.displayName ?? "Playlist", images: p.images)
                             }
+                            .clearRow()
                         }
                     }
                 }
             }
         }
         .listStyle(.plain)
+        .screenBackground()
         .navigationTitle("Suche")
         .searchable(text: $query, prompt: "Songs, Artists, Alben")
         .autocorrectionDisabled()

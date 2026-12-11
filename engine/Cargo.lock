@@ -1168,8 +1168,10 @@ version = "0.1.0"
 dependencies = [
  "librespot-connect",
  "librespot-core",
+ "librespot-metadata",
  "librespot-playback",
  "log",
+ "serde_json",
  "tokio",
 ]
 
