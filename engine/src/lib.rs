@@ -1,11 +1,13 @@
 //! LiteSpot playback engine: a librespot Spotify Connect device exposed over a tiny C API.
 use std::{
+    collections::VecDeque,
     ffi::{c_char, CStr, CString},
     path::PathBuf,
     sync::{
         atomic::{AtomicI32, AtomicU64, Ordering},
-        Mutex, OnceLock,
+        Condvar, LazyLock, Mutex, OnceLock,
     },
+    time::{Duration, Instant},
 };
 
 use librespot_connect::{ConnectConfig, Spirc};
@@ -17,8 +19,10 @@ use librespot_core::{
     Error,
 };
 use librespot_playback::{
-    audio_backend,
-    config::{AudioFormat, Bitrate, PlayerConfig},
+    audio_backend::{Sink, SinkError, SinkResult},
+    config::{Bitrate, PlayerConfig},
+    convert::Converter,
+    decoder::AudioPacket,
     mixer::{self, MixerConfig},
     player::{Player, PlayerEvent},
 };
@@ -34,8 +38,89 @@ static DEVICE_ID: Mutex<String> = Mutex::new(String::new());
 static CALLBACK: Mutex<Option<EventCallback>> = Mutex::new(None);
 static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
 
+// MARK: - Audio bridge: librespot writes PCM here, iOS (AVAudioEngine) pulls it via ls_render.
+
+/// ~0.35 s of 44.1 kHz stereo: small enough that pause/skip feel instant.
+const RING_MAX: usize = 44_100 * 2 * 35 / 100;
+
+struct Ring {
+    buf: Mutex<VecDeque<f32>>,
+    cv: Condvar,
+}
+
+static RING: LazyLock<Ring> = LazyLock::new(|| Ring {
+    buf: Mutex::new(VecDeque::with_capacity(RING_MAX + 4096)),
+    cv: Condvar::new(),
+});
+
+struct BridgeSink;
+
+impl Sink for BridgeSink {
+    fn start(&mut self) -> SinkResult<()> {
+        emit(11, 0);
+        Ok(())
+    }
+
+    fn stop(&mut self) -> SinkResult<()> {
+        RING.buf.lock().unwrap().clear();
+        RING.cv.notify_all();
+        emit(12, 0);
+        Ok(())
+    }
+
+    fn write(&mut self, packet: AudioPacket, converter: &mut Converter) -> SinkResult<()> {
+        let samples = packet.samples().map_err(|e| SinkError::OnWrite(e.to_string()))?;
+        let data = converter.f64_to_f32(samples);
+        let mut i = 0;
+        let started = Instant::now();
+        while i < data.len() {
+            let mut q = RING.buf.lock().unwrap();
+            while q.len() >= RING_MAX {
+                // Nobody is pulling (audio output not running)? Don't block the player forever.
+                if started.elapsed() > Duration::from_secs(3) {
+                    let drop_n = (data.len() - i).min(q.len());
+                    q.drain(..drop_n);
+                    break;
+                }
+                q = RING.cv.wait_timeout(q, Duration::from_millis(40)).unwrap().0;
+            }
+            let n = (RING_MAX.saturating_sub(q.len())).min(data.len() - i).max(1).min(data.len() - i);
+            q.extend(&data[i..i + n]);
+            i += n;
+        }
+        Ok(())
+    }
+}
+
+/// Called from the real-time audio thread. Fills `frames` frames of non-interleaved stereo float.
+#[no_mangle]
+pub unsafe extern "C" fn ls_render(left: *mut f32, right: *mut f32, frames: u32) -> u32 {
+    let frames = frames as usize;
+    if left.is_null() || right.is_null() {
+        return 0;
+    }
+    let l = std::slice::from_raw_parts_mut(left, frames);
+    let r = std::slice::from_raw_parts_mut(right, frames);
+    let mut filled = 0;
+    if let Ok(mut q) = RING.buf.try_lock() {
+        while filled < frames && q.len() >= 2 {
+            l[filled] = q.pop_front().unwrap_or(0.0);
+            r[filled] = q.pop_front().unwrap_or(0.0);
+            filled += 1;
+        }
+        drop(q);
+        RING.cv.notify_one();
+    }
+    for i in filled..frames {
+        l[i] = 0.0;
+        r[i] = 0.0;
+    }
+    filled as u32
+}
+
 /// kind: 0 ready, 1 playing, 2 paused, 3 stopped, 4 end of track, 5 loading,
-///       6 unavailable, 7 position changed, 8 volume, 9 error, 10 session lost
+///       6 unavailable, 7 position changed, 8 volume, 9 error, 10 session lost,
+///       11 audio output start, 12 audio output stop
 pub type EventCallback = extern "C" fn(kind: i32, position_ms: u32);
 
 fn emit(kind: i32, pos: u32) {
@@ -125,11 +210,8 @@ async fn run(dir: PathBuf, name: String, token: String, bitrate: i32, gen: u64) 
 
     let mixer_fn = mixer::find(None).ok_or_else(|| Error::unavailable("kein Mixer"))?;
     let mixer = mixer_fn(MixerConfig::default())?;
-    let sink_builder =
-        audio_backend::find(Some("rodio".to_string())).ok_or_else(|| Error::unavailable("kein Audio-Backend"))?;
-
-    let player = Player::new(player_config, session.clone(), mixer.get_soft_volume(), move || {
-        sink_builder(None, AudioFormat::default())
+    let player = Player::new(player_config, session.clone(), mixer.get_soft_volume(), || {
+        Box::new(BridgeSink) as Box<dyn Sink>
     });
     let mut events = player.get_player_event_channel();
 

@@ -20,3 +20,4 @@ int32_t ls_play_pause(void);
 int32_t ls_next(void);
 int32_t ls_prev(void);
 int32_t ls_seek(uint32_t position_ms);
+uint32_t ls_render(float *left, float *right, uint32_t frames);

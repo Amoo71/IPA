@@ -73,11 +73,6 @@ struct RootView: View {
                 player.stopPolling()
             }
         }
-        // Engine events (play/pause/track change) drive UI + lock screen updates, also in background.
-        .onChange(of: player.engine.eventTick) { _, _ in
-            let kind = player.engine.lastEventKind
-            Task { await player.engineEvent(kind: kind) }
-        }
     }
 }
 

@@ -22,20 +22,21 @@ final class PlayerStore {
     @ObservationIgnored private var pending: ((String?) async throws -> Void)?
     @ObservationIgnored let engine = Engine.shared
 
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
+
     init(api: SpotifyAPI) {
         self.api = api
         NowPlaying.shared.configure(player: self)
+        engine.onEvent = { [weak self] kind in
+            Task { @MainActor in await self?.engineEvent(kind: kind) }
+        }
     }
 
     var track: STrack? { state?.item }
     var isPlaying: Bool { state?.isPlaying ?? false }
 
     /// True when the active Spotify Connect device is the built-in engine on this iPhone.
-    var isLocal: Bool {
-        guard let d = state?.device else { return false }
-        if let id = engine.deviceID, d.id == id { return true }
-        return d.name == Engine.deviceName
-    }
+    var isLocal: Bool { isLocalDevice(state?.device) }
 
     func progress(at date: Date) -> Int {
         guard let s = state else { return 0 }
@@ -68,21 +69,50 @@ final class PlayerStore {
     }
 
     /// Called whenever the engine reports something (play, pause, next track, ...).
+    /// Play/pause/position are applied instantly from the engine; the Web API is only asked
+    /// (debounced) for metadata such as the new track.
     func engineEvent(kind: Int32) async {
         if kind == 0, state?.device == nil {
-            // Engine just came online and nothing plays anywhere: make this iPhone the active device.
             if let id = engine.deviceID { try? await api.transfer(to: id, play: false) }
         }
-        try? await Task.sleep(for: .milliseconds(250))
-        await refresh()
+        if isLocal, var s = state, [1, 2, 3, 5, 7].contains(kind) {
+            s.isPlaying = engine.localPlaying
+            s.progressMs = engine.localProgress()
+            state = s
+            fetchedAt = Date()
+            NowPlaying.shared.update(state: state, fetchedAt: fetchedAt, local: true)
+        }
+        guard [0, 1, 4, 5, 6, 10].contains(kind) else { return } // only track changes need the API
+        refreshTask?.cancel()
+        refreshTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            await self?.refresh()
+            // Spotify's API sometimes still reports the previous track: check once more.
+            try? await Task.sleep(for: .milliseconds(1500))
+            guard !Task.isCancelled else { return }
+            await self?.refresh()
+        }
     }
 
     func refresh() async {
         do {
-            state = try await api.playbackState()
+            var s = try await api.playbackState()
+            if var st = s, isLocalDevice(st.device) {
+                st.isPlaying = engine.localPlaying
+                st.progressMs = engine.localProgress()
+                s = st
+            }
+            state = s
             fetchedAt = Date()
         } catch {}
         NowPlaying.shared.update(state: state, fetchedAt: fetchedAt, local: isLocal)
+    }
+
+    private func isLocalDevice(_ d: SDevice?) -> Bool {
+        guard let d else { return false }
+        if let id = engine.deviceID, d.id == id { return true }
+        return d.name == Engine.deviceName
     }
 
     func loadDevices() async {

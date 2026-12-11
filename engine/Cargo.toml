@@ -9,7 +9,7 @@ crate-type = ["staticlib", "rlib"]
 
 [dependencies]
 librespot-core = "0.8.0"
-librespot-playback = "0.8.0"
+librespot-playback = { version = "0.8.0", default-features = false, features = ["native-tls"] }
 librespot-connect = "0.8.0"
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "macros"] }
 log = "0.4"

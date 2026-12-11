@@ -35,9 +35,16 @@ final class Engine {
     var quality: Quality = Quality(rawValue: UserDefaults.standard.integer(forKey: "quality")) ?? .best {
         didSet { UserDefaults.standard.set(quality.rawValue, forKey: "quality") }
     }
-    /// Bumped on every engine event; PlayerStore observes this to refresh state.
-    var eventTick = 0
-    var lastEventKind: Int32 = -1
+    /// Set by PlayerStore. Not observed by SwiftUI, so engine events never re-render the whole UI.
+    @ObservationIgnored var onEvent: ((Int32) -> Void)?
+    /// Playback truth straight from the engine (the Web API lags behind by a second or more).
+    @ObservationIgnored private(set) var localPlaying = false
+    @ObservationIgnored private var localPosition = 0
+    @ObservationIgnored private var localPositionAt = Date()
+
+    func localProgress(at date: Date = Date()) -> Int {
+        localPlaying ? localPosition + Int(date.timeIntervalSince(localPositionAt) * 1000) : localPosition
+    }
 
     @ObservationIgnored private(set) var deviceID: String?
     @ObservationIgnored private var authSession: ASWebAuthenticationSession?
@@ -95,7 +102,6 @@ final class Engine {
     }
 
     private func handle(kind: Int32, position: UInt32) {
-        lastEventKind = kind
         switch kind {
         case 0:
             status = .ready
@@ -108,11 +114,24 @@ final class Engine {
         case 10:
             status = .off
         case 1:
+            localPlaying = true; localPosition = Int(position); localPositionAt = Date()
+        case 2:
+            localPlaying = false; localPosition = Int(position); localPositionAt = Date()
+        case 3:
+            localPlaying = false
+        case 5, 7:
+            localPosition = Int(position); localPositionAt = Date()
+        case 11:
             activateAudioSession()
+            AudioOutput.shared.start()
+            return
+        case 12:
+            AudioOutput.shared.stop()
+            return
         default:
             break
         }
-        eventTick &+= 1
+        onEvent?(kind)
     }
 
     // MARK: Direct control (instant, works from the lock screen)
@@ -278,6 +297,52 @@ private final class EngineAnchor: NSObject, ASWebAuthenticationPresentationConte
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         return scenes.compactMap(\.keyWindow).first ?? ASPresentationAnchor()
+    }
+}
+
+// MARK: - Audio output (pulls PCM from the engine; handles AirPods/route changes)
+
+final class AudioOutput {
+    static let shared = AudioOutput()
+    private let engine = AVAudioEngine()
+    private let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 2)!
+    private var wantRunning = false
+
+    private init() {
+        let node = AVAudioSourceNode(format: format) { _, _, frameCount, abl -> OSStatus in
+            let buffers = UnsafeMutableAudioBufferListPointer(abl)
+            guard buffers.count >= 2,
+                  let l = buffers[0].mData?.assumingMemoryBound(to: Float.self),
+                  let r = buffers[1].mData?.assumingMemoryBound(to: Float.self) else { return noErr }
+            _ = ls_render(l, r, frameCount)
+            return noErr
+        }
+        engine.attach(node)
+        engine.connect(node, to: engine.mainMixerNode, format: format)
+        NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+            // Route changed (e.g. AirPods connected): restart if we were playing.
+            guard let self, self.wantRunning else { return }
+            self.engine.prepare()
+            try? self.engine.start()
+        }
+    }
+
+    func start() {
+        wantRunning = true
+        guard !engine.isRunning else { return }
+        engine.prepare()
+        do { try engine.start() } catch {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                guard let self, self.wantRunning, !self.engine.isRunning else { return }
+                try? self.engine.start()
+            }
+        }
+    }
+
+    /// Paused = no render callbacks = no CPU.
+    func stop() {
+        wantRunning = false
+        engine.pause()
     }
 }
 
