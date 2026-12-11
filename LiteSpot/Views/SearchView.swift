@@ -1,0 +1,86 @@
+import SwiftUI
+
+struct SearchView: View {
+    @Environment(SpotifyAPI.self) private var api
+    @Environment(PlayerStore.self) private var player
+
+    @State private var query = ""
+    @State private var results: SearchResults?
+    @State private var error: String?
+
+    var body: some View {
+        List {
+            if let r = results {
+                if let tracks = r.tracks?.items, !tracks.isEmpty {
+                    Section("Songs") {
+                        ForEach(Array(tracks.enumerated()), id: \.offset) { _, t in
+                            Button {
+                                Task {
+                                    if let album = t.album {
+                                        await player.play(context: album.uri, offsetURI: t.uri)
+                                    } else {
+                                        await player.play(uris: [t.uri])
+                                    }
+                                }
+                            } label: { TrackRow(track: t) }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                if let artists = r.artists?.items, !artists.isEmpty {
+                    Section("Artists") {
+                        ForEach(artists, id: \.uri) { a in
+                            if let id = a.id {
+                                NavigationLink(value: Route.artist(id: id, name: a.name)) {
+                                    MediaRow(title: a.name, subtitle: "Artist", images: a.images, circle: true)
+                                }
+                            }
+                        }
+                    }
+                }
+                if let albums = r.albums?.items, !albums.isEmpty {
+                    Section("Alben") {
+                        ForEach(albums, id: \.id) { al in
+                            NavigationLink(value: Route.album(id: al.id, name: al.name)) {
+                                MediaRow(title: al.name, subtitle: [al.year, al.artists?.first?.name ?? ""].filter { !$0.isEmpty }.joined(separator: " · "), images: al.images)
+                            }
+                        }
+                    }
+                }
+                if let lists = r.playlists?.items, !lists.isEmpty {
+                    Section("Playlists") {
+                        ForEach(lists, id: \.id) { p in
+                            NavigationLink(value: Route.playlist(p)) {
+                                MediaRow(title: p.name, subtitle: p.owner?.displayName ?? "Playlist", images: p.images)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .listStyle(.plain)
+        .navigationTitle("Suche")
+        .searchable(text: $query, prompt: "Songs, Artists, Alben")
+        .autocorrectionDisabled()
+        .overlay {
+            if query.isEmpty {
+                ContentUnavailableView("Was willst du hören?", systemImage: "magnifyingglass", description: Text("Suche nach Songs, Artists, Alben und Playlists."))
+            } else if let error {
+                ContentUnavailableView("Suche fehlgeschlagen", systemImage: "exclamationmark.triangle", description: Text(error))
+            }
+        }
+        .task(id: query) {
+            let q = query.trimmingCharacters(in: .whitespaces)
+            guard !q.isEmpty else { results = nil; return }
+            try? await Task.sleep(for: .milliseconds(350)) // debounce: fewer requests, less radio time
+            guard !Task.isCancelled else { return }
+            do {
+                results = try await api.search(q)
+                error = nil
+            } catch is CancellationError {
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+}
