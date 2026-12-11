@@ -6,6 +6,7 @@ struct LibraryView: View {
     @Environment(SpotifyAPI.self) private var api
     @Environment(AuthManager.self) private var auth
     @Environment(PlayerStore.self) private var player
+    @Environment(\.openSettings) private var openSettings
 
     @State private var tab: Tab = .playlists
     @State private var playlists: [SPlaylist] = []
@@ -55,11 +56,7 @@ struct LibraryView: View {
                 Menu {
                     if let name = user?.displayName { Text(name) }
                     Button { player.openDevices() } label: { Label("Gerät wählen", systemImage: "hifispeaker.2") }
-                    Button { player.openSpotifyApp() } label: { Label("Spotify-App öffnen", systemImage: "arrow.up.forward.app") }
-                    Divider()
-                    Button(role: .destructive) { player.stopPolling(); auth.logout() } label: {
-                        Label("Abmelden", systemImage: "rectangle.portrait.and.arrow.right")
-                    }
+                    Button { openSettings() } label: { Label("Einstellungen", systemImage: "gearshape") }
                 } label: {
                     Artwork(url: art(user?.images, small: true), size: 30, circle: true)
                 }

@@ -36,6 +36,7 @@ struct RootView: View {
     @Environment(PlayerStore.self) private var player
     @Environment(\.scenePhase) private var phase
     @State private var showPlayer = false
+    @State private var showSettings = false
 
     var body: some View {
         TabView {
@@ -46,7 +47,10 @@ struct RootView: View {
             NavigationStack { LibraryView().withRoutes() }
                 .tabItem { Label("Bibliothek", systemImage: "square.stack.fill") }
         }
+        .minimizingTabBar()
         .modifier(MiniPlayerHost(showPlayer: $showPlayer))
+        .sheet(isPresented: $showSettings) { SettingsView() }
+        .environment(\.openSettings, { showSettings = true })
         .sheet(isPresented: $showPlayer) { PlayerView() }
         .sheet(isPresented: Binding(
             get: { player.showDevices && !showPlayer },
@@ -62,7 +66,28 @@ struct RootView: View {
         }
         // Battery: poll only while the app is visible.
         .onChange(of: phase, initial: true) { _, newPhase in
-            if newPhase == .active { player.startPolling() } else { player.stopPolling() }
+            if newPhase == .active {
+                player.engine.ensureRunning()
+                player.startPolling()
+            } else {
+                player.stopPolling()
+            }
         }
+        // Engine events (play/pause/track change) drive UI + lock screen updates, also in background.
+        .onChange(of: player.engine.eventTick) { _, _ in
+            let kind = player.engine.lastEventKind
+            Task { await player.engineEvent(kind: kind) }
+        }
+    }
+}
+
+private struct OpenSettingsKey: EnvironmentKey {
+    static let defaultValue: () -> Void = {}
+}
+
+extension EnvironmentValues {
+    var openSettings: () -> Void {
+        get { self[OpenSettingsKey.self] }
+        set { self[OpenSettingsKey.self] = newValue }
     }
 }

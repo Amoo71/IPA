@@ -2,3 +2,4 @@
 build/
 LiteSpot/Info.plist
 .DS_Store
+engine/target/

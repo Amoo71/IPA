@@ -2,11 +2,15 @@ import Foundation
 import Observation
 import UIKit
 
-/// Holds the playback state. Polls only while the app is in the foreground
-/// (3 s while playing, 10 s while paused) and stops completely in the background.
+/// Holds the playback state.
+/// - Built-in engine active: event driven (refresh on every engine event) + a slow 15 s safety poll.
+/// - Other device: polls 3 s while playing, 10 s while paused.
+/// - Nothing at all while the app is in the background and the engine isn't playing.
 @MainActor
 @Observable
 final class PlayerStore {
+    enum RemoteAction { case play, pause, toggle, next, previous, seek(Int) }
+
     var state: PlaybackState?
     var fetchedAt = Date()
     var devices: [SDevice] = []
@@ -15,13 +19,23 @@ final class PlayerStore {
 
     @ObservationIgnored private let api: SpotifyAPI
     @ObservationIgnored private var pollTask: Task<Void, Never>?
-    /// A play request that failed because no device was active; re-run once a device is chosen.
     @ObservationIgnored private var pending: ((String?) async throws -> Void)?
+    @ObservationIgnored let engine = Engine.shared
 
-    init(api: SpotifyAPI) { self.api = api }
+    init(api: SpotifyAPI) {
+        self.api = api
+        NowPlaying.shared.configure(player: self)
+    }
 
     var track: STrack? { state?.item }
     var isPlaying: Bool { state?.isPlaying ?? false }
+
+    /// True when the active Spotify Connect device is the built-in engine on this iPhone.
+    var isLocal: Bool {
+        guard let d = state?.device else { return false }
+        if let id = engine.deviceID, d.id == id { return true }
+        return d.name == Engine.deviceName
+    }
 
     func progress(at date: Date) -> Int {
         guard let s = state else { return 0 }
@@ -30,7 +44,7 @@ final class PlayerStore {
         return min(p, s.item?.durationMs ?? p)
     }
 
-    // MARK: Polling
+    // MARK: Polling / events
 
     func startPolling() {
         guard pollTask == nil, api.auth.isLoggedIn else { return }
@@ -38,9 +52,8 @@ final class PlayerStore {
             while !Task.isCancelled {
                 guard let self else { return }
                 await self.refresh()
-                var delay: Double = self.isPlaying ? 3 : 10
-                // If the song ends before the next tick, refresh right after it ends.
-                if let s = self.state, s.isPlaying, let d = s.item?.durationMs {
+                var delay: Double = self.isLocal ? 15 : (self.isPlaying ? 3 : 10)
+                if !self.isLocal, let s = self.state, s.isPlaying, let d = s.item?.durationMs {
                     let left = Double(d - self.progress(at: Date())) / 1000
                     if left > 0 { delay = min(delay, left + 0.4) }
                 }
@@ -54,14 +67,22 @@ final class PlayerStore {
         pollTask = nil
     }
 
+    /// Called whenever the engine reports something (play, pause, next track, ...).
+    func engineEvent(kind: Int32) async {
+        if kind == 0, state?.device == nil {
+            // Engine just came online and nothing plays anywhere: make this iPhone the active device.
+            if let id = engine.deviceID { try? await api.transfer(to: id, play: false) }
+        }
+        try? await Task.sleep(for: .milliseconds(250))
+        await refresh()
+    }
+
     func refresh() async {
         do {
-            let s = try await api.playbackState()
-            state = s
+            state = try await api.playbackState()
             fetchedAt = Date()
-        } catch {
-            // silent: network hiccups shouldn't spam the user
-        }
+        } catch {}
+        NowPlaying.shared.update(state: state, fetchedAt: fetchedAt, local: isLocal)
     }
 
     func loadDevices() async {
@@ -75,16 +96,26 @@ final class PlayerStore {
 
     // MARK: Commands
 
+    /// Device to target when nothing is active: the built-in engine.
+    private var fallbackDevice: String? {
+        state?.device == nil && engine.isReady ? engine.deviceID : nil
+    }
+
     private func perform(retryWith action: ((String?) async throws -> Void)? = nil, _ op: () async throws -> Void) async {
         do {
             try await op()
-            try? await Task.sleep(for: .milliseconds(400))
+            try? await Task.sleep(for: .milliseconds(350))
             await refresh()
         } catch let e as APIError where e.isNoDevice {
-            pending = action
-            openDevices()
+            if let action, engine.isReady, let id = engine.deviceID {
+                do { try await action(id); try? await Task.sleep(for: .milliseconds(350)); await refresh() }
+                catch { lastError = error.localizedDescription }
+            } else {
+                pending = action
+                openDevices()
+            }
         } catch let e as APIError where e.status == 403 {
-            lastError = "Spotify hat den Befehl abgelehnt (\(e.message)). Für das Steuern der Wiedergabe brauchst du Spotify Premium."
+            lastError = "Spotify hat den Befehl abgelehnt: \(e.message)"
         } catch {
             lastError = error.localizedDescription
         }
@@ -94,7 +125,8 @@ final class PlayerStore {
         let action: (String?) async throws -> Void = { [api] device in
             try await api.play(context: context, uris: uris, offsetURI: offsetURI, deviceID: device)
         }
-        await perform(retryWith: action) { try await action(nil) }
+        let target = fallbackDevice
+        await perform(retryWith: action) { try await action(target) }
     }
 
     func playShuffled(context: String) async {
@@ -103,25 +135,34 @@ final class PlayerStore {
     }
 
     func togglePlay() async {
-        guard var s = state else { openDevices(); return }
+        guard var s = state else {
+            openDevices()
+            return
+        }
         let wasPlaying = s.isPlaying
         s.progressMs = progress(at: Date())
         s.isPlaying.toggle()
         state = s
         fetchedAt = Date()
+        if isLocal { engine.playPause(); return }
         await perform(retryWith: wasPlaying ? nil : { [api] d in try await api.resume(deviceID: d) }) {
             if wasPlaying { try await api.pause() } else { try await api.resume() }
         }
     }
 
-    func next() async { await perform { try await api.next() } }
+    func next() async {
+        if isLocal { engine.next(); return }
+        await perform { try await api.next() }
+    }
 
     func previous() async {
+        if isLocal { engine.previous(); return }
         if progress(at: Date()) > 4000 { await seek(0) } else { await perform { try await api.previous() } }
     }
 
     func seek(_ ms: Int) async {
         if var s = state { s.progressMs = ms; state = s; fetchedAt = Date() }
+        if isLocal { engine.seek(ms); return }
         await perform { try await api.seek(ms) }
     }
 
@@ -154,6 +195,24 @@ final class PlayerStore {
             await perform { try await action(id) }
         } else {
             await perform { try await api.transfer(to: id, play: isPlaying) }
+        }
+    }
+
+    func playHere() async {
+        guard let id = engine.deviceID else { return }
+        showDevices = false
+        await perform { try await api.transfer(to: id, play: true) }
+    }
+
+    /// Lock screen / Control Center / headphone buttons.
+    func remote(_ action: RemoteAction) async {
+        switch action {
+        case .play: if isLocal { engine.play() } else if !isPlaying { await togglePlay() }
+        case .pause: if isLocal { engine.pause() } else if isPlaying { await togglePlay() }
+        case .toggle: await togglePlay()
+        case .next: await next()
+        case .previous: await previous()
+        case .seek(let ms): await seek(ms)
         }
     }
 

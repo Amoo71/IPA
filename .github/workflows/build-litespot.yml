@@ -11,12 +11,36 @@ permissions:
 jobs:
   build:
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
       - name: Xcode version
         run: xcodebuild -version
+
+      - name: Install Rust (iOS target)
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup target add aarch64-apple-ios
+
+      - name: Cache Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            engine/target
+          key: rust-ios-${{ hashFiles('engine/Cargo.lock', 'engine/src/**') }}
+          restore-keys: rust-ios-
+
+      - name: Build librespot engine
+        working-directory: engine
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+        run: |
+          set -o pipefail
+          cargo build --release --target aarch64-apple-ios 2>&1 | tail -40
+          ls -lh target/aarch64-apple-ios/release/liblitespot_engine.a
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -38,7 +62,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            2>&1 | tee xcodebuild.log | grep -E "error:|warning: unre|BUILD|ARCHIVE" || true
+            2>&1 | tee xcodebuild.log | grep -E "error:|ld: |Undefined|BUILD|ARCHIVE" || true
           test -d "$PWD/build/LiteSpot.xcarchive/Products/Applications/LiteSpot.app"
 
       - name: Package IPA

@@ -3,6 +3,7 @@ import SwiftUI
 struct HomeView: View {
     @Environment(SpotifyAPI.self) private var api
     @Environment(PlayerStore.self) private var player
+    @Environment(\.openSettings) private var openSettings
 
     @State private var playlists: [SPlaylist] = []
     @State private var recent: [STrack] = []
@@ -22,20 +23,23 @@ struct HomeView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 28) {
+                if !player.engine.hasCredentials {
+                    EngineCard()
+                }
                 if !playlists.isEmpty {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                         ForEach(playlists.prefix(6), id: \.id) { p in
                             NavigationLink(value: Route.playlist(p)) {
                                 HStack(spacing: 10) {
-                                    Artwork(url: art(p.images, small: true), size: 52, radius: 0)
+                                    Artwork(url: art(p.images, small: true), size: 52, radius: 12)
                                     Text(p.name)
                                         .font(.footnote.weight(.semibold))
                                         .lineLimit(2)
                                         .multilineTextAlignment(.leading)
                                     Spacer(minLength: 0)
                                 }
-                                .background(.white.opacity(0.07))
-                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .glass(RoundedRectangle(cornerRadius: 12, style: .continuous), interactive: true)
                             }
                             .buttonStyle(.plain)
                         }
@@ -108,6 +112,11 @@ struct HomeView: View {
             .padding(.vertical)
         }
         .navigationTitle(greeting)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { openSettings() } label: { Image(systemName: "gearshape") }
+            }
+        }
         .refreshable { await load() }
         .task { if !loaded { await load() } }
         .overlay {

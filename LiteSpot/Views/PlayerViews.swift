@@ -62,7 +62,7 @@ struct MiniPlayerHost: ViewModifier {
         content.overlay(alignment: .bottom) {
             MiniPlayer { showPlayer = true }
                 .padding(.vertical, 8)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .glass(Capsule())
                 .padding(.horizontal, 8)
                 .padding(.bottom, 54)
         }
@@ -139,20 +139,25 @@ struct PlayerView: View {
                 }
                 Spacer()
                 Button { Task { await player.previous() } } label: {
-                    Image(systemName: "backward.fill").font(.title)
+                    Image(systemName: "backward.fill").font(.title2)
+                        .frame(width: 58, height: 58)
+                        .glassCircle()
                 }
                 Spacer()
                 Button { Task { await player.togglePlay() } } label: {
                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 30))
                         .foregroundStyle(.black)
-                        .frame(width: 72, height: 72)
+                        .frame(width: 76, height: 76)
                         .background(.white, in: Circle())
+                        .glassCircle()
                         .contentTransition(.symbolEffect(.replace))
                 }
                 Spacer()
                 Button { Task { await player.next() } } label: {
-                    Image(systemName: "forward.fill").font(.title)
+                    Image(systemName: "forward.fill").font(.title2)
+                        .frame(width: 58, height: 58)
+                        .glassCircle()
                 }
                 Spacer()
                 Button { Task { await player.cycleRepeat() } } label: {
@@ -177,9 +182,13 @@ struct PlayerView: View {
             }
 
             Button { player.openDevices() } label: {
-                Label(player.state?.device?.name ?? "Gerät wählen", systemImage: player.state?.device?.icon ?? "hifispeaker.2")
+                Label(player.isLocal ? "Dieses iPhone" : (player.state?.device?.name ?? "Gerät wählen"),
+                      systemImage: player.isLocal ? "iphone" : (player.state?.device?.icon ?? "hifispeaker.2"))
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Color.brand)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .glass(Capsule(), interactive: true)
             }
             .buttonStyle(.plain)
         }
@@ -210,7 +219,26 @@ struct DevicesSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach(player.devices, id: \.self) { d in
+                if player.engine.isReady {
+                    Section {
+                        Button { Task { await player.playHere() } } label: {
+                            HStack(spacing: 14) {
+                                Image(systemName: "iphone").font(.title3).frame(width: 30).foregroundStyle(Color.brand)
+                                VStack(alignment: .leading) {
+                                    Text("Dieses iPhone").foregroundStyle(Color.brand)
+                                    Text("Eingebaute Wiedergabe · \(player.engine.quality.rawValue) kbit/s")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if player.isLocal { Image(systemName: "checkmark").foregroundStyle(Color.brand) }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                } else if !player.engine.hasCredentials {
+                    Section { EngineCard().listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                }
+                ForEach(player.devices.filter { $0.name != Engine.deviceName && $0.id != player.engine.deviceID }, id: \.self) { d in
                     Button { Task { await player.select(d) } } label: {
                         HStack(spacing: 14) {
                             Image(systemName: d.icon)
@@ -230,11 +258,8 @@ struct DevicesSheet: View {
                     .buttonStyle(.plain)
                 }
                 Section {
-                    Button { player.openSpotifyApp() } label: {
-                        Label("Spotify-App öffnen", systemImage: "arrow.up.forward.app")
-                    }
                 } footer: {
-                    Text("LiteSpot steuert die Wiedergabe über Spotify Connect. Ist hier kein Gerät zu sehen, öffne kurz die Spotify-App auf diesem iPhone (oder auf PC/Lautsprecher), komm zurück und zieh die Liste nach unten.")
+                    Text("Andere Geräte (PC, Lautsprecher, TV) erscheinen hier, sobald dort Spotify läuft.")
                 }
             }
             .navigationTitle("Gerät wählen")
