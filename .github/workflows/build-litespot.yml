@@ -73,14 +73,13 @@ jobs:
           cd build && zip -qry LiteSpot.ipa Payload && ls -lh LiteSpot.ipa
 
       - name: Publish release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: litespot-latest
-          name: LiteSpot (latest build)
-          target_commitish: ${{ github.sha }}
-          make_latest: false
-          files: build/LiteSpot.ipa
-          body: "Unsigniertes LiteSpot-IPA für LiveContainer / Sideloading. Commit ${{ github.sha }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view litespot-latest >/dev/null 2>&1 || \
+            gh release create litespot-latest --title "LiteSpot (latest build)" \
+              --notes "Unsigniertes LiteSpot-IPA für LiveContainer / Sideloading." --target "$GITHUB_SHA" --latest=false
+          gh release upload litespot-latest build/LiteSpot.ipa --clobber
 
       - name: Upload log on failure
         if: failure()
