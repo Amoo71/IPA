@@ -1,0 +1,205 @@
+import Foundation
+
+// MARK: - Basic objects
+
+struct SImage: Decodable, Hashable {
+    let url: String
+    let width: Int?
+    let height: Int?
+}
+
+/// Picks a sensibly sized artwork URL (Spotify returns images largest first).
+func art(_ images: [SImage]?, small: Bool = false) -> URL? {
+    guard let images, !images.isEmpty else { return nil }
+    if small, let mid = images.last(where: { ($0.width ?? 0) >= 250 }) {
+        return URL(string: mid.url)
+    }
+    return URL(string: images[0].url)
+}
+
+struct SArtist: Decodable, Hashable {
+    let id: String?
+    let name: String
+    let uri: String?
+    let images: [SImage]?
+    let genres: [String]?
+}
+
+struct SAlbum: Decodable, Hashable {
+    let id: String
+    let name: String
+    let uri: String
+    let images: [SImage]?
+    let artists: [SArtist]?
+    let releaseDate: String?
+    let albumType: String?
+    let totalTracks: Int?
+
+    var year: String { String((releaseDate ?? "").prefix(4)) }
+}
+
+struct STrack: Decodable, Hashable {
+    let id: String?
+    let name: String
+    let uri: String
+    let durationMs: Int
+    let artists: [SArtist]
+    let album: SAlbum?
+    let explicit: Bool?
+
+    var artistLine: String { artists.map(\.name).joined(separator: ", ") }
+}
+
+struct SOwner: Decodable, Hashable {
+    let id: String
+    let displayName: String?
+}
+
+struct SPlaylist: Decodable, Hashable {
+    let id: String
+    let name: String
+    let uri: String
+    let images: [SImage]?
+    let owner: SOwner?
+    let description: String?
+}
+
+struct SUser: Decodable {
+    let id: String
+    let displayName: String?
+    let images: [SImage]?
+}
+
+// MARK: - Paging (lossy: skips nulls / items that fail to decode, e.g. local files or podcast episodes)
+
+private struct Skip: Decodable { init(from decoder: Decoder) throws {} }
+
+struct Paging<T: Decodable>: Decodable {
+    let items: [T]
+    let next: String?
+    let total: Int?
+
+    enum CodingKeys: String, CodingKey { case items, next, total }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        var out: [T] = []
+        if var arr = try? c.nestedUnkeyedContainer(forKey: .items) {
+            while !arr.isAtEnd {
+                if (try? arr.decodeNil()) == true { continue }
+                if let v = try? arr.decode(T.self) {
+                    out.append(v)
+                } else {
+                    _ = try? arr.decode(Skip.self)
+                }
+            }
+        }
+        items = out
+        next = try? c.decodeIfPresent(String.self, forKey: .next)
+        total = try? c.decodeIfPresent(Int.self, forKey: .total)
+    }
+}
+
+// MARK: - Wrappers
+
+struct SavedTrack: Decodable { let track: STrack }
+struct SavedAlbum: Decodable { let album: SAlbum }
+struct PlayHistory: Decodable { let track: STrack }
+
+/// Playlist entries: Spotify renamed `track` -> `item` in 2026, accept both.
+struct PlaylistEntry: Decodable {
+    let track: STrack?
+    enum CodingKeys: String, CodingKey { case item, track }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        track = (try? c.decodeIfPresent(STrack.self, forKey: .item)) ?? (try? c.decodeIfPresent(STrack.self, forKey: .track)) ?? nil
+    }
+}
+
+struct FullAlbum: Decodable {
+    let id: String
+    let name: String
+    let uri: String
+    let images: [SImage]?
+    let artists: [SArtist]?
+    let releaseDate: String?
+    let totalTracks: Int?
+    let tracks: Paging<STrack>?
+}
+
+struct SearchResults: Decodable {
+    let tracks: Paging<STrack>?
+    let artists: Paging<SArtist>?
+    let albums: Paging<SAlbum>?
+    let playlists: Paging<SPlaylist>?
+}
+
+// MARK: - Player
+
+struct SDevice: Decodable, Hashable {
+    let id: String?
+    let name: String
+    let type: String
+    let isActive: Bool
+    let volumePercent: Int?
+    let supportsVolume: Bool?
+
+    var icon: String {
+        switch type.lowercased() {
+        case "smartphone": return "iphone"
+        case "computer": return "laptopcomputer"
+        case "speaker": return "hifispeaker.fill"
+        case "tv": return "tv"
+        case "tablet": return "ipad"
+        case "car", "automobile": return "car.fill"
+        case "game_console": return "gamecontroller.fill"
+        default: return "speaker.wave.2.fill"
+        }
+    }
+}
+
+struct DevicesResponse: Decodable { let devices: [SDevice] }
+
+struct PlaybackContext: Decodable { let uri: String? }
+
+struct PlaybackState: Decodable {
+    var device: SDevice?
+    var shuffleState: Bool
+    var repeatState: String
+    var progressMs: Int
+    var isPlaying: Bool
+    var item: STrack?
+    var context: PlaybackContext?
+
+    enum CodingKeys: String, CodingKey {
+        case device, shuffleState, repeatState, progressMs, isPlaying, item, context
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        device = try? c.decodeIfPresent(SDevice.self, forKey: .device)
+        shuffleState = (try? c.decodeIfPresent(Bool.self, forKey: .shuffleState)) ?? false
+        repeatState = (try? c.decodeIfPresent(String.self, forKey: .repeatState)) ?? "off"
+        progressMs = (try? c.decodeIfPresent(Int.self, forKey: .progressMs)) ?? 0
+        isPlaying = (try? c.decodeIfPresent(Bool.self, forKey: .isPlaying)) ?? false
+        item = try? c.decodeIfPresent(STrack.self, forKey: .item)
+        context = try? c.decodeIfPresent(PlaybackContext.self, forKey: .context)
+    }
+}
+
+// MARK: - Helpers
+
+extension Int {
+    /// Milliseconds -> "m:ss"
+    var mmss: String {
+        let s = Swift.max(self, 0) / 1000
+        return String(format: "%d:%02d", s / 60, s % 60)
+    }
+}
+
+extension Array {
+    func uniqued<K: Hashable>(by key: (Element) -> K) -> [Element] {
+        var seen = Set<K>()
+        return filter { seen.insert(key($0)).inserted }
+    }
+}

@@ -1,0 +1,66 @@
+name: Build LiteSpot IPA
+
+on:
+  push:
+    branches: [litespot]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Build unsigned archive
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project LiteSpot.xcodeproj \
+            -scheme LiteSpot \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$PWD/build/LiteSpot.xcarchive" \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            2>&1 | tee xcodebuild.log | grep -E "error:|warning: unre|BUILD|ARCHIVE" || true
+          test -d "$PWD/build/LiteSpot.xcarchive/Products/Applications/LiteSpot.app"
+
+      - name: Package IPA
+        run: |
+          set -eux
+          mkdir -p build/Payload
+          cp -R build/LiteSpot.xcarchive/Products/Applications/LiteSpot.app build/Payload/
+          cd build && zip -qry LiteSpot.ipa Payload && ls -lh LiteSpot.ipa
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: litespot-latest
+          name: LiteSpot (latest build)
+          target_commitish: ${{ github.sha }}
+          make_latest: false
+          files: build/LiteSpot.ipa
+          body: "Unsigniertes LiteSpot-IPA für LiveContainer / Sideloading. Commit ${{ github.sha }}"
+
+      - name: Upload log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: xcodebuild.log
