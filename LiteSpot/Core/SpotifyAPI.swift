@@ -70,7 +70,14 @@ final class SpotifyAPI {
         }
         if status >= 400 {
             let env = try? JSONDecoder().decode(ErrorEnvelope.self, from: data)
-            throw APIError(status: status, message: env?.error.message ?? "HTTP \(status)", reason: env?.error.reason)
+            var msg = env?.error.message ?? String(data: data.prefix(300), encoding: .utf8) ?? ""
+            if msg.isEmpty { msg = "HTTP \(status)" }
+            if status == 403 && (msg.localizedCaseInsensitiveContains("not be registered") || msg.localizedCaseInsensitiveContains("dashboard")) {
+                msg = "Dein Spotify-Account ist nicht für diese Developer-App freigeschaltet. Im Dashboard → deine App → Settings → User Management deine Spotify-E-Mail hinzufügen. (\(msg))"
+            } else if status == 403 && msg.localizedCaseInsensitiveContains("premium") {
+                msg = "Spotify verlangt für Developer-Apps einen Premium-Account. (\(msg))"
+            }
+            throw APIError(status: status, message: "\(msg) [HTTP \(status)]", reason: env?.error.reason)
         }
         return (data, status)
     }
