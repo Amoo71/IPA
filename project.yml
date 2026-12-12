@@ -35,6 +35,7 @@ targets:
       - sdk: SystemConfiguration.framework
       - sdk: CoreFoundation.framework
       - sdk: Network.framework
+      - sdk: WebKit.framework
     info:
       path: LiteSpot/Info.plist
       properties:

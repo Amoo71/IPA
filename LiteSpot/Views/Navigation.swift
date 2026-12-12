@@ -1,13 +1,14 @@
 import SwiftUI
 
 enum AppTab: String, CaseIterable, Identifiable {
-    case home, search, library
+    case home, search, library, spotify
     var id: String { rawValue }
     var title: String {
         switch self {
         case .home: return "Start"
         case .search: return "Suche"
         case .library: return "Bibliothek"
+        case .spotify: return "Spotify"
         }
     }
     var icon: String {
@@ -15,6 +16,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         case .home: return "house.fill"
         case .search: return "magnifyingglass"
         case .library: return "square.stack.fill"
+        case .spotify: return "waveform"
         }
     }
 }
@@ -92,6 +94,7 @@ struct RootView: View {
         case .home: HomeView()
         case .search: SearchView()
         case .library: LibraryView()
+        case .spotify: SpotifyWebTab()
         }
     }
 
@@ -100,6 +103,7 @@ struct RootView: View {
     }
 
     private func select(_ t: AppTab) {
+        if t == .spotify { SpotifyWebEngine.shared.activate() }
         withAnimation(ChromeState.spring) {
             if tab == t {
                 paths[t] = NavigationPath() // tap again: back to the top level

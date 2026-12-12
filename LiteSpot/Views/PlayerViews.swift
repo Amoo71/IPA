@@ -95,7 +95,7 @@ struct PlayerView: View {
                 VStack(spacing: 0) {
                     Text(player.mode == .spotifyRemote ? "ÜBER SPOTIFY-APP" : "SPIELT AUF DIESEM IPHONE")
                         .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                    Text(player.mode == .audius ? "Audius" : player.mode == .local ? "Lokale Datei" : "Spotify")
+                    Text(player.mode == .audius ? "Audius" : player.mode == .local ? "Lokale Datei" : player.mode == .spotifyWeb ? "Spotify Web" : "Spotify")
                         .font(.caption.weight(.semibold))
                 }
                 Spacer()

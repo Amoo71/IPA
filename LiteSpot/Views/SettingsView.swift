@@ -74,6 +74,17 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Toggle("Glass-Look für Spotify Web", isOn: Binding(
+                        get: { SpotifyWebEngine.shared.glassTheme },
+                        set: { SpotifyWebEngine.shared.glassTheme = $0 }))
+                    NavigationLink("Eigenes CSS / Userstyle") { CustomCSSView() }
+                } header: {
+                    Text("Spotify Web")
+                } footer: {
+                    Text("Chrome-Add-ons laufen auf iOS nicht, aber die meisten Spotify-Themes sind nur CSS. Füg den CSS-Code eines Userstyles hier ein.")
+                }
+
+                Section {
                     if auth.isLoggedIn {
                         LabeledContent("Spotify", value: "Verbunden")
                         Button("Spotify trennen", role: .destructive) {
@@ -106,6 +117,31 @@ struct SettingsView: View {
             .onChange(of: look.signature) { _, _ in look.save() }
         }
         .tint(Color.brand)
+    }
+}
+
+private struct CustomCSSView: View {
+    @State private var text = SpotifyWebEngine.shared.customCSS
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TextEditor(text: $text)
+                .font(.caption.monospaced())
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .scrollContentBackground(.hidden)
+                .padding(10)
+        }
+        .navigationTitle("Eigenes CSS")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Einfügen") { if let s = UIPasteboard.general.string { text = s } }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Anwenden") { SpotifyWebEngine.shared.customCSS = text }
+            }
+        }
     }
 }
 

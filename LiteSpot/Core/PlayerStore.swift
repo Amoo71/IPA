@@ -8,7 +8,7 @@ import MediaPlayer
 @MainActor
 @Observable
 final class PlayerStore {
-    enum Mode: String { case local, audius, spotifyRemote }
+    enum Mode: String { case local, audius, spotifyRemote, spotifyWeb }
 
     var track: NowTrack?
     var isPlaying = false
@@ -38,6 +38,30 @@ final class PlayerStore {
         setupAudioSession()
         setupRemoteCommands()
         setupEndObserver()
+        SpotifyWebEngine.shared.onState = { [weak self] s in self?.applyWeb(s) }
+    }
+
+    private var web: SpotifyWebEngine { .shared }
+
+    // MARK: Spotify web player mirror
+
+    private func applyWeb(_ s: SpotifyWebEngine.State) {
+        // Only take over when the web player is actually playing, or we are already mirroring it.
+        guard s.playing || mode == .spotifyWeb else { return }
+        if mode != .spotifyWeb {
+            stopAVPlayer()
+            stopPolling()
+            queue = []
+            mode = .spotifyWeb
+        }
+        let t = NowTrack(uri: "spotifyweb:\(s.title)|\(s.artist)", name: s.title, artists: [s.artist],
+                         album: s.album, coverURL: s.artwork, durationMs: s.durationMs, source: .spotify)
+        var changed = false
+        if t != track { track = t; changed = true }
+        if isLoading { isLoading = false }
+        if isPlaying != s.playing { isPlaying = s.playing; changed = true }
+        if changed || abs(progress(at: Date()) - s.positionMs) > 1500 { setPosition(s.positionMs); changed = true }
+        if changed { updateNowPlaying() }
     }
 
     // MARK: Audio session
@@ -108,6 +132,7 @@ final class PlayerStore {
             return
         }
         let t = queue[queueIndex]
+        if t.source != .spotify, mode == .spotifyWeb || web.state?.playing == true { web.command("pause") }
         self.track = t
         isLoading = true
         isPlaying = false
@@ -198,6 +223,13 @@ final class PlayerStore {
     // MARK: Spotify remote
 
     private func playSpotifyRemote(_ t: NowTrack) {
+        stopAVPlayer()
+        mode = .spotifyWeb
+        web.play(uri: t.uri)
+        showToast("Spielt über Spotify Web …")
+    }
+
+    private func playSpotifyAppRemote(_ t: NowTrack) {
         mode = .spotifyRemote
         guard let api else { return }
         isLoading = true
@@ -260,6 +292,7 @@ final class PlayerStore {
     }
 
     func next() {
+        if mode == .spotifyWeb { web.command("next"); return }
         if mode == .spotifyRemote {
             Task { try? await api?.remoteNext(); try? await Task.sleep(for: .milliseconds(500)) }
             return
@@ -278,6 +311,7 @@ final class PlayerStore {
     }
 
     func previous() {
+        if mode == .spotifyWeb { web.command("prev"); return }
         if mode == .spotifyRemote {
             Task { try? await api?.remotePrevious() }
             return
@@ -298,7 +332,9 @@ final class PlayerStore {
     }
 
     func resume() {
-        if mode == .spotifyRemote {
+        if mode == .spotifyWeb {
+            web.command("play")
+        } else if mode == .spotifyRemote {
             Task { try? await api?.remoteResume() }
         } else {
             avPlayer?.play()
@@ -309,7 +345,10 @@ final class PlayerStore {
     }
 
     func pause() {
-        if mode == .spotifyRemote {
+        if mode == .spotifyWeb {
+            positionMs = progress(at: Date())
+            web.command("pause")
+        } else if mode == .spotifyRemote {
             Task { try? await api?.remotePause() }
         } else {
             positionMs = progress(at: Date())
@@ -320,6 +359,7 @@ final class PlayerStore {
     }
 
     func stop() {
+        if mode == .spotifyWeb { web.command("pause") }
         stopAVPlayer()
         stopPolling()
         isPlaying = false
@@ -330,7 +370,9 @@ final class PlayerStore {
 
     func seek(_ ms: Int) {
         setPosition(max(ms, 0))
-        if mode == .spotifyRemote {
+        if mode == .spotifyWeb {
+            web.command("seek", max(ms, 0))
+        } else if mode == .spotifyRemote {
             Task { try? await api?.remoteSeek(ms) }
         } else {
             avPlayer?.seek(to: CMTime(seconds: Double(ms) / 1000, preferredTimescale: 600))
@@ -340,6 +382,7 @@ final class PlayerStore {
 
     func toggleShuffle() {
         shuffle.toggle()
+        if mode == .spotifyWeb { web.command("shuffle"); return }
         if shuffle && !queue.isEmpty {
             let current = queue[queueIndex]
             queue.shuffle()
@@ -349,6 +392,7 @@ final class PlayerStore {
 
     func cycleRepeat() {
         repeatMode = (repeatMode + 1) % 3
+        if mode == .spotifyWeb { web.command("repeat") }
     }
 
     func addToQueue(_ t: NowTrack) {
