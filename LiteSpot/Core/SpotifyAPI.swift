@@ -173,6 +173,31 @@ final class SpotifyAPI {
         }
     }
 
+    // MARK: Remote control of the official Spotify app (fallback when the engine can't play)
+
+    func playbackState() async throws -> PlaybackState? { try await getOptional("me/player") }
+    func devices() async throws -> [SDevice] { (try await getOptional("me/player/devices") as DevicesResponse?)?.devices ?? [] }
+
+    func remotePlay(context: String?, uris: [String]?, offsetURI: String?, deviceID: String?) async throws {
+        var body: [String: Any] = [:]
+        if let context { body["context_uri"] = context }
+        if let uris { body["uris"] = uris }
+        if let offsetURI { body["offset"] = ["uri": offsetURI] }
+        try await send("PUT", "me/player/play", deviceID.map { ["device_id": $0] } ?? [:], body: body.isEmpty ? nil : body)
+    }
+    func remotePause() async throws { try await send("PUT", "me/player/pause") }
+    func remoteResume() async throws { try await send("PUT", "me/player/play") }
+    func remoteNext() async throws { try await send("POST", "me/player/next") }
+    func remotePrevious() async throws { try await send("POST", "me/player/previous") }
+    func remoteSeek(_ ms: Int) async throws { try await send("PUT", "me/player/seek", ["position_ms": String(ms)]) }
+    func remoteShuffle(_ on: Bool) async throws { try await send("PUT", "me/player/shuffle", ["state": on ? "true" : "false"]) }
+    func remoteRepeat(_ mode: Int) async throws {
+        try await send("PUT", "me/player/repeat", ["state": mode == 2 ? "track" : (mode == 1 ? "context" : "off")])
+    }
+    func transfer(to id: String, play: Bool) async throws {
+        try await send("PUT", "me/player", body: ["device_ids": [id], "play": play])
+    }
+
     // MARK: Liked songs
 
     func isSaved(trackID: String) async throws -> Bool {

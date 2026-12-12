@@ -1110,11 +1110,13 @@ impl PlayerTrackLoader {
             // Not all audio files are encrypted. If we can't get a key, try loading the track
             // without decryption. If the file was encrypted after all, the decoder will fail
             // parsing and bail out, so we should be safe from outputting ear-piercing noise.
+            // LiteSpot: never try to decode encrypted data without its key (it only downloads
+            // the whole file for nothing and floods the log). Fail the track right away.
             let key = match self.session.audio_key().request(track_id, file_id).await {
                 Ok(key) => Some(key),
                 Err(e) => {
-                    warn!("Unable to load key, continuing without decryption: {e}");
-                    None
+                    error!("Spotify refused the audio key for this track: {e}");
+                    return None;
                 }
             };
 

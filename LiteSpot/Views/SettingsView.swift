@@ -69,6 +69,10 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Picker("Abspielen über", selection: Binding(get: { player.mode }, set: { player.setMode($0) })) {
+                        Text("Eingebaute Engine").tag(PlayerStore.Mode.engine)
+                        Text("Spotify-App (Fallback)").tag(PlayerStore.Mode.remote)
+                    }
                     HStack {
                         Text("Status")
                         Spacer()
@@ -122,6 +126,14 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var statusLabel: some View {
+        if player.mode == .remote {
+            Text(player.remoteDevice ?? "Spotify-App").foregroundStyle(.secondary)
+        } else {
+            engineStatusLabel
+        }
+    }
+
+    @ViewBuilder private var engineStatusLabel: some View {
         switch player.engine.status {
         case .off: Text("Aus").foregroundStyle(.secondary)
         case .connecting: Text("Verbinde …").foregroundStyle(.secondary)

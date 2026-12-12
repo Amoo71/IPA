@@ -48,6 +48,16 @@ static SHUFFLE: AtomicBool = AtomicBool::new(false);
 static REPEAT: AtomicI32 = AtomicI32::new(0);
 /// Set by iOS while AVAudioEngine is actually pulling samples.
 static OUTPUT_RUNNING: AtomicBool = AtomicBool::new(false);
+/// Audio-key refusals seen in the log ("error audio key 0 1") and when the last one happened.
+static KEY_ERRORS: AtomicU64 = AtomicU64::new(0);
+static KEY_ERROR_AT: AtomicU64 = AtomicU64::new(0);
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
 
 /// Event kinds (value = position in ms unless noted, json = optional payload):
 ///  0 ready {device_id, username}      1 playing        2 paused       3 stopped
@@ -56,6 +66,7 @@ static OUTPUT_RUNNING: AtomicBool = AtomicBool::new(false);
 /// 11 audio output start              12 audio output stop
 /// 13 track changed {uri,name,artists,album,cover,duration_ms}
 /// 14 shuffle (value 0/1)             15 repeat (value 0 off, 1 context, 2 track)
+/// 16 Spotify refused the audio key (value = number of refusals)
 pub type EventCallback = extern "C" fn(kind: i32, value: u32, json: *const c_char);
 
 fn emit(kind: i32, value: u32) {
@@ -129,6 +140,9 @@ impl log::Log for RingLogger {
         if t.starts_with("litespot") {
             return true;
         }
+        if t.starts_with("symphonia") {
+            return m.level() <= log::Level::Error; // the MP3 demuxer floods the log otherwise
+        }
         if t.starts_with("librespot") {
             // trace is far too chatty; debug is useful for load/playback problems
             return m.level() <= log::Level::Debug;
@@ -136,6 +150,10 @@ impl log::Log for RingLogger {
         m.level() <= log::Level::Warn
     }
     fn log(&self, r: &log::Record) {
+        if r.target().starts_with("librespot_core::audio_key") && format!("{}", r.args()).starts_with("error audio key") {
+            KEY_ERRORS.fetch_add(1, Ordering::Relaxed);
+            KEY_ERROR_AT.store(now_ms(), Ordering::Relaxed);
+        }
         if self.enabled(r.metadata()) {
             push_log(format!("{} {:<5} {}: {}", clock(), r.level(), r.target(), r.args()));
         }
@@ -386,7 +404,10 @@ async fn run(dir: PathBuf, name: String, token: String, bitrate: i32, gen: u64) 
     tokio::spawn(async move {
         while let Some(ev) = events.recv().await {
             match ev {
-                PlayerEvent::Playing { position_ms, .. } => emit(1, position_ms),
+                PlayerEvent::Playing { position_ms, .. } => {
+                    KEY_ERROR_AT.store(0, Ordering::Relaxed);
+                    emit(1, position_ms)
+                }
                 PlayerEvent::Paused { position_ms, .. } => emit(2, position_ms),
                 PlayerEvent::Stopped { .. } => emit(3, 0),
                 PlayerEvent::EndOfTrack { .. } => emit(4, 0),
@@ -396,7 +417,15 @@ async fn run(dir: PathBuf, name: String, token: String, bitrate: i32, gen: u64) 
                 }
                 PlayerEvent::Unavailable { track_id, .. } => {
                     log::warn!(target: "litespot", "track unavailable: {track_id}");
-                    emit(6, 0)
+                    let at = KEY_ERROR_AT.load(Ordering::Relaxed);
+                    if at > 0 && now_ms().saturating_sub(at) < 10_000 {
+                        // Spotify refuses the decryption key: stop instead of racing through the queue.
+                        let _ = with_spirc(|s| s.pause());
+                        log::error!(target: "litespot", "audio key refused by Spotify – playback paused");
+                        emit(16, KEY_ERRORS.load(Ordering::Relaxed) as u32)
+                    } else {
+                        emit(6, 0)
+                    }
                 }
                 PlayerEvent::Seeked { position_ms, .. }
                 | PlayerEvent::PositionCorrection { position_ms, .. }

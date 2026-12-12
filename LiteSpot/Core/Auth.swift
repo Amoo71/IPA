@@ -174,8 +174,13 @@ final class AuthManager {
         "playlist-read-private",
         "playlist-read-collaborative",
     ]
+    /// Bump when `webScopes` changes so the user re-confirms once.
+    static let webScopesVersion = 2
     static let webScopes = [
         "user-read-private",
+        "user-read-playback-state",
+        "user-modify-playback-state",
+        "user-read-currently-playing",
         "user-library-read",
         "user-library-modify",
         "user-top-read",
@@ -202,7 +207,9 @@ final class AuthManager {
 
     init() {
         isLoggedIn = SecureStore.get("km.refresh") != nil
-        hasWebClient = SecureStore.get("web.refresh") != nil && !(UserDefaults.standard.string(forKey: "clientID") ?? "").isEmpty
+        hasWebClient = SecureStore.get("web.refresh") != nil
+            && !(UserDefaults.standard.string(forKey: "clientID") ?? "").isEmpty
+            && UserDefaults.standard.integer(forKey: "web.scopes") >= AuthManager.webScopesVersion
         webSetupSkipped = UserDefaults.standard.bool(forKey: "web.skipped")
     }
 
@@ -319,6 +326,9 @@ final class AuthManager {
                 "client_id": id,
                 "code_verifier": verifier,
             ], slot: webSlot)
+            UserDefaults.standard.set(Self.webScopesVersion, forKey: "web.scopes")
+            UserDefaults.standard.set(false, forKey: "web.skipped")
+            webSetupSkipped = false
             hasWebClient = true
             return true
         } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {

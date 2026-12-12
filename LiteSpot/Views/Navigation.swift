@@ -24,7 +24,9 @@ enum AppTab: String, CaseIterable, Identifiable {
 /// small glass handle while scrolling down and morphs back out on tap, pull or scroll up.
 struct RootView: View {
     @Environment(PlayerStore.self) private var player
+    @Environment(AuthManager.self) private var auth
     @Environment(\.scenePhase) private var phase
+    @State private var showWebSetup = false
 
     @State private var tab: AppTab = .home
     @State private var paths: [AppTab: NavigationPath] = [:]
@@ -61,6 +63,7 @@ struct RootView: View {
             sideChrome
             if look.nav == .gestures { gestureChrome }
             statusOverlay
+            if player.showKeyRefusal { keyRefusalCard }
         }
         .tint(Color.brand)
         .sensoryFeedback(.selection, trigger: tab)
@@ -69,8 +72,10 @@ struct RootView: View {
         .environment(\.openSettings, { showSettings = true })
         .sheet(isPresented: $showPlayer) { PlayerView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(isPresented: $showWebSetup) { WebSetupView(asSheet: true) }
+        .animation(ChromeState.spring, value: player.showKeyRefusal)
         .onChange(of: phase, initial: true) { _, p in
-            if p == .active { Task { await player.bootstrap() } }
+            if p == .active { Task { await player.bootstrap() } } else { player.appWillResignActive() }
         }
     }
 
@@ -324,6 +329,49 @@ struct RootView: View {
             if v.translation.width > 40 { withAnimation(ChromeState.spring) { drawerOpen = false } }
         })
         .transition(.scale(scale: 0.3, anchor: .trailing).combined(with: .opacity))
+    }
+
+    // MARK: Spotify refused the decryption keys → offer the Spotify app as player
+
+    private var keyRefusalCard: some View {
+        ZStack {
+            Color.black.opacity(0.45).ignoresSafeArea()
+                .onTapGesture { player.showKeyRefusal = false }
+            VStack(alignment: .leading, spacing: 14) {
+                Image(systemName: "lock.trianglebadge.exclamationmark.fill")
+                    .font(.system(size: 38))
+                    .foregroundStyle(.yellow)
+                Text("Spotify blockiert die direkte Wiedergabe")
+                    .font(.title3.weight(.bold))
+                Text("Spotify gibt für deinen Account keine Entschlüsselungs-Schlüssel an die eingebaute Engine heraus. Das ist ein bekanntes Problem, das vor allem neuere Accounts trifft – die App selbst kann daran nichts ändern.\n\nLiteSpot kann stattdessen die offizielle Spotify-App im Hintergrund als Abspieler nutzen. Du bleibst in LiteSpot und steuerst alles von hier.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Button {
+                    if auth.hasWebClient {
+                        player.switchToRemoteAndRetry()
+                    } else {
+                        player.showKeyRefusal = false
+                        showWebSetup = true
+                    }
+                } label: {
+                    Text(auth.hasWebClient ? "Über Spotify-App abspielen" : "Erst eigene Client ID verbinden")
+                        .fontWeight(.bold)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .foregroundStyle(.black)
+                        .background(Color.brand, in: Capsule())
+                }
+                .buttonStyle(BubbleButtonStyle())
+                Button("Später") { player.showKeyRefusal = false }
+                    .frame(maxWidth: .infinity)
+                    .foregroundStyle(.secondary)
+                    .buttonStyle(BubbleButtonStyle())
+            }
+            .padding(22)
+            .glass(RoundedRectangle(cornerRadius: 30, style: .continuous))
+            .padding(20)
+            .transition(.scale(scale: 0.85).combined(with: .opacity))
+        }
     }
 
     // MARK: Connection status + toasts

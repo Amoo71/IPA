@@ -217,6 +217,15 @@ struct NowTrack: Equatable {
     var artistLine: String { artists.joined(separator: ", ") }
     var trackID: String? { uri.hasPrefix("spotify:track:") ? String(uri.dropFirst("spotify:track:".count)) : nil }
 
+    init(track t: STrack) {
+        uri = t.uri
+        name = t.name
+        artists = t.artists.map(\.name)
+        album = t.album?.name ?? ""
+        coverURL = art(t.album?.images)
+        durationMs = t.durationMs
+    }
+
     init?(json: String) {
         guard let data = json.data(using: .utf8),
               let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any],

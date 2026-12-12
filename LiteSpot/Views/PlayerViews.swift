@@ -93,8 +93,10 @@ struct PlayerView: View {
                 }
                 Spacer()
                 VStack(spacing: 0) {
-                    Text("SPIELT AUF DIESEM IPHONE").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                    Text("\(player.engine.quality.rawValue) kbit/s").font(.caption.weight(.semibold))
+                    Text(player.isRemote ? "ÜBER SPOTIFY-APP" : "SPIELT AUF DIESEM IPHONE")
+                        .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(player.isRemote ? (player.remoteDevice ?? "Spotify") : "\(player.engine.quality.rawValue) kbit/s")
+                        .font(.caption.weight(.semibold))
                 }
                 Spacer()
                 Menu {

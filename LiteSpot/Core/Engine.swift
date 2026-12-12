@@ -74,6 +74,11 @@ final class Engine {
         if hasCredentials { start(token: nil) }
     }
 
+    func stop() {
+        ls_stop()
+        status = .off
+    }
+
     func logout() {
         ls_logout(cacheDir)
         hasCredentials = false
@@ -292,9 +297,14 @@ final class NowPlaying {
         return MPMediaItemArtwork(boundsSize: img.size) { _ in img }
     }
 
+    func clear() {
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+    }
+
     func update(player: PlayerStore) {
         let center = MPNowPlayingInfoCenter.default()
-        guard let t = player.track else {
+        // In the remote mode the Spotify app owns the lock screen.
+        guard player.mode == .engine, let t = player.track else {
             center.nowPlayingInfo = nil
             return
         }
