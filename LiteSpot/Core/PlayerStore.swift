@@ -222,7 +222,7 @@ final class PlayerStore {
                         }
                     }
                     showToast("Spotify-App wird geöffnet – komm danach zurück")
-                    if let url = URL(string: "spotify:") { UIApplication.shared.open(url) }
+                    if let url = URL(string: "spotify:") { _ = await UIApplication.shared.open(url) }
                     return
                 }
             } catch let e as APIError where e.status == 401 || e.status == 403 {
