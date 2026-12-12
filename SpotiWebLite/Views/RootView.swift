@@ -309,7 +309,13 @@ struct RootView: View {
             Spacer()
             GlassContainer(spacing: 14) {
                 HStack(spacing: 10) {
-                    if let c = customizeEntry { circleButton(c) }
+                    if let c = customizeEntry {
+                        circleButton(c)
+                    } else if capsuleEntries.isEmpty && searchEntry == nil {
+                        // everything hidden: keep one way into the settings
+                        circleButton(Entry(key: "customize", kind: .customize, label: L("Customize", "Anpassen"),
+                                           icon: NavKind.customize.icon, item: nil))
+                    }
                     if !capsuleEntries.isEmpty { capsule }
                     if let s = searchEntry { circleButton(s) }
                 }

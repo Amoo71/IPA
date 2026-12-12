@@ -645,15 +645,19 @@ final class WebPlayer {
     var scrollTimer = null;
     document.addEventListener('scroll', function(){
       if (scrollTimer) return;
-      scrollTimer = setTimeout(function(){ scrollTimer = null; tick(false); }, 220);
+      scrollTimer = setTimeout(function(){ scrollTimer = null; cleanDue = true; tick(false); }, 220);
     }, {capture: true, passive: true});
 
     // --- Clean page: hide footer/legal text and "Install app" buttons (never playback, ads or content) ---
-    var clean = !!boot.clean, cleanPath = '';
+    var clean = !!boot.clean, cleanPath = '', cleanDue = false, cleanAt = 0;
     var APP = /^(install app|get app|get the app|open app|open in app|app installieren|app holen|app herunterladen|in der app öffnen|app öffnen)$/i;
+    var PLAYER = 'main,[data-lsw-nav],[data-lsw-mini],[data-testid*="now-playing"],[data-testid*="control-button"],video,audio,' +
+      'button[aria-label*="play" i],button[aria-label*="pause" i],button[aria-label*="abspielen" i],button[aria-label*="wiedergabe" i]';
     function safeToHide(e){
       if (!e || e === document.body || e === document.documentElement) return false;
-      if (e.querySelector('main,[data-lsw-nav],[data-lsw-mini],[data-testid*="now-playing"],[data-testid*="control-button"],video,audio')) return false;
+      if (e.matches(PLAYER) || e.querySelector(PLAYER) || e.closest('[data-lsw-nav],[data-lsw-mini]')) return false;
+      var pos = getComputedStyle(e).position;
+      if (pos === 'fixed' || pos === 'sticky') return false;      // bars that stay on screen are never page footers
       var r = e.getBoundingClientRect();
       return r.height < window.innerHeight * 0.7;
     }
@@ -664,7 +668,11 @@ final class WebPlayer {
       var links = document.querySelectorAll('a[href*="/download"],a[href*="apps.apple.com"],a[href*="/get-app"]');
       for (var i = 0; i < links.length; i++) hide(links[i]);
       var bs = document.querySelectorAll('button,a,[role="button"]');
-      for (var j = 0; j < bs.length; j++) { var t = (bs[j].textContent || '').trim(); if (t.length < 30 && APP.test(t)) hide(bs[j]); }
+      for (var j = 0; j < bs.length; j++) {
+        if (bs[j].childElementCount > 4) continue;
+        var t = (bs[j].textContent || '').trim();
+        if (t.length < 30 && APP.test(t)) hide(bs[j]);
+      }
       var footers = document.querySelectorAll('footer,[data-testid*="footer"]');
       for (var k = 0; k < footers.length; k++) hide(footers[k]);
       var legal = document.querySelectorAll('a[href*="/legal"]');
@@ -720,7 +728,9 @@ final class WebPlayer {
       try {
         applyViewport();
         if (fast > 0) autoFit();
-        if (clean && (fast > 0 || cleanPath !== location.pathname)) cleanUp();
+        if (clean && (fast > 0 || cleanPath !== location.pathname || (cleanDue && Date.now() - cleanAt > 1500))) {
+          cleanDue = false; cleanAt = Date.now(); cleanUp();
+        }
         var n = markNav(), items = navItems(n), ah = '';
         for (var i = 0; i < items.length; i++) if (items[i].on) { ah = items[i].k; break; }
         var s = snap();
