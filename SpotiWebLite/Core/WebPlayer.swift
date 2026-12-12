@@ -369,7 +369,7 @@ final class WebPlayer {
     }
 
     /// "rgb(r, g, b)" / "rgba(r, g, b, a)" → Color (nil for transparent / unknown).
-    static func parseCSSColor(_ s: String) -> Color? {
+    nonisolated static func parseCSSColor(_ s: String) -> Color? {
         let nums = s.split(whereSeparator: { !"0123456789.".contains($0) }).compactMap { Double($0) }
         guard nums.count >= 3 else { return nil }
         let a = nums.count >= 4 ? nums[3] : 1
