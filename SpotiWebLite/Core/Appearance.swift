@@ -139,6 +139,8 @@ final class Appearance {
     var webTheme: WebTheme
     var useAccent: Bool
     var lockScreen: Bool
+    var desktopMode: Bool
+    var desktopZoom: Double
     var intensity: Double
     var pauseInLowPower: Bool
 
@@ -151,12 +153,14 @@ final class Appearance {
         webTheme = WebTheme(rawValue: d.string(forKey: "ap.webtheme") ?? "") ?? .original
         useAccent = d.object(forKey: "ap.useaccent") as? Bool ?? false
         lockScreen = d.object(forKey: "ap.lockscreen") as? Bool ?? true
+        desktopMode = d.object(forKey: "ap.desktop") as? Bool ?? true
+        desktopZoom = d.object(forKey: "ap.desktopzoom") as? Double ?? 0.6
         intensity = d.object(forKey: "ap.intensity") as? Double ?? 1.0
         pauseInLowPower = d.object(forKey: "ap.lowpower") as? Bool ?? true
     }
 
     /// Changes whenever any setting changes (used to trigger saving).
-    var signature: String { "\(theme.rawValue)|\(nav.rawValue)|\(accent.rawValue)|\(showLabels)|\(webTheme.rawValue)|\(useAccent)|\(lockScreen)|\(intensity)|\(pauseInLowPower)" }
+    var signature: String { "\(theme.rawValue)|\(nav.rawValue)|\(accent.rawValue)|\(showLabels)|\(webTheme.rawValue)|\(useAccent)|\(lockScreen)|\(desktopMode)|\(desktopZoom)|\(intensity)|\(pauseInLowPower)" }
 
     func save() {
         let d = UserDefaults.standard
@@ -167,6 +171,8 @@ final class Appearance {
         d.set(webTheme.rawValue, forKey: "ap.webtheme")
         d.set(useAccent, forKey: "ap.useaccent")
         d.set(lockScreen, forKey: "ap.lockscreen")
+        d.set(desktopMode, forKey: "ap.desktop")
+        d.set(desktopZoom, forKey: "ap.desktopzoom")
         d.set(intensity, forKey: "ap.intensity")
         d.set(pauseInLowPower, forKey: "ap.lowpower")
     }

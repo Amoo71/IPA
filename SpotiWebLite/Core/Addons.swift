@@ -115,6 +115,9 @@ final class AddonStore {
     func importData(_ data: Data, filename: String, source: String?) throws -> Addon {
         var a = try AddonParser.parse(data, filename: filename)
         a.source = source
+        if let source, let existing = addons.first(where: { $0.source == source }) {
+            a.id = existing.id          // re-installing replaces instead of duplicating
+        }
         upsert(a)
         return a
     }

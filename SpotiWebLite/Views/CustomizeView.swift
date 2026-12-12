@@ -1,15 +1,37 @@
 import SwiftUI
+import UIKit
 
 /// Themes, navigation, add-ons and data — everything that's customizable.
 struct CustomizeView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var confirmLogout = false
     @State private var cacheCleared = false
+    @State private var structureCopied = false
 
     var body: some View {
         @Bindable var look = Appearance.shared
         NavigationStack {
             Form {
+                Section {
+                    Toggle("Desktop-Version", isOn: $look.desktopMode)
+                    if look.desktopMode {
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text("Zoom")
+                                Spacer()
+                                Text("\(Int(look.desktopZoom * 100)) %").foregroundStyle(.secondary).monospacedDigit()
+                            }
+                            Slider(value: $look.desktopZoom, in: 0.4...1.0, step: 0.05)
+                        }
+                    }
+                } header: {
+                    Text("Seite")
+                } footer: {
+                    Text(look.desktopMode
+                         ? "Volle Spotify-Desktopseite inkl. Bibliothek. Weniger Zoom = mehr Platz, kleinere Schrift."
+                         : "Mobile Spotify-Seite – leichter, aber ohne volle Bibliothek.")
+                }
+
                 Section {
                     Picker("Spotify-Look", selection: $look.webTheme) {
                         ForEach(WebTheme.allCases) { Text($0.title).tag($0) }
@@ -118,6 +140,19 @@ struct CustomizeView: View {
                     Button("Abmelden & alle Daten löschen", role: .destructive) { confirmLogout = true }
                 } header: {
                     Text("Daten")
+                }
+
+                Section {
+                    Button(structureCopied ? "Seitenstruktur kopiert ✓" : "Seitenstruktur kopieren") {
+                        Task {
+                            UIPasteboard.general.string = await WebPlayer.shared.dumpStructure()
+                            structureCopied = true
+                        }
+                    }
+                } header: {
+                    Text("Fehlersuche")
+                } footer: {
+                    Text("Kopiert den HTML-Aufbau der aktuellen Spotify-Seite: Elemente, Beschriftungen und Positionen, keine Passwörter oder Cookies. Im Chat einfügen, damit Anpassungen genau passen.")
                 }
 
                 Section {

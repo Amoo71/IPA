@@ -14,32 +14,41 @@ struct RootView: View {
     private var look: Appearance { .shared }
     private var web: WebPlayer { .shared }
 
+    /// Height of our floating/fixed bar content.
+    static let barHeight: CGFloat = 54
+
     var body: some View {
-        ZStack {
-            background
+        GeometryReader { geo in
+            let safe = geo.safeAreaInsets.bottom
+            let pad = barPadding(safe: safe)
+            ZStack {
+                background
 
-            WebHost()
-                .ignoresSafeArea(edges: .bottom)
-                .padding(.leading, look.nav == .sideLeft ? 72 : 0)
-                .padding(.trailing, look.nav == .sideRight ? 72 : 0)
+                WebHost()
+                    .padding(.bottom, reservesBottom ? Self.barHeight + pad + 6 : 0)
+                    .ignoresSafeArea(edges: .bottom)
+                    .padding(.leading, look.nav == .sideLeft ? 72 : 0)
+                    .padding(.trailing, look.nav == .sideRight ? 72 : 0)
 
-            if web.loading {
-                ProgressView()
-                    .padding(14)
-                    .glass(Circle())
-                    .transition(.scale.combined(with: .opacity))
-            }
+                if web.loading {
+                    ProgressView()
+                        .padding(14)
+                        .glass(Circle())
+                        .transition(.scale.combined(with: .opacity))
+                }
 
-            switch look.nav {
-            case .floating: floatingBar
-            case .fixed: fixedBar
-            case .sideLeft, .sideRight: sideRail
-            case .gestures, .spotify: edgeDrawer
+                switch look.nav {
+                case .floating: floatingBar(pad: pad)
+                case .fixed: fixedBar(pad: pad)
+                case .sideLeft, .sideRight: sideRail
+                case .gestures, .spotify: edgeDrawer
+                }
             }
         }
         .tint(Color.brand)
         .animation(.lsSpring, value: look.nav)
         .animation(.lsSpring, value: web.loading)
+        .animation(.lsSpring, value: web.navSpace)
         .sensoryFeedback(.selection, trigger: web.activeHref)
         .sheet(isPresented: $showCustomize) { CustomizeView() }
         .onChange(of: look.signature) { _, _ in
@@ -48,6 +57,19 @@ struct RootView: View {
             NowPlayingBridge.shared.update(web.state)
         }
         .onChange(of: phase) { _, p in web.setBackground(p != .active) }
+    }
+
+    /// Desktop site has no bottom bar to sit on, so the page ends above our bar.
+    private var reservesBottom: Bool {
+        look.desktopMode && (look.nav == .floating || look.nav == .fixed)
+    }
+
+    /// Distance of our bar from the screen bottom. On the mobile site it is sized to fit
+    /// inside Spotify's (now invisible) bar, so it never covers Spotify's mini player.
+    private func barPadding(safe: CGFloat) -> CGFloat {
+        if look.desktopMode { return max(6, safe - 14) }
+        let space = web.navSpace ?? 64
+        return max(2, min(safe - 6, space - Self.barHeight - 4))
     }
 
     @ViewBuilder
@@ -71,7 +93,7 @@ struct RootView: View {
         return Button { web.go(item.href) } label: {
             VStack(spacing: 2) {
                 Image(systemName: WebPlayer.icon(for: item.href))
-                    .font(.system(size: 19, weight: .semibold))
+                    .font(.system(size: look.showLabels && !compact ? 17 : 19, weight: .semibold))
                     .symbolEffect(.bounce, value: active)
                 if look.showLabels && !compact {
                     Text(label)
@@ -82,7 +104,7 @@ struct RootView: View {
             }
             .foregroundStyle(active ? Color.brand : Color.primary.opacity(0.85))
             .frame(maxWidth: compact ? nil : .infinity)
-            .frame(width: compact ? 48 : nil, height: compact ? 48 : (look.showLabels ? 50 : 44))
+            .frame(width: compact ? 48 : nil, height: compact ? 48 : 46)
             .background {
                 if active {
                     Capsule()
@@ -101,7 +123,7 @@ struct RootView: View {
             Image(systemName: icon)
                 .font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(active ? Color.brand : Color.primary.opacity(0.9))
-                .frame(width: 56, height: 56)
+                .frame(width: Self.barHeight, height: Self.barHeight)
                 .contentShape(Circle())
         }
         .buttonStyle(BubbleButtonStyle())
@@ -111,7 +133,7 @@ struct RootView: View {
 
     // MARK: iOS 27 floating bar: customize ● | tabs capsule | ● search
 
-    private var floatingBar: some View {
+    private func floatingBar(pad: CGFloat) -> some View {
         VStack {
             Spacer()
             GlassContainer(spacing: 14) {
@@ -127,38 +149,37 @@ struct RootView: View {
                     }
                 }
                 .padding(.horizontal, 14)
-                .padding(.bottom, 2)
+                .padding(.bottom, pad)
             }
         }
+        .ignoresSafeArea(edges: .bottom)
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
     // MARK: Fixed bar docked at the bottom
 
-    private var fixedBar: some View {
+    private func fixedBar(pad: CGFloat) -> some View {
         VStack {
             Spacer()
             HStack(spacing: 0) {
                 ForEach(items, id: \.href) { itemButton($0) }
                 Button { showCustomize = true } label: {
                     VStack(spacing: 2) {
-                        Image(systemName: "paintpalette.fill").font(.system(size: 19, weight: .semibold))
+                        Image(systemName: "paintpalette.fill").font(.system(size: look.showLabels ? 17 : 19, weight: .semibold))
                         if look.showLabels { Text("Anpassen").font(.caption2.weight(.semibold)) }
                     }
                     .foregroundStyle(Color.primary.opacity(0.85))
                     .frame(maxWidth: .infinity)
-                    .frame(height: look.showLabels ? 50 : 44)
+                    .frame(height: 46)
                 }
                 .buttonStyle(BubbleButtonStyle())
             }
             .padding(.horizontal, 10)
             .padding(.top, 4)
-            .background(alignment: .top) {
-                Color.clear
-                    .glass(Rectangle())
-                    .ignoresSafeArea(edges: .bottom)
-            }
+            .padding(.bottom, pad)
+            .background { Color.clear.glass(Rectangle()) }
         }
+        .ignoresSafeArea(edges: .bottom)
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 

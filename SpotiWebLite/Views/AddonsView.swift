@@ -6,6 +6,7 @@ import UIKit
 struct AddonsView: View {
     private var store: AddonStore { .shared }
     @State private var showFiles = false
+    @State private var showStore = false
     @State private var showURL = false
     @State private var urlText = ""
     @State private var busy = false
@@ -21,7 +22,7 @@ struct AddonsView: View {
                             .font(.largeTitle)
                             .foregroundStyle(Color.brand)
                         Text("Noch keine Add-ons").font(.headline)
-                        Text("Tippe auf +, um ein Spotify-Theme (CSS / .user.css), ein Userskript (.user.js) oder eine Chrome-Erweiterung (.zip / .crx) hinzuzufügen.")
+                        Text("Tippe auf + → Chrome Web Store und installiere Erweiterungen wie am PC. Oder füge ein Spotify-Theme (CSS / .user.css), ein Userskript (.user.js) oder eine .zip/.crx-Datei hinzu.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -70,6 +71,7 @@ struct AddonsView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                    Button { showStore = true } label: { Label("Chrome Web Store", systemImage: "bag") }
                     Button { showFiles = true } label: { Label("Datei importieren", systemImage: "folder") }
                     Button { urlText = ""; showURL = true } label: { Label("Von URL laden", systemImage: "link") }
                     Button { importClipboard() } label: { Label("Aus Zwischenablage", systemImage: "doc.on.clipboard") }
@@ -113,6 +115,7 @@ struct AddonsView: View {
             Text(message ?? "")
         }
         .sheet(item: $editing) { a in AddonEditor(addon: a) }
+        .sheet(isPresented: $showStore) { ChromeStoreView() }
     }
 
     private func importClipboard() {
