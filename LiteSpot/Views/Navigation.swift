@@ -71,6 +71,10 @@ struct RootView: View {
         .environment(\.openSettings, { showSettings = true })
         .sheet(isPresented: $showPlayer) { PlayerView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
+        .onChange(of: phase) { _, p in
+            if p == .background { SpotifyWebEngine.shared.suspendIfIdle() }
+            if p == .active, tab == .spotify { SpotifyWebEngine.shared.activate() }
+        }
     }
 
     // MARK: Content

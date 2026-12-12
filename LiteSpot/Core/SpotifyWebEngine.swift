@@ -82,6 +82,17 @@ final class SpotifyWebEngine {
         return wv
     }
 
+    /// Releases the web player (and its WebContent process) when nothing is playing.
+    func suspendIfIdle() {
+        guard activated, state?.playing != true, let wv = _webView else { return }
+        wv.configuration.userContentController.removeScriptMessageHandler(forName: "litespot")
+        wv.stopLoading()
+        wv.removeFromSuperview()
+        _webView = nil
+        activated = false
+        state = nil
+    }
+
     // MARK: Navigation
 
     func goHome() { activate(); webView.load(URLRequest(url: Self.home)) }
@@ -150,11 +161,10 @@ final class SpotifyWebEngine {
 
     /// Glass look: page backgrounds become transparent / frosted so LiteSpot's theme shows.
     static let glassCSS = """
-    html, body, #main, .Root, .Root__top-container, main, [data-testid="root"] { background: transparent !important; }
-    [data-testid="topbar-background"], [data-testid="background-image"], .main-view-container__scroll-node-child > div:first-child { background: transparent !important; }
-    [data-testid="now-playing-bar"], [data-testid="mobile-now-playing-bar"], nav, header {
-      background: rgba(20,20,24,0.35) !important; -webkit-backdrop-filter: blur(24px) saturate(1.6) !important; backdrop-filter: blur(24px) saturate(1.6) !important;
-    }
+    html, body, #main, .Root, .Root__top-container, main, [data-testid="root"],
+    [data-testid="topbar-background"], [data-testid="background-image"] { background: transparent !important; }
+    [data-testid="now-playing-bar"], [data-testid="mobile-now-playing-bar"], nav, header { background: rgba(12,12,16,0.55) !important; }
+    *, *::before, *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
     """
 
     static let bridgeJS = #"""
@@ -235,7 +245,7 @@ final class SpotifyWebEngine {
       if (!el) { el = document.createElement('style'); el.id = 'litespot-css'; (document.head || document.documentElement).appendChild(el); }
       el.textContent = css;
     };
-    setInterval(function(){ tick(false); }, 1000);
+    (function loop(){ tick(false); setTimeout(loop, playing() ? 1000 : 6000); })();
     document.addEventListener('play', function(){ tick(true); }, true);
     document.addEventListener('pause', function(){ tick(true); }, true);
     })();
