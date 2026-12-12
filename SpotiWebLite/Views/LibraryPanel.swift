@@ -5,7 +5,7 @@ import SwiftUI
 struct LibraryPanel: View {
     var onPlay: () -> Void
 
-    @State private var section: LibrarySection = .playlists
+    @State private var section: LibrarySection = Appearance.shared.visibleLibraryTabs.first ?? .playlists
     @State private var filter = ""
     private var account: SpotifyAccount { .shared }
     private var store: LibraryStore { .shared }
@@ -37,6 +37,7 @@ struct LibraryPanel: View {
             }
         }
         .padding(.top, 8)
+        .onAppear { if !Appearance.shared.visibleLibraryTabs.contains(section) { section = Appearance.shared.visibleLibraryTabs[0] } }
         .task { if account.connected { await store.loadIfNeeded() } }
         .onChange(of: account.connected) { _, on in if on { Task { await store.refresh() } } }
     }
@@ -50,11 +51,14 @@ struct LibraryPanel: View {
 
     private var library: some View {
         VStack(spacing: 10) {
-            Picker("", selection: $section) {
-                ForEach(LibrarySection.allCases) { Text($0.title).tag($0) }
+            let tabs = Appearance.shared.visibleLibraryTabs
+            if tabs.count > 1 {
+                Picker("", selection: $section) {
+                    ForEach(tabs) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 16)
             }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, 16)
 
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)

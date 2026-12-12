@@ -181,6 +181,35 @@ final class WallpaperStore {
         if let d = try? JSONEncoder().encode(installed) { try? d.write(to: indexFile, options: .atomic) }
     }
 
+    /// Small picture of the wallpaper's lock state (for the auto theme colours).
+    func snapshot(_ w: InstalledWallpaper, size: CGSize = CGSize(width: 36, height: 78)) -> UIImage? {
+        let folder = folder(w)
+        let scenes = w.layers.compactMap { CAMLScene(bundle: folder.appendingPathComponent($0)) }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        if !scenes.isEmpty {
+            return UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+                UIColor.black.setFill()
+                ctx.fill(CGRect(origin: .zero, size: size))
+                for scene in scenes {
+                    scene.show(unlocked: false, animated: false)
+                    let b = scene.root.bounds.size
+                    guard b.width > 0, b.height > 0 else { continue }
+                    let k = max(size.width / b.width, size.height / b.height)
+                    let cg = ctx.cgContext
+                    cg.saveGState()
+                    cg.translateBy(x: (size.width - b.width * k) / 2, y: (size.height - b.height * k) / 2)
+                    cg.scaleBy(x: k, y: k)
+                    scene.root.render(in: cg)
+                    cg.restoreGState()
+                }
+            }
+        }
+        guard let img = WallpaperUIView.largestImage(in: folder) else { return nil }
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in img.draw(in: CGRect(origin: .zero, size: size)) }
+    }
+
     /// Writes only the .ca bundles of a .tendies/.zip and returns them back-to-front.
     nonisolated static func extract(_ data: Data, to target: URL) throws -> [String] {
         let zip = try ZipArchive(data)
@@ -356,7 +385,7 @@ final class WallpaperUIView: UIView {
         CATransaction.commit()
     }
 
-    private static func largestImage(in folder: URL) -> UIImage? {
+    static func largestImage(in folder: URL) -> UIImage? {
         let fm = FileManager.default
         guard let e = fm.enumerator(at: folder, includingPropertiesForKeys: [.fileSizeKey]) else { return nil }
         var best: (URL, Int)?

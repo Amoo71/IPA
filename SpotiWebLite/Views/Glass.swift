@@ -96,6 +96,19 @@ struct BubbleButtonStyle: ButtonStyle {
     }
 }
 
+/// Bubble press that also reports touch-down, so tabs light up before the finger lifts.
+struct PressReportingStyle: ButtonStyle {
+    var onPress: (Bool) -> Void
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.88 : 1)
+            .animation(.spring(duration: 0.28, bounce: 0.5), value: configuration.isPressed)
+            .onChange(of: configuration.isPressed) { _, p in onPress(p) }
+    }
+}
+
 extension Animation {
+    /// Show/hide of bars: quick and without overshoot.
+    static let lsHide = Animation.smooth(duration: 0.26)
     static let lsSpring = Animation.spring(duration: 0.5, bounce: 0.38)
 }

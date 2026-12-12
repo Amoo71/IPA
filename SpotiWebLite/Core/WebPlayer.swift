@@ -61,6 +61,10 @@ final class WebPlayer {
     /// Our own full player (opened by tapping Spotify's mini player).
     var showPlayer = false
     @ObservationIgnored private var band: CGFloat = 0
+    /// Tab the user just tapped: shown as active at once and kept until Spotify confirms it
+    /// (older snapshots must not flip the highlight back).
+    @ObservationIgnored private var pendingKey: String?
+    @ObservationIgnored private var pendingUntil = Date.distantPast
 
     @ObservationIgnored var onState: ((State?) -> Void)?
     @ObservationIgnored private var _webView: WKWebView?
@@ -105,6 +109,11 @@ final class WebPlayer {
         cfg.setURLSchemeHandler(ExtensionFiles.shared, forURLScheme: "lswext")
 
         let wv = WKWebView(frame: .zero, configuration: cfg)
+        // No rubber band on the outer page: it dragged Spotify's whole UI (mini player included)
+        // away from our native bar. Spotify's own lists keep their scrolling.
+        wv.scrollView.bounces = false
+        wv.scrollView.alwaysBounceVertical = false
+        wv.scrollView.alwaysBounceHorizontal = false
         wv.allowsBackForwardNavigationGestures = false     // own back swipe (WebKit's shows a white page in this app)
         let edge = UIScreenEdgePanGestureRecognizer(target: delegate, action: #selector(WebDelegate.edgePan(_:)))
         edge.edges = .left
@@ -174,6 +183,8 @@ final class WebPlayer {
     func go(_ item: NavItem) {
         guard item.key != "lib" else { return }      // the library is native (RootView)
         webView.evaluateJavaScript("window.__lswGo ? window.__lswGo(\(Self.js(item.key))) : 0; 0", completionHandler: nil)
+        pendingKey = item.key
+        pendingUntil = Date().addingTimeInterval(1.6)
         reportedActive = item.key
         if item.href.hasPrefix("/") { path = item.href }
     }
@@ -273,7 +284,7 @@ final class WebPlayer {
 
     func buildCSS() -> String {
         let look = Appearance.shared
-        var css = Self.navCSS + Self.themeCSS(look.webTheme)
+        var css = Self.navCSS + Self.miniCSS(look) + Self.themeCSS(look.webTheme)
         if look.useAccent { css += Self.accentCSS(look.accentHex) }
         let addons = AddonStore.shared.enabledCSS
         if !addons.isEmpty { css += "\n" + addons }
@@ -374,8 +385,13 @@ final class WebPlayer {
             if c != topColor { topColor = c }
         }
         if let ov = d["ov"] as? Bool, ov != overlay { overlay = ov }
-        let ah = (d["ah"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        if ah != reportedActive { reportedActive = ah }
+        if d["ah"] != nil {
+            let ah = (d["ah"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            if let p = pendingKey {
+                if ah == p || Date() > pendingUntil { pendingKey = nil }
+            }
+            if pendingKey == nil, ah != reportedActive { reportedActive = ah }
+        }
         if let ns = (d["ns"] as? NSNumber)?.doubleValue {
             let v: CGFloat? = ns > 20 ? CGFloat(ns) : nil
             if v != navSpace { navSpace = v }
@@ -414,9 +430,42 @@ final class WebPlayer {
         return Color(red: nums[0] / 255, green: nums[1] / 255, blue: nums[2] / 255).opacity(a)
     }
 
+    /// After our own login: show the page with the new session.
+    func reloadAfterLogin() {
+        guard _webView != nil else { return }
+        webView.load(URLRequest(url: startURL))
+    }
+
     // MARK: CSS
 
+    /// Look of Spotify's mini player (it stays Spotify's – only shape, size and background change).
+    static func miniCSS(_ look: Appearance) -> String {
+        guard look.miniCustom else { return "" }
+        let r = Int(look.miniRadius), scale = (look.miniScale * 100).rounded() / 100, inset = Int(look.miniInset)
+        var css = "[data-lsw-mini][data-lsw-mini] { border-radius: \(r)px !important; overflow: hidden !important; transform-origin: 50% 100% !important;"
+        if scale != 1 { css += " scale: \(scale) !important;" }
+        if inset != 8 {
+            css += " box-sizing: border-box !important; width: calc(100% - \(inset * 2)px) !important; margin-left: \(inset)px !important; margin-right: \(inset)px !important;"
+        }
+        css += look.miniShadow ? " box-shadow: 0 10px 28px rgba(0,0,0,.45) !important;" : " box-shadow: none !important;"
+        switch look.miniBackground {
+        case .original: break
+        case .glass:
+            css += " background: rgba(34,34,40,.5) !important; -webkit-backdrop-filter: blur(26px) saturate(1.8) !important; backdrop-filter: blur(26px) saturate(1.8) !important;"
+        case .dark:
+            css += " background: rgba(12,12,14,.94) !important;"
+        case .accent:
+            css += " background: linear-gradient(120deg, color-mix(in srgb, \(look.accentHex) 58%, #000), color-mix(in srgb, \(look.accentGradient ? look.accent2Hex : look.accentHex) 58%, #000)) !important;"
+        }
+        css += " }\n[data-lsw-mini] > * { border-radius: inherit !important; }\n"
+        if look.miniBackground != .original {
+            css += "[data-lsw-mini] > div, [data-lsw-mini] [style*=\"background\"]:not([role=\"progressbar\"]):not([data-testid*=\"progress\"]) { background: transparent !important; }\n"
+        }
+        return css
+    }
+
     static let navCSS = """
+    html, body { touch-action: manipulation; overscroll-behavior: none; }
     [data-lsw-hide] { display: none !important; }
     [data-lsw-nav="hide"] { visibility: hidden !important; pointer-events: none !important;
       height: var(--lsw-band, auto) !important; min-height: var(--lsw-band, 0) !important; max-height: none !important; box-sizing: border-box !important; }
@@ -614,6 +663,7 @@ final class WebPlayer {
       if (!n || navMode === 'off') return false;
       var m = q('[data-lsw-mini]');
       if (!m) { m = findMini(n); if (m) m.setAttribute('data-lsw-mini', ''); }
+      armMini(m);
       if (!m) return hadMini && !!lastTitle;     // mini player gone while a track is loaded → full player open
       hadMini = true;
       var r = m.getBoundingClientRect();
@@ -682,11 +732,34 @@ final class WebPlayer {
       }
       return soft;
     }
-    var scrollTimer = null;
-    document.addEventListener('scroll', function(){
-      if (scrollTimer) return;
-      scrollTimer = setTimeout(function(){ scrollTimer = null; cleanDue = true; tick(false); }, 220);
-    }, {capture: true, passive: true});
+    // Sent on its own (tiny message) as soon as it changes: right after navigation and while scrolling.
+    var lastTC = null, tcUntil = 0, tcRAF = 0, tcLast = 0;
+    function sendTC(){
+      var c = topColor();
+      if (c !== lastTC) { lastTC = c; window.webkit.messageHandlers.lsw.postMessage({tc: c}); }
+    }
+    function watchTC(ms){
+      tcUntil = Math.max(tcUntil, Date.now() + ms);
+      if (tcRAF) return;
+      tcLast = 0;
+      tcRAF = requestAnimationFrame(function f(t){
+        if (Date.now() > tcUntil || bg) { tcRAF = 0; return; }
+        if (!tcLast || t - tcLast > 45) { tcLast = t; try { sendTC(); } catch(e){} }
+        tcRAF = requestAnimationFrame(f);
+      });
+    }
+    document.addEventListener('scroll', function(){ cleanDue = true; watchTC(260); }, {capture: true, passive: true});
+    // Spotify navigates with pushState: react at once instead of waiting for the next tick.
+    function onNav(){ fast = Math.max(fast, 6); watchTC(1600); setTimeout(function(){ tick(false); }, 70); }
+    ['pushState', 'replaceState'].forEach(function(k){
+      var o = history[k];
+      history[k] = function(){ var r = o.apply(this, arguments); try { onNav(); } catch(e){} return r; };
+    });
+    // Heavy work never runs while a finger is on the screen.
+    var touching = false, touchAt = 0;
+    document.addEventListener('touchstart', function(){ touching = true; touchAt = Date.now(); }, {capture: true, passive: true});
+    document.addEventListener('touchend', function(){ touching = false; touchAt = Date.now(); }, {capture: true, passive: true});
+    document.addEventListener('touchcancel', function(){ touching = false; }, {capture: true, passive: true});
 
     // --- Clean page: hide footer/legal text and "Install app" buttons (never playback, ads or content) ---
     var clean = !!boot.clean, cleanPath = '', cleanDue = false, cleanAt = 0;
@@ -731,6 +804,15 @@ final class WebPlayer {
         if (best) hide(best);
       }
     }
+    var cleanTimer = null;
+    function scheduleClean(delay){
+      if (!clean || cleanTimer) return;
+      cleanTimer = setTimeout(function run(){
+        if (touching || Date.now() - touchAt < 600) { cleanTimer = setTimeout(run, 450); return; }
+        cleanTimer = null; cleanDue = false; cleanAt = Date.now();
+        try { cleanUp(); } catch(e){}
+      }, delay);
+    }
     window.__lswSetClean = function(on){
       clean = !!on;
       if (!clean) { var h = document.querySelectorAll('[data-lsw-hide]'); for (var i = 0; i < h.length; i++) h[i].removeAttribute('data-lsw-hide'); }
@@ -745,7 +827,7 @@ final class WebPlayer {
       if (!t && h === '/') t = q('[data-testid="home-button"]');
       if (t) t.click();
       else if (h.charAt(0) === '/') { history.pushState({}, '', h); window.dispatchEvent(new PopStateEvent('popstate', {state: {}})); }
-      fast = 6; setTimeout(function(){ tick(true); }, 250);
+      onNav(); setTimeout(function(){ tick(true); }, 160);
     };
 
     // --- Now playing snapshot ---
@@ -769,17 +851,45 @@ final class WebPlayer {
     }
     applyBand();
     window.__lswSetBand = function(b){ band = b; applyBand(); fast = Math.max(fast, 3); };
+    // Our lift uses the separate CSS "translate" property, so it never fights Spotify's own
+    // transform (drag to open). It's measured only when nothing moves, from the untranslated
+    // position, and capped – so it can't add up or run away.
     function fixMini(n){
       var m = q('[data-lsw-mini]');
       if (!m) return;
       var cur = m.__lswShift || 0;
       if (!band || navMode !== 'hide' || !n) {
-        if (cur) { m.style.transform = ''; m.__lswShift = 0; }
+        if (cur) { m.style.removeProperty('translate'); m.__lswShift = 0; }
         return;
       }
+      if (touching) return;
+      var tf = m.style.transform;
+      if (tf && tf !== 'none') return;              // Spotify is animating it right now
       var r = m.getBoundingClientRect();
-      var need = Math.max(0, Math.round(r.bottom + cur - (window.innerHeight - band / zoom - 4)));
-      if (Math.abs(need - cur) > 1) { m.style.transform = need ? 'translateY(-' + need + 'px)' : ''; m.__lswShift = need; }
+      var maxLift = Math.round(band / zoom);
+      var need = Math.max(0, Math.min(maxLift, Math.round(r.bottom + cur - (window.innerHeight - band / zoom))));
+      if (Math.abs(need - cur) > 1) {
+        if (need) m.style.setProperty('translate', '0 -' + need + 'px', 'important'); else m.style.removeProperty('translate');
+        m.__lswShift = need;
+      }
+    }
+    // Swipe up on the mini player → our player (like the real app). Only this element listens
+    // non-passively, so scrolling elsewhere stays smooth; sideways swipes (skip) still go to Spotify.
+    function armMini(m){
+      if (!m || m.__lswArmed) return;
+      m.__lswArmed = true;
+      var sy = null, sx = 0, done = false;
+      m.addEventListener('touchstart', function(e){
+        if (!np || desktop || e.touches.length !== 1) { sy = null; return; }
+        sy = e.touches[0].clientY; sx = e.touches[0].clientX; done = false;
+      }, {passive: true});
+      m.addEventListener('touchmove', function(e){
+        if (sy === null) return;
+        var t = e.touches[0], dy = t.clientY - sy, dx = t.clientX - sx;
+        if (Math.abs(dx) > Math.abs(dy) && !done) { sy = null; return; }
+        if (!done && dy < -16) { done = true; window.webkit.messageHandlers.lsw.postMessage({open: 'player'}); }
+        if (dy < -4) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); }
+      }, {passive: false});
     }
 
     // --- Spotify's full-screen player open? (a screen-high layer with a progress slider, not the page itself) ---
@@ -832,9 +942,7 @@ final class WebPlayer {
         applyViewport();
         if (fast > 0) autoFit();
         var n = markNav();
-        if (clean && (fast > 0 || cleanPath !== location.pathname || (cleanDue && Date.now() - cleanAt > 1500))) {
-          cleanDue = false; cleanAt = Date.now(); cleanUp();
-        }
+        if (clean && Date.now() - cleanAt > 1200 && (fast > 0 || cleanPath !== location.pathname || cleanDue)) scheduleClean(fast > 0 ? 500 : 250);
         fixMini(n);
         var items = navItems(n), ah = '';
         for (var i = 0; i < items.length; i++) if (items[i].on) { ah = items[i].k; break; }
@@ -844,11 +952,11 @@ final class WebPlayer {
         s.ah = ah;
         s.ns = n ? Math.round(window.innerHeight - n.getBoundingClientRect().top) : 0;
         s.ov = overlayOpen(n) || npvOpen();
-        s.tc = topColor();
+        sendTC();
         var lb = likeBtn(); s.lk = lb ? isOn(lb) : null;
         var sb = q('[data-testid="control-button-shuffle"]'); s.sh = sb ? isOn(sb) : null;
         var rb = q('[data-testid="control-button-repeat"]'); s.rp = rb ? (rb.getAttribute('aria-checked') || 'false') : null;
-        var key = JSON.stringify([s.t, s.a, s.art, s.pl, s.li, s.d, s.path, s.nav, s.ah, s.ns, s.ov, s.tc, s.lk, s.sh, s.rp]);
+        var key = JSON.stringify([s.t, s.a, s.art, s.pl, s.li, s.d, s.path, s.nav, s.ah, s.ns, s.ov, s.lk, s.sh, s.rp]);
         var expect = lastP + (lastPl ? Date.now() - lastAt : 0);
         if (force || key !== lastKey || Math.abs(s.p - expect) > 2500) {
           lastKey = key; lastP = s.p; lastAt = Date.now(); lastPl = s.pl;
@@ -865,9 +973,9 @@ final class WebPlayer {
     window.__lswBG = function(b){ bg = b; };
     document.addEventListener('play', function(){ tick(true); }, true);
     document.addEventListener('pause', function(){ tick(true); }, true);
-    window.addEventListener('popstate', function(){ fast = 6; }, true);
+    window.addEventListener('popstate', onNav, true);
     // A tap may open/close Spotify's full-screen player: check quickly for a moment.
-    document.addEventListener('click', function(){ fast = Math.max(fast, 5); setTimeout(function(){ tick(false); }, 120); }, {capture: true, passive: true});
+    document.addEventListener('click', function(){ fast = Math.max(fast, 5); watchTC(900); setTimeout(function(){ tick(false); }, 90); }, {capture: true, passive: true});
 
     // --- Commands (lock screen) ---
     function click(id){ var b = q('[data-testid="'+id+'"]'); if (b) { b.click(); return true; } return false; }

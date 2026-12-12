@@ -219,6 +219,56 @@ enum PlayerTint: String, CaseIterable, Identifiable {
 }
 
 /// Kinds of entries in our navigation bar (used for order and visibility).
+/// How the native library comes in.
+enum LibraryOpen: String, CaseIterable, Identifiable {
+    case bottom, top, left, right, zoom, fade
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .bottom: return L("From bottom", "Von unten")
+        case .top: return L("From top", "Von oben")
+        case .left: return L("From left", "Von links")
+        case .right: return L("From right", "Von rechts")
+        case .zoom: return "Zoom"
+        case .fade: return L("Fade", "Einblenden")
+        }
+    }
+    var icon: String {
+        switch self {
+        case .bottom: return "arrow.up"
+        case .top: return "arrow.down"
+        case .left: return "arrow.right"
+        case .right: return "arrow.left"
+        case .zoom: return "arrow.up.left.and.arrow.down.right"
+        case .fade: return "circle.lefthalf.filled"
+        }
+    }
+    var transition: AnyTransition {
+        switch self {
+        case .bottom: return .move(edge: .bottom).combined(with: .opacity)
+        case .top: return .move(edge: .top).combined(with: .opacity)
+        case .left: return .move(edge: .leading).combined(with: .opacity)
+        case .right: return .move(edge: .trailing).combined(with: .opacity)
+        case .zoom: return .scale(scale: 0.9).combined(with: .opacity)
+        case .fade: return .opacity
+        }
+    }
+}
+
+/// Background of Spotify's mini player (above our bar).
+enum MiniBackground: String, CaseIterable, Identifiable {
+    case original, glass, dark, accent
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .original: return "Spotify"
+        case .glass: return "Glass"
+        case .dark: return L("Dark", "Dunkel")
+        case .accent: return L("Accent", "Akzent")
+        }
+    }
+}
+
 enum NavKind: String, CaseIterable, Identifiable, Codable {
     case home, search, library, player, customize, other
     var id: String { rawValue }
@@ -397,15 +447,47 @@ final class Appearance {
     var artworkShadow: Bool = Store.bool("artshadow", true) { didSet { Store.set(artworkShadow, "artshadow") } }
     var playerVolume: Bool = Store.bool("playervolume", true) { didSet { Store.set(playerVolume, "playervolume") } }
 
+    // Mini player (Spotify's, above our bar)
+    var miniCustom: Bool = Store.bool("minicustom", false) { didSet { Store.set(miniCustom, "minicustom") } }
+    var miniRadius: Double = Store.double("miniradius", 14) { didSet { Store.set(miniRadius, "miniradius") } }
+    var miniScale: Double = Store.double("miniscale", 1.0) { didSet { Store.set(miniScale, "miniscale") } }
+    var miniGap: Double = Store.double("minigap", 8) { didSet { Store.set(miniGap, "minigap") } }
+    var miniInset: Double = Store.double("miniinset", 8) { didSet { Store.set(miniInset, "miniinset") } }
+    var miniBackground: MiniBackground = Store.pick("minibg", .original) { didSet { Store.set(miniBackground.rawValue, "minibg") } }
+    var miniShadow: Bool = Store.bool("minishadow", true) { didSet { Store.set(miniShadow, "minishadow") } }
+
+    // Auto theme: accents follow the background (wallpaper or animated theme)
+    var autoTheme: Bool = Store.bool("autotheme", false) { didSet { Store.set(autoTheme, "autotheme") } }
+
     // Library & playback
+    var libraryOpen: LibraryOpen = Store.pick("libopen", .bottom) { didSet { Store.set(libraryOpen.rawValue, "libopen") } }
+    var libraryTabs: [LibrarySection] = Appearance.completed((Store.list("libtabs") ?? []).compactMap(LibrarySection.init(rawValue:))) {
+        didSet { Store.set(libraryTabs.map(\.rawValue), "libtabs") }
+    }
+    var libraryHiddenTabs: [LibrarySection] = (Store.list("libhidden") ?? []).compactMap(LibrarySection.init(rawValue:)) {
+        didSet { Store.set(libraryHiddenTabs.map(\.rawValue), "libhidden") }
+    }
     var panelOpacity: Double = Store.double("panelopacity", 0.96) { didSet { Store.set(panelOpacity, "panelopacity") } }
     var lockScreen: Bool = Store.bool("lockscreen", true) { didSet { Store.set(lockScreen, "lockscreen") } }
 
     private init() {}
 
+    private static func completed(_ tabs: [LibrarySection]) -> [LibrarySection] {
+        var out = tabs
+        for t in LibrarySection.allCases where !out.contains(t) { out.append(t) }
+        return out
+    }
+
+    /// Library tabs in the user's order, hidden ones left out (never empty).
+    var visibleLibraryTabs: [LibrarySection] {
+        let v = libraryTabs.filter { !libraryHiddenTabs.contains($0) }
+        return v.isEmpty ? LibrarySection.allCases : v
+    }
+
     /// Everything that changes the web page itself.
     var webSignature: String {
-        "\(desktopMode)|\(desktopZoom)|\(mobileZoom)|\(webTheme.rawValue)|\(useAccent)|\(accentHex)|\(cleanPage)|\(nav.rawValue)|\(nativePlayer)"
+        "\(desktopMode)|\(desktopZoom)|\(mobileZoom)|\(webTheme.rawValue)|\(useAccent)|\(accentHex)|\(accent2Hex)|\(cleanPage)|\(nav.rawValue)|\(nativePlayer)|"
+            + "\(miniCustom)|\(miniRadius)|\(miniScale)|\(miniInset)|\(miniBackground.rawValue)|\(miniShadow)"
     }
 
     /// One or two accent colours (for gradients).
@@ -445,6 +527,8 @@ final class Appearance {
         navOrder = NavKind.allCases; hiddenKinds = [.other, .player]
         glassStyle = .regular; glassTint = 0; glassInteractive = true; glassShadow = true; selection = .tint; bounce = 0.38
         panelOpacity = 0.96; lockScreen = true
+        miniCustom = false; miniRadius = 14; miniScale = 1.0; miniGap = 8; miniInset = 8; miniBackground = .original; miniShadow = true
+        autoTheme = false; libraryOpen = .bottom; libraryTabs = LibrarySection.allCases; libraryHiddenTabs = []
     }
 }
 

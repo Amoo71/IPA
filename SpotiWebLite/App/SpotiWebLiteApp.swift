@@ -12,8 +12,7 @@ struct SpotiWebLiteApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .preferredColorScheme(.dark)
+            AppGate()       // login screen on first start, straight into the app when a login exists
         }
     }
 }

@@ -12,13 +12,7 @@ struct SettingsView: View {
             Form {
                 if updater.available {
                     Section {
-                        Button {
-                            Task { await updater.install() }
-                        } label: {
-                            Label(L("Install update (build \(updater.latest ?? 0))", "Update installieren (Build \(updater.latest ?? 0))"),
-                                  systemImage: "arrow.down.circle.fill")
-                                .fontWeight(.semibold)
-                        }
+                        UpdateInstallButton(title: L("Install update (build \(updater.latest ?? 0))", "Update installieren (Build \(updater.latest ?? 0))"))
                     }
                 }
 
@@ -28,6 +22,8 @@ struct SettingsView: View {
                     link("Liquid Glass", "drop.halffull", .cyan) { GlassSettings() }
                     link(L("Page", "Seite"), "macwindow", .indigo) { PageSettings() }
                     link("Player", "play.rectangle.fill", .purple) { PlayerSettings() }
+                    link(L("Mini player", "Mini-Player"), "rectangle.bottomhalf.inset.filled", .purple,
+                         value: look.miniCustom ? "✓" : nil) { MiniPlayerSettings() }
                     link("Wallpaper", "photo.on.rectangle.angled", .mint,
                          value: look.backgroundSource == .wallpaper ? "✓" : nil) { WallpaperBrowser() }
                 } header: {
@@ -109,24 +105,28 @@ private struct LookSettings: View {
                         Circle()
                             .fill(a.color)
                             .frame(width: 30, height: 30)
-                            .overlay(Circle().stroke(.white, lineWidth: look.accentHex.uppercased() == a.hex ? 3 : 0))
-                            .onTapGesture { look.accentHex = a.hex }
+                            .overlay(Circle().stroke(.white, lineWidth: !look.autoTheme && look.accentHex.uppercased() == a.hex ? 3 : 0))
+                            .onTapGesture { AutoTheme.setEnabled(false); look.accentHex = a.hex }
                     }
                 }
                 .padding(.vertical, 4)
+                Toggle(isOn: Binding(get: { look.autoTheme }, set: { AutoTheme.setEnabled($0) })) {
+                    Label(L("Auto theme from background", "Auto-Theme vom Hintergrund"), systemImage: "wand.and.stars")
+                }
                 ColorPicker(L("Own colour", "Eigene Farbe"), selection: Binding(
-                    get: { look.brandColor }, set: { look.accentHex = $0.cssHex }), supportsOpacity: false)
+                    get: { look.brandColor }, set: { AutoTheme.setEnabled(false); look.accentHex = $0.cssHex }), supportsOpacity: false)
                 Toggle(L("Gradient", "Verlauf"), isOn: $look.accentGradient)
                 if look.accentGradient {
                     ColorPicker(L("Second colour", "Zweite Farbe"), selection: Binding(
-                        get: { look.brand2Color }, set: { look.accent2Hex = $0.cssHex }), supportsOpacity: false)
+                        get: { look.brand2Color }, set: { AutoTheme.setEnabled(false); look.accent2Hex = $0.cssHex }), supportsOpacity: false)
                     RoundedRectangle(cornerRadius: 10, style: .continuous).fill(look.brandStyle).frame(height: 26)
                 }
                 Toggle(L("Use it in Spotify instead of green", "Auch in Spotify statt Grün"), isOn: $look.useAccent)
             } header: {
                 Text(L("Accent colour", "Akzentfarbe"))
             } footer: {
-                Text(L("Used for the bar, selection, player, library and switches.", "Für Leiste, Auswahl, Player, Bibliothek und Schalter."))
+                Text(L("Used for the bar, selection, player, library and switches. Auto theme takes the colours from your wallpaper (or animated background) and also tints Spotify itself.",
+                       "Für Leiste, Auswahl, Player, Bibliothek und Schalter. Auto-Theme nimmt die Farben deines Wallpapers (oder animierten Hintergrunds) und färbt auch Spotify selbst."))
             }
 
             Section {
@@ -366,6 +366,119 @@ private struct PageSettings: View {
     }
 }
 
+// MARK: - Mini player
+
+private struct MiniPlayerSettings: View {
+    var body: some View {
+        @Bindable var look = Appearance.shared
+        Form {
+            Section {
+                sliderRow(L("Distance to the bar", "Abstand zur Leiste"), value: $look.miniGap, range: 0...40, step: 1, unit: " pt")
+            } footer: {
+                Text(L("How far Spotify's mini player sits above our bar.", "Wie weit Spotifys Mini-Player über unserer Leiste sitzt."))
+            }
+            Section {
+                Toggle(L("Customize look", "Aussehen anpassen"), isOn: $look.miniCustom)
+                if look.miniCustom {
+                    Picker(L("Background", "Hintergrund"), selection: $look.miniBackground) {
+                        ForEach(MiniBackground.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    sliderRow(L("Corners", "Ecken"), value: $look.miniRadius, range: 0...32, step: 1, unit: " pt")
+                    sliderRow(L("Size", "Größe"), value: $look.miniScale, range: 0.85...1.1, step: 0.01, percent: true)
+                    sliderRow(L("Side margin", "Seitenabstand"), value: $look.miniInset, range: 0...28, step: 1, unit: " pt")
+                    Toggle(L("Shadow", "Schatten"), isOn: $look.miniShadow)
+                }
+            } footer: {
+                Text(L("It stays Spotify's own mini player – only its shape and background change. Tap or swipe it up to open the player.",
+                       "Es bleibt Spotifys eigener Mini-Player – nur Form und Hintergrund ändern sich. Antippen oder hochwischen öffnet den Player."))
+            }
+        }
+        .navigationTitle(L("Mini player", "Mini-Player"))
+    }
+}
+
+/// Install with a confirmation (LiveContainer restarts for it).
+private struct UpdateInstallButton: View {
+    let title: String
+    @State private var confirm = false
+
+    var body: some View {
+        Button { confirm = true } label: {
+            Label(title, systemImage: "arrow.down.circle.fill").fontWeight(.semibold)
+        }
+        .alert(L("Install update?", "Update installieren?"), isPresented: $confirm) {
+            Button(L("Install", "Installieren")) { Task { await Updater.shared.install() } }
+            Button(L("Later", "Später"), role: .cancel) {}
+        } message: {
+            Text(Updater.shared.viaLiveContainer
+                 ? L("LiveContainer restarts and installs the new build. Then open SpotiWebLite again – you stay logged in.",
+                     "LiveContainer startet neu und installiert den neuen Build. Danach SpotiWebLite wieder öffnen – du bleibst eingeloggt.")
+                 : L("The new build is downloaded – install it with your sideloading app.",
+                     "Der neue Build wird geladen – installiere ihn mit deiner Sideloading-App."))
+        }
+    }
+}
+
+/// Spotify login of the web player (our own login screen).
+private struct AccountSection: View {
+    @State private var loggedIn: Bool?
+    @State private var confirmLogout = false
+
+    var body: some View {
+        Section {
+            LabeledContent("Spotify", value: loggedIn == nil ? "…" : (loggedIn! ? L("Logged in", "Angemeldet") : L("Not logged in", "Nicht angemeldet")))
+            if loggedIn == true {
+                Button(L("Log out", "Abmelden"), role: .destructive) { confirmLogout = true }
+            } else {
+                Button(L("Log in", "Anmelden")) { LoginFlow.shared.requested = true }
+            }
+        } header: {
+            Text(L("Account", "Konto"))
+        } footer: {
+            Text(L("The login is kept across updates.", "Der Login bleibt bei Updates erhalten."))
+        }
+        .task { loggedIn = await LoginFlow.hasSession() }
+        .confirmationDialog(L("Log out of Spotify?", "Von Spotify abmelden?"), isPresented: $confirmLogout, titleVisibility: .visible) {
+            Button(L("Log out", "Abmelden"), role: .destructive) {
+                Task {
+                    await WebPlayer.shared.logoutAndClear()
+                    SessionBackup.clear()
+                    loggedIn = false
+                    UserDefaults.standard.set(false, forKey: "login.skipped")
+                    LoginFlow.shared.requested = true
+                }
+            }
+        }
+    }
+}
+
+private struct LibraryTabSettings: View {
+    var body: some View {
+        @Bindable var look = Appearance.shared
+        List {
+            Section {
+                ForEach(look.libraryTabs) { t in
+                    HStack {
+                        Text(t.title)
+                        Spacer()
+                        Toggle("", isOn: Binding(get: { !look.libraryHiddenTabs.contains(t) }, set: { on in
+                            look.libraryHiddenTabs.removeAll { $0 == t }
+                            if !on { look.libraryHiddenTabs.append(t) }
+                        }))
+                        .labelsHidden()
+                    }
+                }
+                .onMove { from, to in look.libraryTabs.move(fromOffsets: from, toOffset: to) }
+            } footer: {
+                Text(L("Drag to reorder. The first tab opens first.", "Ziehen zum Sortieren. Der erste Tab öffnet zuerst."))
+            }
+        }
+        .environment(\.editMode, .constant(.active))
+        .navigationTitle(L("Library tabs", "Bibliotheks-Tabs"))
+    }
+}
+
 // MARK: - Player
 
 private struct PlayerSettings: View {
@@ -448,6 +561,17 @@ private struct LibrarySettings: View {
         let account = SpotifyAccount.shared
         Form {
             Section {
+                Picker(L("Opens", "Öffnet"), selection: $look.libraryOpen) {
+                    ForEach(LibraryOpen.allCases) { Label($0.title, systemImage: $0.icon).tag($0) }
+                }
+                NavigationLink { LibraryTabSettings() } label: {
+                    LabeledContent(L("Tabs & order", "Tabs & Reihenfolge"),
+                                   value: look.visibleLibraryTabs.map(\.title).joined(separator: " · "))
+                }
+            } header: {
+                Text(L("Layout", "Aufbau"))
+            }
+            Section {
                 FillEditor(fill: $look.libraryFill, allowsCover: false)
                 sliderRow(L("Background opacity", "Hintergrund-Deckkraft"), value: $look.panelOpacity, range: 0.6...1.0, step: 0.02, percent: true)
             } header: {
@@ -518,6 +642,7 @@ private struct GeneralSettings: View {
                 }
                 Toggle(L("Haptics", "Haptik"), isOn: $look.haptics)
             }
+            AccountSection()
         }
         .navigationTitle(L("General", "Allgemein"))
     }
@@ -534,11 +659,7 @@ private struct UpdateSettings: View {
                 LabeledContent(L("Installed", "Installiert"), value: "Build \(u.current)")
                 LabeledContent(L("Newest", "Neueste"), value: u.latest.map { "Build \($0)" } ?? "–")
                 if u.available {
-                    Button {
-                        Task { await u.install() }
-                    } label: {
-                        Label(L("Install update", "Update installieren"), systemImage: "arrow.down.circle.fill").fontWeight(.semibold)
-                    }
+                    UpdateInstallButton(title: L("Install update", "Update installieren"))
                 }
                 Button {
                     Task { await u.check(force: true) }
@@ -550,8 +671,8 @@ private struct UpdateSettings: View {
                 }
                 if let e = u.error { Text(e).font(.footnote).foregroundStyle(.red) }
             } footer: {
-                Text(L("Updates install through LiveContainer. Your Spotify login is saved before and restored after the update.",
-                       "Updates werden über LiveContainer installiert. Dein Spotify-Login wird vorher gesichert und danach wiederhergestellt."))
+                Text(L("LiveContainer restarts once and installs the update by itself – then just open SpotiWebLite again. Your Spotify login carries over.",
+                       "LiveContainer startet einmal neu und installiert das Update selbst – danach SpotiWebLite einfach wieder öffnen. Dein Spotify-Login wird übernommen."))
             }
             Section {
                 Toggle(L("Check automatically", "Automatisch prüfen"), isOn: $look.autoUpdate)
@@ -599,7 +720,12 @@ private struct DataSettings: View {
         .confirmationDialog(L("Sign out and delete all Spotify data in the app?", "Abmelden und alle Spotify-Daten in der App löschen?"),
                             isPresented: $confirmLogout, titleVisibility: .visible) {
             Button(L("Sign out & delete", "Abmelden & löschen"), role: .destructive) {
-                Task { await WebPlayer.shared.logoutAndClear() }
+                Task {
+                    await WebPlayer.shared.logoutAndClear()
+                    SessionBackup.clear()
+                    UserDefaults.standard.set(false, forKey: "login.skipped")
+                    LoginFlow.shared.requested = true
+                }
                 dismiss()
             }
         }

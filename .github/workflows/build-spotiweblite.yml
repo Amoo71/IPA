@@ -58,7 +58,19 @@ jobs:
           TAG="spotiweblite-b${GITHUB_RUN_NUMBER}"
           FILE="build/SpotiWebLite-b${GITHUB_RUN_NUMBER}.ipa"
           cp build/SpotiWebLite.ipa "$FILE"
-          gh release create "$TAG" "$FILE" --title "SpotiWebLite Build ${GITHUB_RUN_NUMBER}" \
+          # Install manifest: LiveContainer installs from it on its next start (in-app updates)
+          IPA_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/SpotiWebLite-b${GITHUB_RUN_NUMBER}.ipa"
+          cat > build/manifest.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict><key>items</key><array><dict>
+          <key>assets</key><array><dict><key>kind</key><string>software-package</string><key>url</key><string>${IPA_URL}</string></dict></array>
+          <key>metadata</key><dict><key>bundle-identifier</key><string>com.amoo71.spotiweblite</string><key>bundle-version</key><string>${GITHUB_RUN_NUMBER}</string><key>kind</key><string>software</string><key>title</key><string>SpotiWebLite</string></dict>
+          </dict></array></dict></plist>
+          PLIST
+          sed -i '' -e 's/^          //' build/manifest.plist
+          plutil -lint build/manifest.plist
+          gh release create "$TAG" "$FILE" build/manifest.plist --title "SpotiWebLite Build ${GITHUB_RUN_NUMBER}" \
             --notes "Unsigniertes SpotiWebLite-IPA für LiveContainer. Commit ${GITHUB_SHA}" --target "$GITHUB_SHA" --latest=false
           # ... and the always-latest link.
           gh release view spotiweblite-latest >/dev/null 2>&1 || \

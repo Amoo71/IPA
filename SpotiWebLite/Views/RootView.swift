@@ -15,6 +15,8 @@ struct RootView: View {
     @State private var capsuleWidth: CGFloat = 0
     @State private var lastDragSelect = Date.distantPast
     @State private var updateDismissed = false
+    @State private var confirmUpdate = false
+    @State private var pressedKey: String?
     @Namespace private var glassNS
 
     private var look: Appearance { .shared }
@@ -36,7 +38,7 @@ struct RootView: View {
                     Spacer(minLength: 0)
                 }
                 .ignoresSafeArea(edges: .top)
-                .animation(.easeInOut(duration: 0.2), value: web.topColor)
+                .animation(.linear(duration: 0.09), value: web.topColor)
 
                 WebHost()
                     .padding(.bottom, reservesBottom ? barHeight + pad + 6 : 0)
@@ -50,7 +52,7 @@ struct RootView: View {
                         .padding(.leading, look.nav == .sideLeft ? 76 : 0)
                         .padding(.trailing, look.nav == .sideRight ? 76 : 0)
                         .background { libraryBackground.ignoresSafeArea() }
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(look.libraryOpen.transition)
                 }
 
                 if web.loading {
@@ -63,7 +65,7 @@ struct RootView: View {
                 if Updater.shared.available && !updateDismissed { updateBanner }
 
                 if web.showPlayer {
-                    NowPlayingView { withAnimation(look.spring) { web.showPlayer = false } }
+                    NowPlayingView { withAnimation(.lsHide) { web.showPlayer = false } }
                         .transition(.move(edge: .bottom))
                         .zIndex(10)
                 }
@@ -82,12 +84,22 @@ struct RootView: View {
         .animation(look.spring, value: look.nav)
         .animation(look.spring, value: web.loading)
         .animation(look.spring, value: showLibrary)
-        .animation(look.spring, value: hideBar)
-        .animation(look.spring, value: web.showPlayer)
-        .sensoryFeedback(.selection, trigger: activeKey) { _, _ in look.haptics }
+        .animation(.lsHide, value: hideBar)
+        .animation(.smooth(duration: 0.34), value: web.showPlayer)
         .sheet(isPresented: $showSettings) { SettingsView() }
         .onChange(of: look.webSignature) { _, _ in web.applyLook() }
         .onChange(of: look.lockScreen) { _, _ in NowPlayingBridge.shared.update(web.state) }
+        .onChange(of: AutoTheme.signature) { _, _ in AutoTheme.apply() }
+        .alert(L("Install update?", "Update installieren?"), isPresented: $confirmUpdate) {
+            Button(L("Install", "Installieren")) { Task { await Updater.shared.install() } }
+            Button(L("Later", "Später"), role: .cancel) {}
+        } message: {
+            Text(Updater.shared.viaLiveContainer
+                 ? L("LiveContainer restarts and installs build \(Updater.shared.latest ?? 0). Then open SpotiWebLite again – you stay logged in.",
+                     "LiveContainer startet neu und installiert Build \(Updater.shared.latest ?? 0). Danach SpotiWebLite wieder öffnen – du bleibst eingeloggt.")
+                 : L("The new build is downloaded – install it with your sideloading app.",
+                     "Der neue Build wird geladen – installiere ihn mit deiner Sideloading-App."))
+        }
         .onChange(of: phase) { _, p in web.setBackground(p != .active) }
         .task { if look.autoUpdate { await Updater.shared.check() } }
     }
@@ -147,7 +159,7 @@ struct RootView: View {
     /// which moves Spotify's mini player above our bar.
     private func bandHeight(pad: CGFloat) -> CGFloat {
         guard !look.desktopMode, look.nav.hasBottomBar else { return 0 }
-        return (barHeight + pad + 8).rounded()
+        return (barHeight + pad + CGFloat(look.miniGap)).rounded()
     }
 
     // MARK: Entries (Spotify's items + our library + customize) in the user's order
@@ -197,15 +209,31 @@ struct RootView: View {
     private var activeKey: String? { showLibrary ? "lib" : web.activeKey }
 
     private func isActive(_ e: Entry) -> Bool {
-        e.kind == .library ? showLibrary : (!showLibrary && web.activeKey == e.key)
+        if let p = pressedKey { return p == e.key }      // lights up on touch-down, before the finger lifts
+        return e.kind == .library ? showLibrary : (!showLibrary && web.activeKey == e.key)
+    }
+
+    /// Only real destinations light up early (not settings/player buttons).
+    private func pressChanged(_ e: Entry, _ down: Bool) {
+        guard [.home, .search, .library, .other].contains(e.kind) else { return }
+        if down {
+            if pressedKey != e.key {
+                pressedKey = e.key
+                if look.haptics { UISelectionFeedbackGenerator().selectionChanged() }
+            }
+        } else {
+            // the tap action normally clears it; a cancelled touch falls back after a moment
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { if pressedKey == e.key { pressedKey = nil } }
+        }
     }
 
     private func select(_ e: Entry) {
+        defer { pressedKey = nil }
         switch e.kind {
         case .customize:
             showSettings = true
         case .library:
-            withAnimation(look.spring) { showLibrary.toggle() }
+            withAnimation(look.libraryOpen == .bottom ? look.spring : .smooth(duration: 0.32)) { showLibrary.toggle() }
         case .player:
             withAnimation(look.spring) { web.showPlayer = true }
         default:
@@ -241,7 +269,7 @@ struct RootView: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(BubbleButtonStyle())
+        .buttonStyle(PressReportingStyle { pressChanged(e, $0) })
         .accessibilityLabel(e.label)
     }
 
@@ -507,7 +535,7 @@ struct RootView: View {
                     Text("Build \(Updater.shared.latest ?? 0)").font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(L("Install", "Installieren")) { Task { await Updater.shared.install() } }
+                Button(L("Install", "Installieren")) { confirmUpdate = true }
                     .font(.subheadline.weight(.bold))
                     .buttonStyle(BubbleButtonStyle())
                 Button { withAnimation(look.spring) { updateDismissed = true } } label: {
