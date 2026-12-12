@@ -1,0 +1,309 @@
+import Foundation
+import AuthenticationServices
+import CryptoKit
+import Security
+import UIKit
+import Observation
+
+// MARK: - Spotify account (official Web API, the user's own developer client ID, PKCE)
+
+/// Read-only access to the user's library. Playback still happens in the web player.
+@MainActor
+@Observable
+final class SpotifyAccount {
+    static let shared = SpotifyAccount()
+
+    static let redirect = "litespot://callback"
+    static let scopes = "playlist-read-private playlist-read-collaborative user-library-read user-follow-read"
+
+    var clientID: String = UserDefaults.standard.string(forKey: "sp.clientID") ?? ""
+    private(set) var connected = false
+    private(set) var busy = false
+    var error: String?
+
+    @ObservationIgnored private var accessToken: String?
+    @ObservationIgnored private var expiry = Date.distantPast
+    @ObservationIgnored private let anchor = AnchorProvider()
+    @ObservationIgnored private var session: ASWebAuthenticationSession?
+
+    private init() {
+        connected = Keychain.get("sp.refresh") != nil && !clientID.isEmpty
+    }
+
+    func connect() async {
+        let id = clientID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard id.count >= 20 else { error = "Bitte deine Client ID aus dem Spotify-Dashboard eintragen."; return }
+        busy = true
+        error = nil
+        defer { busy = false }
+        let verifier = Self.randomVerifier()
+        let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).base64URL
+        var comps = URLComponents(string: "https://accounts.spotify.com/authorize")!
+        comps.queryItems = [
+            .init(name: "client_id", value: id),
+            .init(name: "response_type", value: "code"),
+            .init(name: "redirect_uri", value: Self.redirect),
+            .init(name: "code_challenge_method", value: "S256"),
+            .init(name: "code_challenge", value: challenge),
+            .init(name: "scope", value: Self.scopes),
+        ]
+        do {
+            let callback: URL = try await withCheckedThrowingContinuation { cont in
+                let s = ASWebAuthenticationSession(url: comps.url!, callbackURLScheme: "litespot") { url, err in
+                    if let url { cont.resume(returning: url) } else { cont.resume(throwing: err ?? URLError(.cancelled)) }
+                }
+                s.presentationContextProvider = anchor
+                session = s
+                s.start()
+            }
+            let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            if let e = items.first(where: { $0.name == "error" })?.value { throw LibraryError.message("Spotify meldet: \(e)") }
+            guard let code = items.first(where: { $0.name == "code" })?.value else { throw LibraryError.message("Kein Anmeldecode erhalten.") }
+            try await tokenRequest([
+                "grant_type": "authorization_code", "code": code, "redirect_uri": Self.redirect,
+                "client_id": id, "code_verifier": verifier,
+            ])
+            UserDefaults.standard.set(id, forKey: "sp.clientID")
+            clientID = id
+            connected = true
+        } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {
+            // user closed the sheet
+        } catch {
+            let msg = error.localizedDescription
+            self.error = msg.lowercased().contains("redirect")
+                ? "Redirect URI passt nicht. Trag im Spotify-Dashboard genau \(Self.redirect) ein."
+                : msg
+        }
+    }
+
+    func disconnect() {
+        Keychain.set(nil, for: "sp.refresh")
+        accessToken = nil
+        expiry = .distantPast
+        connected = false
+    }
+
+    func token() async throws -> String {
+        if let t = accessToken, Date() < expiry { return t }
+        guard let refresh = Keychain.get("sp.refresh") else { connected = false; throw LibraryError.notConnected }
+        try await tokenRequest(["grant_type": "refresh_token", "refresh_token": refresh, "client_id": clientID])
+        guard let t = accessToken else { throw LibraryError.notConnected }
+        return t
+    }
+
+    func invalidate() { accessToken = nil }
+
+    private func tokenRequest(_ form: [String: String]) async throws {
+        var req = URLRequest(url: URL(string: "https://accounts.spotify.com/api/token")!)
+        req.httpMethod = "POST"
+        req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "-._~")
+        req.httpBody = form.map { "\($0.key)=\($0.value.addingPercentEncoding(withAllowedCharacters: allowed) ?? $0.value)" }
+            .joined(separator: "&").data(using: .utf8)
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        guard (resp as? HTTPURLResponse)?.statusCode == 200, let access = json["access_token"] as? String else {
+            if form["grant_type"] == "refresh_token" { disconnect() }
+            let msg = (json["error_description"] as? String) ?? (json["error"] as? String) ?? "Anmeldung fehlgeschlagen."
+            throw LibraryError.message(msg)
+        }
+        accessToken = access
+        expiry = Date().addingTimeInterval(Double((json["expires_in"] as? Int) ?? 3600) - 60)
+        if let r = json["refresh_token"] as? String { Keychain.set(r, for: "sp.refresh") }
+    }
+
+    private static func randomVerifier() -> String {
+        let chars = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+        return String((0..<64).map { _ in chars.randomElement()! })
+    }
+}
+
+enum LibraryError: LocalizedError {
+    case notConnected, message(String)
+    var errorDescription: String? {
+        switch self {
+        case .notConnected: return "Nicht mit Spotify verbunden."
+        case .message(let m): return m
+        }
+    }
+}
+
+private final class AnchorProvider: NSObject, ASWebAuthenticationPresentationContextProviding {
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return scenes.compactMap(\.keyWindow).first ?? scenes.first?.windows.first ?? ASPresentationAnchor()
+    }
+}
+
+private extension Data {
+    var base64URL: String {
+        base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+    }
+}
+
+/// Keychain with a UserDefaults fallback (some sideload setups have no keychain access).
+enum Keychain {
+    private static let service = "spotiweblite"
+
+    static func set(_ value: String?, for key: String) {
+        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: key]
+        SecItemDelete(q as CFDictionary)
+        UserDefaults.standard.removeObject(forKey: "kc.\(key)")
+        guard let value else { return }
+        var add = q
+        add[kSecValueData as String] = Data(value.utf8)
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        if SecItemAdd(add as CFDictionary, nil) != errSecSuccess { UserDefaults.standard.set(value, forKey: "kc.\(key)") }
+    }
+
+    static func get(_ key: String) -> String? {
+        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: key,
+                                kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
+        var out: AnyObject?
+        if SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data, let s = String(data: d, encoding: .utf8) { return s }
+        return UserDefaults.standard.string(forKey: "kc.\(key)")
+    }
+}
+
+// MARK: - Library (cached on disk, refreshed on demand)
+
+struct LibraryItem: Codable, Identifiable, Hashable {
+    let id: String
+    let uri: String
+    let name: String
+    let subtitle: String
+    let image: String?
+}
+
+enum LibrarySection: String, CaseIterable, Identifiable, Codable {
+    case playlists, songs, albums, artists
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .playlists: return "Playlists"
+        case .songs: return "Songs"
+        case .albums: return "Alben"
+        case .artists: return "Künstler"
+        }
+    }
+}
+
+@MainActor
+@Observable
+final class LibraryStore {
+    static let shared = LibraryStore()
+
+    private(set) var items: [String: [LibraryItem]] = [:]
+    private(set) var loading = false
+    private(set) var updated: Date?
+    var error: String?
+
+    @ObservationIgnored private let file: URL = {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("library.json")
+    }()
+
+    private struct Cache: Codable {
+        var items: [String: [LibraryItem]]
+        var updated: Date
+    }
+
+    private init() {
+        if let d = try? Data(contentsOf: file), let c = try? JSONDecoder().decode(Cache.self, from: d) {
+            items = c.items
+            updated = c.updated
+        }
+    }
+
+    func list(_ s: LibrarySection) -> [LibraryItem] { items[s.rawValue] ?? [] }
+
+    /// Loads only if there is no cache yet or it is older than an hour.
+    func loadIfNeeded() async {
+        if let updated, Date().timeIntervalSince(updated) < 3600, !items.isEmpty { return }
+        await refresh()
+    }
+
+    func refresh() async {
+        guard SpotifyAccount.shared.connected, !loading else { return }
+        loading = true
+        error = nil
+        defer { loading = false }
+        do {
+            var new: [String: [LibraryItem]] = [:]
+            new[LibrarySection.playlists.rawValue] = try await pages("me/playlists?limit=50", maxPages: 6) { o in
+                Self.item(o, subtitle: (o["owner"] as? [String: Any])?["display_name"] as? String ?? "Playlist")
+            }
+            new[LibrarySection.songs.rawValue] = try await pages("me/tracks?limit=50", maxPages: 8) { o in
+                (o["track"] as? [String: Any]).flatMap { t in
+                    Self.item(t, subtitle: Self.artists(t), imageFrom: t["album"] as? [String: Any])
+                }
+            }
+            new[LibrarySection.albums.rawValue] = try await pages("me/albums?limit=50", maxPages: 6) { o in
+                (o["album"] as? [String: Any]).flatMap { a in Self.item(a, subtitle: Self.artists(a)) }
+            }
+            new[LibrarySection.artists.rawValue] = try await pages("me/following?type=artist&limit=50", maxPages: 6, container: "artists") { o in
+                Self.item(o, subtitle: "Künstler")
+            }
+            items = new
+            updated = Date()
+            if let d = try? JSONEncoder().encode(Cache(items: new, updated: Date())) { try? d.write(to: file, options: .atomic) }
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    // MARK: Web API helpers
+
+    private func get(_ url: URL, retried: Bool = false) async throws -> [String: Any] {
+        var req = URLRequest(url: url)
+        req.setValue("Bearer \(try await SpotifyAccount.shared.token())", forHTTPHeaderField: "Authorization")
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 401 && !retried {
+            SpotifyAccount.shared.invalidate()
+            return try await get(url, retried: true)
+        }
+        if status == 429 {
+            let wait = (resp as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After") ?? "?"
+            throw LibraryError.message("Spotify drosselt gerade (429). In \(wait) s nochmal versuchen.")
+        }
+        if status == 403 {
+            throw LibraryError.message("Kein Zugriff (403). Ist dein Spotify-Account im Dashboard unter „User Management“ eingetragen?")
+        }
+        guard status == 200, let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            throw LibraryError.message("Spotify-Fehler \(status).")
+        }
+        return json
+    }
+
+    private func pages(_ path: String, maxPages: Int, container: String? = nil,
+                       map: ([String: Any]) -> LibraryItem?) async throws -> [LibraryItem] {
+        var next = URL(string: "https://api.spotify.com/v1/" + path)
+        var out: [LibraryItem] = []
+        var n = 0
+        while let url = next, n < maxPages {
+            var page = try await get(url)
+            if let container, let inner = page[container] as? [String: Any] { page = inner }
+            out += (page["items"] as? [[String: Any]] ?? []).compactMap(map)
+            next = (page["next"] as? String).flatMap(URL.init(string:))
+            n += 1
+        }
+        return out
+    }
+
+    private static func item(_ o: [String: Any], subtitle: String, imageFrom: [String: Any]? = nil) -> LibraryItem? {
+        guard let id = o["id"] as? String, let uri = o["uri"] as? String, let name = o["name"] as? String else { return nil }
+        return LibraryItem(id: id, uri: uri, name: name, subtitle: subtitle, image: image(imageFrom ?? o))
+    }
+
+    private static func artists(_ o: [String: Any]) -> String {
+        ((o["artists"] as? [[String: Any]]) ?? []).compactMap { $0["name"] as? String }.joined(separator: ", ")
+    }
+
+    /// Picks a small image (the list shows ~48 pt thumbnails).
+    private static func image(_ o: [String: Any]) -> String? {
+        let imgs = (o["images"] as? [[String: Any]]) ?? []
+        let sorted = imgs.sorted { (($0["width"] as? Int) ?? 0) < (($1["width"] as? Int) ?? 0) }
+        return (sorted.first { (($0["width"] as? Int) ?? 0) >= 120 } ?? sorted.last)?["url"] as? String
+    }
+}

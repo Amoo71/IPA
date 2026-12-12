@@ -8,6 +8,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     @State private var showCustomize = false
     @State private var drawerOpen = false
+    @State private var showLibrary = false
     @Namespace private var selection
     @Namespace private var glassNS
 
@@ -24,11 +25,28 @@ struct RootView: View {
             ZStack {
                 background
 
+                // Strip under the status bar takes the page's own top colour (no odd bar above Spotify's views).
+                VStack(spacing: 0) {
+                    (web.topColor ?? .clear)
+                        .frame(height: geo.safeAreaInsets.top)
+                    Spacer(minLength: 0)
+                }
+                .ignoresSafeArea(edges: .top)
+                .animation(.easeInOut(duration: 0.25), value: web.topColor)
+
                 WebHost()
                     .padding(.bottom, reservesBottom ? Self.barHeight + pad + 6 : 0)
                     .ignoresSafeArea(edges: .bottom)
                     .padding(.leading, look.nav == .sideLeft ? 72 : 0)
                     .padding(.trailing, look.nav == .sideRight ? 72 : 0)
+
+                if showLibrary {
+                    LibraryPanel { withAnimation(.lsSpring) { showLibrary = false } }
+                        .padding(.leading, look.nav == .sideLeft ? 72 : 0)
+                        .padding(.trailing, look.nav == .sideRight ? 72 : 0)
+                        .background { Color.black.opacity(look.webTheme == .glass ? 0.55 : 0.96).ignoresSafeArea() }
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
 
                 if web.loading {
                     ProgressView()
@@ -38,8 +56,8 @@ struct RootView: View {
                 }
 
                 switch look.nav {
-                case .floating: floatingBar(pad: pad)
-                case .fixed: fixedBar(pad: pad)
+                case .floating: if !hideBar { floatingBar(pad: pad) }
+                case .fixed: if !hideBar { fixedBar(pad: pad) }
                 case .sideLeft, .sideRight: sideRail
                 case .gestures, .spotify: edgeDrawer
                 }
@@ -49,7 +67,9 @@ struct RootView: View {
         .animation(.lsSpring, value: look.nav)
         .animation(.lsSpring, value: web.loading)
         .animation(.lsSpring, value: web.navSpace)
-        .sensoryFeedback(.selection, trigger: web.activeHref)
+        .animation(.lsSpring, value: showLibrary)
+        .animation(.lsSpring, value: hideBar)
+        .sensoryFeedback(.selection, trigger: activeKey)
         .sheet(isPresented: $showCustomize) { CustomizeView() }
         .onChange(of: look.signature) { _, _ in
             look.save()
@@ -57,6 +77,20 @@ struct RootView: View {
             NowPlayingBridge.shared.update(web.state)
         }
         .onChange(of: phase) { _, p in web.setBackground(p != .active) }
+    }
+
+    /// Spotify's full-screen player is open on the mobile site → get out of its way.
+    private var hideBar: Bool { web.overlay && !look.desktopMode && !showLibrary }
+
+    private var activeKey: String? { showLibrary ? "lib" : web.activeKey }
+
+    private func select(_ item: WebPlayer.NavItem) {
+        if item.key == "lib" {
+            withAnimation(.lsSpring) { showLibrary.toggle() }
+        } else {
+            withAnimation(.lsSpring) { showLibrary = false }
+            web.go(item)
+        }
     }
 
     /// Desktop site has no bottom bar to sit on, so the page ends above our bar.
@@ -84,15 +118,15 @@ struct RootView: View {
     // MARK: Items
 
     private var items: [WebPlayer.NavItem] { web.displayItems }
-    private var searchItem: WebPlayer.NavItem? { items.first { $0.href.contains("search") } }
-    private var mainItems: [WebPlayer.NavItem] { items.filter { !$0.href.contains("search") } }
+    private var searchItem: WebPlayer.NavItem? { items.first(where: WebPlayer.isSearch) }
+    private var mainItems: [WebPlayer.NavItem] { items.filter { $0.key != searchItem?.key } }
 
     private func itemButton(_ item: WebPlayer.NavItem, compact: Bool = false) -> some View {
-        let active = web.activeHref == item.href
+        let active = activeKey == item.key
         let label = WebPlayer.label(for: item)
-        return Button { web.go(item.href) } label: {
+        return Button { select(item) } label: {
             VStack(spacing: 2) {
-                Image(systemName: WebPlayer.icon(for: item.href))
+                Image(systemName: WebPlayer.icon(for: item))
                     .font(.system(size: look.showLabels && !compact ? 17 : 19, weight: .semibold))
                     .symbolEffect(.bounce, value: active)
                 if look.showLabels && !compact {
@@ -140,12 +174,12 @@ struct RootView: View {
                 HStack(spacing: 10) {
                     circleButton("paintpalette.fill", label: "Anpassen") { showCustomize = true }
                     HStack(spacing: 2) {
-                        ForEach(mainItems, id: \.href) { itemButton($0) }
+                        ForEach(mainItems, id: \.key) { itemButton($0) }
                     }
                     .padding(4)
                     .glass(Capsule(), id: "tabs", in: glassNS)
                     if let s = searchItem {
-                        circleButton("magnifyingglass", active: web.activeHref == s.href, label: WebPlayer.label(for: s)) { web.go(s.href) }
+                        circleButton("magnifyingglass", active: activeKey == s.key, label: WebPlayer.label(for: s)) { select(s) }
                     }
                 }
                 .padding(.horizontal, 14)
@@ -162,7 +196,7 @@ struct RootView: View {
         VStack {
             Spacer()
             HStack(spacing: 0) {
-                ForEach(items, id: \.href) { itemButton($0) }
+                ForEach(items, id: \.key) { itemButton($0) }
                 Button { showCustomize = true } label: {
                     VStack(spacing: 2) {
                         Image(systemName: "paintpalette.fill").font(.system(size: look.showLabels ? 17 : 19, weight: .semibold))
@@ -190,7 +224,7 @@ struct RootView: View {
         return HStack {
             if !left { Spacer() }
             VStack(spacing: 6) {
-                ForEach(items, id: \.href) { itemButton($0, compact: true) }
+                ForEach(items, id: \.key) { itemButton($0, compact: true) }
                 Divider().frame(width: 28).padding(.vertical, 4)
                 Button { showCustomize = true } label: {
                     Image(systemName: "paintpalette.fill")
@@ -245,13 +279,13 @@ struct RootView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("SpotiWebLite").font(.title3.weight(.heavy)).padding(.bottom, 8)
             if look.nav == .gestures {
-                ForEach(items, id: \.href) { item in
-                    let active = web.activeHref == item.href
+                ForEach(items, id: \.key) { item in
+                    let active = activeKey == item.key
                     Button {
-                        web.go(item.href)
+                        select(item)
                         withAnimation(.lsSpring) { drawerOpen = false }
                     } label: {
-                        Label(WebPlayer.label(for: item), systemImage: WebPlayer.icon(for: item.href))
+                        Label(WebPlayer.label(for: item), systemImage: WebPlayer.icon(for: item))
                             .font(.headline)
                             .foregroundStyle(active ? Color.brand : .primary)
                             .frame(maxWidth: .infinity, alignment: .leading)

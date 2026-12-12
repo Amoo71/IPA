@@ -2,6 +2,7 @@ import Foundation
 import WebKit
 import Observation
 import UIKit
+import SwiftUI
 
 /// The one and only web view: the official Spotify web player (open.spotify.com).
 /// Nothing is bypassed — login, playback and ads are exactly what the web player does.
@@ -24,8 +25,14 @@ final class WebPlayer {
     }
 
     struct NavItem: Hashable {
+        let key: String     // what go() receives: "#index" (mobile site) or href / "lib" (desktop)
         let href: String
         let label: String
+        init(key: String? = nil, href: String, label: String) {
+            self.key = key ?? href
+            self.href = href
+            self.label = label
+        }
     }
 
     private(set) var state: State?
@@ -35,7 +42,10 @@ final class WebPlayer {
     private(set) var navItems: [NavItem] = []
     private(set) var reportedActive: String?
     private(set) var navSpace: CGFloat?
-    private(set) var libOpen = false
+    /// Colour of the page right under the status bar, so the strip above the page blends in.
+    private(set) var topColor: Color?
+    /// Spotify's full-screen player (or another full-screen sheet) is open on the mobile site.
+    private(set) var overlay = false
 
     @ObservationIgnored var onState: ((State?) -> Void)?
     @ObservationIgnored private var _webView: WKWebView?
@@ -48,7 +58,7 @@ final class WebPlayer {
     static let fallbackItems = [
         NavItem(href: "/", label: "Start"),
         NavItem(href: "/search", label: "Suche"),
-        NavItem(href: "/collection", label: "Bibliothek"),
+        NavItem(key: "lib", href: "/collection", label: "Bibliothek"),
     ]
     static let desktopItems = [
         NavItem(href: "/", label: "Start"),
@@ -94,8 +104,7 @@ final class WebPlayer {
     private func applyMode() -> Bool {
         guard let wv = _webView else { return false }
         let ua = desktop ? Self.desktopUA : Self.mobileUA
-        let zoom = desktop ? CGFloat(Appearance.shared.desktopZoom) : 1
-        if abs(wv.pageZoom - zoom) > 0.001 { wv.pageZoom = zoom }   // smaller zoom = wider desktop layout
+        if wv.pageZoom != 1 { wv.pageZoom = 1 }      // zoom is done with the page's viewport instead
         guard wv.customUserAgent != ua else { return false }
         wv.customUserAgent = ua
         return true
@@ -105,28 +114,45 @@ final class WebPlayer {
 
     var displayItems: [NavItem] {
         if desktop { return Self.desktopItems }
-        let items = navItems.filter { !Self.isAppPromo($0) }
+        var seen = Set<String>()
+        let items = navItems
+            .filter { !Self.isAppPromo($0) && seen.insert("\($0.href)|\($0.label)").inserted }
+            .map { Self.isLibrary($0) ? NavItem(key: "lib", href: $0.href, label: $0.label) : $0 }  // → our native library
         return items.isEmpty ? Self.fallbackItems : items
     }
 
-    var activeHref: String? {
-        if desktop && libOpen { return "lib" }
+    var activeKey: String? {
         let items = displayItems
-        if let r = reportedActive, items.contains(where: { $0.href == r }) { return r }
+        if let r = reportedActive, items.contains(where: { $0.key == r }) { return r }
         return items
             .filter { $0.href.hasPrefix("/") && ($0.href == "/" ? path == "/" : path.hasPrefix($0.href)) }
-            .max { $0.href.count < $1.href.count }?.href
+            .max { $0.href.count < $1.href.count }?.key
     }
 
-    func go(_ href: String) {
-        let h = Self.js(href)
-        webView.evaluateJavaScript("window.__lswGo ? window.__lswGo(\(h)) : 0; 0", completionHandler: nil)
-        if href == "lib" {
-            libOpen.toggle()
-        } else {
-            libOpen = false
-            if href.hasPrefix("/") { path = href; reportedActive = nil }
+    func go(_ item: NavItem) {
+        guard item.key != "lib" else { return }      // the library is native (RootView)
+        webView.evaluateJavaScript("window.__lswGo ? window.__lswGo(\(Self.js(item.key))) : 0; 0", completionHandler: nil)
+        reportedActive = item.key
+        if item.href.hasPrefix("/") { path = item.href }
+    }
+
+    /// Opens a Spotify item ("spotify:playlist:…" or a path like "/collection/tracks") inside
+    /// the web player without reloading it, and presses its play button.
+    func open(_ uriOrPath: String, autoplay: Bool = true) {
+        var p = uriOrPath
+        if p.hasPrefix("spotify:") {
+            let parts = p.split(separator: ":")
+            guard parts.count >= 3 else { return }
+            p = "/" + parts[1...].joined(separator: "/")
         }
+        webView.evaluateJavaScript("window.__lswOpen ? window.__lswOpen(\(Self.js(p)), \(autoplay)) : (location.href = \(Self.js(p))); 0", completionHandler: nil)
+        path = p
+        reportedActive = nil
+    }
+
+    static func isLibrary(_ i: NavItem) -> Bool {
+        let t = (i.href + " " + i.label).lowercased()
+        return i.key == "lib" || t.contains("collection") || t.contains("library") || t.contains("bibliothek")
     }
 
     func reloadPage() { webView.reload() }
@@ -136,11 +162,16 @@ final class WebPlayer {
             || i.label.range(of: #"\bapp\b"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
-    static func icon(for href: String) -> String {
-        let h = href.lowercased()
+    static func isSearch(_ i: NavItem) -> Bool {
+        let t = (i.href + " " + i.label).lowercased()
+        return t.contains("search") || t.contains("suche")
+    }
+
+    static func icon(for i: NavItem) -> String {
+        let h = i.href.lowercased(), l = i.label.lowercased()
+        if isSearch(i) { return "magnifyingglass" }
+        if h == "lib" || h.contains("collection") || h.contains("library") || l.contains("library") || l.contains("bibliothek") { return "books.vertical.fill" }
         if h == "/" { return "house.fill" }
-        if h.contains("search") { return "magnifyingglass" }
-        if h == "lib" || h.contains("collection") || h.contains("library") { return "books.vertical.fill" }
         if h.contains("premium") { return "crown.fill" }
         if h.contains("create") || h.contains("playlist") { return "plus" }
         return "circle.grid.2x2.fill"
@@ -148,7 +179,7 @@ final class WebPlayer {
 
     static func label(for item: NavItem) -> String {
         if !item.label.isEmpty { return item.label }
-        return (fallbackItems + desktopItems).first { $0.href == item.href }?.label ?? item.href
+        return (fallbackItems + desktopItems).first { $0.href == item.href }?.label ?? ""
     }
 
     // MARK: Playback commands (lock screen → web player)
@@ -190,17 +221,21 @@ final class WebPlayer {
         installScripts()
         if reload {
             navItems = []
-            libOpen = false
             webView.reload()
             return
         }
-        webView.evaluateJavaScript("window.__lswSetCSS && window.__lswSetCSS(\(Self.js(buildCSS()))); window.__lswSetNav && window.__lswSetNav('\(navMode)'); 0", completionHandler: nil)
+        webView.evaluateJavaScript("window.__lswSetCSS && window.__lswSetCSS(\(Self.js(buildCSS()))); window.__lswSetNav && window.__lswSetNav('\(navMode)'); window.__lswSetZoom && window.__lswSetZoom(\(zoom)); 0", completionHandler: nil)
     }
 
     /// Script add-ons only take effect on a fresh page load.
     func reloadForScripts() {
         installScripts()
         webView.reload()
+    }
+
+    /// Desktop page scale (e.g. 0.6 → the page lays out 1/0.6 wider and is shrunk to fit).
+    private var zoom: Double {
+        (Appearance.shared.desktopZoom * 100).rounded() / 100
     }
 
     private func applyOpacity() {
@@ -215,7 +250,7 @@ final class WebPlayer {
         guard let wv = _webView else { return }
         let ucc = wv.configuration.userContentController
         ucc.removeAllUserScripts()
-        let boot = "window.__lswBoot = {css: \(Self.js(buildCSS())), nav: '\(navMode)', desktop: \(desktop)};"
+        let boot = "window.__lswBoot = {css: \(Self.js(buildCSS())), nav: '\(navMode)', desktop: \(desktop), zoom: \(zoom)};"
         ucc.addUserScript(WKUserScript(source: boot + Self.bridgeJS, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         for s in AddonStore.shared.enabledScripts {
             ucc.addUserScript(WKUserScript(source: s.code, injectionTime: s.atStart ? .atDocumentStart : .atDocumentEnd, forMainFrameOnly: true))
@@ -256,7 +291,11 @@ final class WebPlayer {
         guard let d = body as? [String: Any] else { return }
         if let li = d["li"] as? Bool, li != loggedIn { loggedIn = li }
         if let p = d["path"] as? String, p != path { path = p }
-        if let lib = d["lib"] as? Bool, lib != libOpen { libOpen = lib }
+        if let tc = d["tc"] as? String {
+            let c = Self.parseCSSColor(tc)
+            if c != topColor { topColor = c }
+        }
+        if let ov = d["ov"] as? Bool, ov != overlay { overlay = ov }
         let ah = (d["ah"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         if ah != reportedActive { reportedActive = ah }
         if let ns = (d["ns"] as? NSNumber)?.doubleValue {
@@ -266,7 +305,7 @@ final class WebPlayer {
         if let raw = d["nav"] as? [[String: Any]] {
             let items = raw.compactMap { o -> NavItem? in
                 guard let h = o["h"] as? String else { return nil }
-                return NavItem(href: h, label: (o["l"] as? String) ?? "")
+                return NavItem(key: o["k"] as? String, href: h, label: (o["l"] as? String) ?? "")
             }
             if items != navItems { navItems = items }
         }
@@ -285,16 +324,20 @@ final class WebPlayer {
         onState?(s)
     }
 
+    /// "rgb(r, g, b)" / "rgba(r, g, b, a)" → Color (nil for transparent / unknown).
+    static func parseCSSColor(_ s: String) -> Color? {
+        let nums = s.split(whereSeparator: { !"0123456789.".contains($0) }).compactMap { Double($0) }
+        guard nums.count >= 3 else { return nil }
+        let a = nums.count >= 4 ? nums[3] : 1
+        guard a > 0.05 else { return nil }
+        return Color(red: nums[0] / 255, green: nums[1] / 255, blue: nums[2] / 255).opacity(a)
+    }
+
     // MARK: CSS
 
     static let navCSS = """
     [data-lsw-nav="hide"] { visibility: hidden !important; pointer-events: none !important; }
     [data-lsw-nav="remove"] { display: none !important; }
-    html.lsw-lib [data-lsw-lib] {
-      position: fixed !important; left: 0 !important; top: 0 !important; bottom: 0 !important;
-      width: 100vw !important; max-width: none !important; min-width: 0 !important;
-      z-index: 9999 !important; background: #121212 !important; overflow: auto !important;
-    }
 
     """
 
@@ -310,7 +353,6 @@ final class WebPlayer {
               --background-elevated-base: #0d0d0d !important;
               --background-tinted-base: rgba(255,255,255,.06) !important;
             }
-            html.lsw-lib [data-lsw-lib] { background: #000 !important; }
 
             """
         case .glass:
@@ -327,7 +369,6 @@ final class WebPlayer {
             }
             [data-testid="topbar-background"], [data-testid="background-image"] { background: transparent !important; }
             *, *::before, *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-            html.lsw-lib [data-lsw-lib] { background: rgba(10,10,14,.94) !important; }
 
             """
         }
@@ -357,8 +398,36 @@ final class WebPlayer {
     static let bridgeJS = #"""
     (function(){
     if (window.__lsw) return; window.__lsw = true;
-    var boot = window.__lswBoot || {css: '', nav: 'off', desktop: false};
-    var H = {}, media = null, pos = null, bg = false, navMode = boot.nav, desktop = !!boot.desktop, fast = 25;
+    var boot = window.__lswBoot || {css: '', nav: 'off', desktop: false, zoom: 1};
+    var H = {}, media = null, pos = null, bg = false, navMode = boot.nav, desktop = !!boot.desktop, zoom = boot.zoom || 1, fast = 25;
+
+    // --- Desktop site on a phone: lay the page out wider and scale it to fit (like "Request Desktop Website") ---
+    var fit = 1;   // extra shrink when the desktop page is wider than its minimum width allows
+    function applyViewport(){
+      if (!desktop) return;
+      var z = Math.round(zoom * fit * 1000) / 1000;
+      var c = 'initial-scale=' + z + ', minimum-scale=' + z + ', maximum-scale=' + z + ', user-scalable=no';
+      var ms = document.querySelectorAll('meta[name="viewport"]');
+      if (!ms.length) {
+        var m = document.createElement('meta'); m.name = 'viewport'; m.content = c;
+        (document.head || document.documentElement).appendChild(m);
+        return;
+      }
+      for (var i = 0; i < ms.length; i++) if (ms[i].getAttribute('content') !== c) ms[i].setAttribute('content', c);
+    }
+    applyViewport();
+    document.addEventListener('DOMContentLoaded', applyViewport);
+    window.addEventListener('load', applyViewport);
+    window.__lswSetZoom = function(z){ zoom = z; fit = 1; applyViewport(); };
+    function autoFit(){
+      if (!desktop) return;
+      var root = q('.Root') || q('#main') || document.body;
+      var w = Math.max(document.documentElement.scrollWidth, root ? root.scrollWidth : 0, root ? root.offsetWidth : 0);
+      if (w > window.innerWidth + 4) {
+        fit = Math.max(0.6, fit * window.innerWidth / w);
+        applyViewport();
+      }
+    }
     try {
       var ms = navigator.mediaSession;
       if (ms) {
@@ -435,44 +504,92 @@ final class WebPlayer {
       if (!n) return [];
       return clickables(n).map(function(e, i){
         var cur = e.getAttribute('aria-current'), sel = e.getAttribute('aria-selected');
-        return {h: hrefOf(e, i), l: (e.getAttribute('aria-label') || e.textContent || '').trim(), on: cur === 'page' || cur === 'true' || sel === 'true'};
+        return {k: '#' + i, h: hrefOf(e, i), l: (e.textContent || e.getAttribute('aria-label') || '').trim(), on: cur === 'page' || cur === 'true' || sel === 'true'};
       });
+    }
+
+    // --- Is Spotify's full-screen player (or another full-screen sheet) covering the mini player? ---
+    var hadMini = false, lastTitle = '';
+    function findMini(n){
+      var top = n.getBoundingClientRect().top, W = window.innerWidth;
+      var e = document.elementFromPoint(W * 0.5, top - 25);
+      while (e && e !== document.body) {
+        var r = e.getBoundingClientRect();
+        if (r.height >= 40 && r.height <= 120 && r.width >= W * 0.85 && r.bottom <= top + 6 && r.bottom >= top - 60 &&
+            e.querySelector('img') && e.querySelector('button')) return e;
+        e = e.parentElement;
+      }
+      return null;
+    }
+    function overlayOpen(n){
+      if (!n || navMode === 'off') return false;
+      var m = q('[data-lsw-mini]');
+      if (!m) { m = findMini(n); if (m) m.setAttribute('data-lsw-mini', ''); }
+      if (!m) return hadMini && !!lastTitle;     // mini player gone while a track is loaded → full player open
+      hadMini = true;
+      var r = m.getBoundingClientRect();
+      if (r.height < 1) return true;
+      var hit = document.elementFromPoint(r.left + r.width * 0.5, r.top + r.height * 0.5);
+      return !!hit && !m.contains(hit);
     }
     window.__lswSetNav = function(m){ navMode = m; fast = 10; tick(true); };
 
-    // --- Desktop site: the left sidebar (Your Library) becomes a full-screen panel ---
-    var libOpen = false, libPath = '';
-    function findSidebar(){
-      var m = q('[data-lsw-lib]'); if (m) return m;
-      var c = q('.Root__nav-bar');
-      if (!c) {
-        var e = document.elementFromPoint(8, window.innerHeight / 2);
-        while (e && e !== document.body) {
-          var r = e.getBoundingClientRect();
-          if (r.left <= 2 && r.width > 40 && r.width < window.innerWidth * 0.6 && r.height > window.innerHeight * 0.5) c = e;
-          e = e.parentElement;
+    // --- Open an item in the running web app (no reload) and press its play button ---
+    function tryAutoplay(path){
+      var started = Date.now();
+      (function attempt(){
+        if (Date.now() - started > 9000) {          // router didn't react → real page load, then play
+          if (location.pathname !== path || !document.querySelector('main')) {
+            try { sessionStorage.setItem('lsw.autoplay', path); } catch(e){}
+            location.assign(path);
+          }
+          return;
         }
-      }
-      if (c) c.setAttribute('data-lsw-lib', '');
-      return c;
+        if (location.pathname === path && Date.now() - started > 900) {
+          var scope = q('main') || document, cands = scope.querySelectorAll('[data-testid="play-button"],button[aria-label]');
+          for (var i = 0; i < cands.length; i++) {
+            var b = cands[i], lab = (b.getAttribute('aria-label') || '').toLowerCase(), tid = b.getAttribute('data-testid') || '';
+            if (b.closest('[data-lsw-nav],[data-lsw-mini],[data-testid*="now-playing"],footer,aside')) continue;
+            if (tid !== 'play-button' && !/^(play|abspielen|wiedergabe|wiedergeben)\b/.test(lab)) continue;
+            var r = b.getBoundingClientRect();
+            if (r.width < 20 || r.height < 20 || r.bottom < 0 || r.top > window.innerHeight) continue;
+            if (!/pause/.test(lab)) b.click();
+            setTimeout(function(){ tick(true); }, 500);
+            return;
+          }
+        }
+        setTimeout(attempt, 400);
+      })();
     }
-    function setLib(open){
-      var s = findSidebar();
-      if (open && s && s.getBoundingClientRect().width < 150) {
-        var b = s.querySelector('button[aria-label*="ibrar" i],button[aria-label*="ibliothek" i]');
-        if (b) b.click();
+    window.__lswOpen = function(path, autoplay){
+      if (location.pathname !== path) { history.pushState({}, '', path); window.dispatchEvent(new PopStateEvent('popstate', {state: {}})); }
+      fast = 8;
+      if (autoplay) tryAutoplay(path);
+    };
+    try {
+      if (sessionStorage.getItem('lsw.autoplay') === location.pathname) {
+        sessionStorage.removeItem('lsw.autoplay');
+        window.addEventListener('load', function(){ tryAutoplay(location.pathname); });
       }
-      libOpen = !!(open && s);
-      libPath = location.pathname;
-      document.documentElement.classList.toggle('lsw-lib', libOpen);
-      tick(true);
+    } catch(e){}
+
+    // --- Colour right under the status bar (so the native strip above the page matches) ---
+    function topColor(){
+      var e = document.elementFromPoint(window.innerWidth / 2, 2);
+      while (e) {
+        var cs = getComputedStyle(e), c = cs.backgroundColor;
+        if (c && c !== 'transparent' && !/,\s*0\)$/.test(c)) return c;
+        var m = (cs.backgroundImage || '').match(/rgba?\([^)]*\)/);
+        if (m) return m[0];
+        e = e.parentElement;
+      }
+      return '';
     }
 
     window.__lswGo = function(h){
-      if (h === 'lib') { setLib(!libOpen); return; }
-      if (libOpen) setLib(false);
       var n = q('[data-lsw-nav]'), t = null;
-      if (n) { var c = clickables(n); for (var i = 0; i < c.length; i++) if (hrefOf(c[i], i) === h) { t = c[i]; break; } }
+      if (n && h.charAt(0) === '#') t = clickables(n)[parseInt(h.slice(1), 10)] || null;
+      if (!t && n) { var c = clickables(n); for (var i = 0; i < c.length; i++) if (hrefOf(c[i], i) === h) { t = c[i]; break; } }
       if (!t && h.charAt(0) === '/') t = q('a[href="' + h + '"]');
       if (!t && h === '/') t = q('[data-testid="home-button"]');
       if (t) t.click();
@@ -493,19 +610,23 @@ final class WebPlayer {
       else if (media && isFinite(media.duration) && media.duration > 0) { d = media.duration*1000; p = media.currentTime*1000; }
       else { d = t2ms(tx('[data-testid="playback-duration"]')); p = t2ms(tx('[data-testid="playback-position"]')); }
       return {t: title, a: artist, al: (m && m.album) || '', art: art, pl: pl, p: Math.round(p), d: Math.round(d),
-              li: !q('[data-testid="login-button"]'), path: location.pathname, lib: libOpen};
+              li: !q('[data-testid="login-button"]'), path: location.pathname};
     }
     var lastKey = '', lastP = 0, lastAt = 0, lastPl = false;
     function tick(force){
       try {
-        if (libOpen && location.pathname !== libPath) setLibClosedSilently();
+        applyViewport();
+        if (fast > 0) autoFit();
         var n = markNav(), items = navItems(n), ah = '';
-        for (var i = 0; i < items.length; i++) if (items[i].on) { ah = items[i].h; break; }
+        for (var i = 0; i < items.length; i++) if (items[i].on) { ah = items[i].k; break; }
         var s = snap();
-        s.nav = items.map(function(x){ return {h: x.h, l: x.l}; });
+        lastTitle = s.t;
+        s.nav = items.map(function(x){ return {k: x.k, h: x.h, l: x.l}; });
         s.ah = ah;
         s.ns = n ? Math.round(window.innerHeight - n.getBoundingClientRect().top) : 0;
-        var key = JSON.stringify([s.t, s.a, s.art, s.pl, s.li, s.d, s.path, s.nav, s.ah, s.ns, s.lib]);
+        s.ov = overlayOpen(n);
+        s.tc = topColor();
+        var key = JSON.stringify([s.t, s.a, s.art, s.pl, s.li, s.d, s.path, s.nav, s.ah, s.ns, s.ov, s.tc]);
         var expect = lastP + (lastPl ? Date.now() - lastAt : 0);
         if (force || key !== lastKey || Math.abs(s.p - expect) > 2500) {
           lastKey = key; lastP = s.p; lastAt = Date.now(); lastPl = s.pl;
@@ -513,7 +634,6 @@ final class WebPlayer {
         }
       } catch(e){}
     }
-    function setLibClosedSilently(){ libOpen = false; document.documentElement.classList.remove('lsw-lib'); }
     // Adaptive: fast right after load/navigation, 1 s while playing, slow when idle or in background.
     (function loop(){
       tick(false);
@@ -524,6 +644,8 @@ final class WebPlayer {
     document.addEventListener('play', function(){ tick(true); }, true);
     document.addEventListener('pause', function(){ tick(true); }, true);
     window.addEventListener('popstate', function(){ fast = 6; }, true);
+    // A tap may open/close Spotify's full-screen player: check quickly for a moment.
+    document.addEventListener('click', function(){ fast = Math.max(fast, 5); setTimeout(function(){ tick(false); }, 120); }, {capture: true, passive: true});
 
     // --- Commands (lock screen) ---
     function click(id){ var b = q('[data-testid="'+id+'"]'); if (b) { b.click(); return true; } return false; }

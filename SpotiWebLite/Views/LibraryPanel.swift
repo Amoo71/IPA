@@ -1,0 +1,190 @@
+import SwiftUI
+
+/// Native "Your Library" (playlists, liked songs, albums, artists) from the Web API.
+/// Tapping an entry opens it in the Spotify web player and starts playback there.
+struct LibraryPanel: View {
+    var onPlay: () -> Void
+
+    @State private var section: LibrarySection = .playlists
+    @State private var filter = ""
+    private var account: SpotifyAccount { .shared }
+    private var store: LibraryStore { .shared }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Bibliothek").font(.largeTitle.weight(.heavy))
+                Spacer()
+                if account.connected {
+                    Button {
+                        Task { await store.refresh() }
+                    } label: {
+                        Group {
+                            if store.loading { ProgressView() } else { Image(systemName: "arrow.clockwise") }
+                        }
+                        .frame(width: 40, height: 40)
+                    }
+                    .buttonStyle(BubbleButtonStyle())
+                    .glass(Circle(), interactive: true)
+                }
+            }
+            .padding(.horizontal, 20)
+
+            if account.connected {
+                library
+            } else {
+                ScrollView { ConnectCard().padding(.horizontal, 16) }
+            }
+        }
+        .padding(.top, 8)
+        .task { if account.connected { await store.loadIfNeeded() } }
+        .onChange(of: account.connected) { _, on in if on { Task { await store.refresh() } } }
+    }
+
+    private var items: [LibraryItem] {
+        let all = store.list(section)
+        let f = filter.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !f.isEmpty else { return all }
+        return all.filter { $0.name.lowercased().contains(f) || $0.subtitle.lowercased().contains(f) }
+    }
+
+    private var library: some View {
+        VStack(spacing: 10) {
+            Picker("Bereich", selection: $section) {
+                ForEach(LibrarySection.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, 16)
+
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("In Bibliothek suchen", text: $filter)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                if !filter.isEmpty {
+                    Button { filter = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                        .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .glass(Capsule())
+            .padding(.horizontal, 16)
+
+            if let e = store.error {
+                Text(e).font(.footnote).foregroundStyle(.red).padding(.horizontal, 20)
+            }
+
+            ScrollView {
+                LazyVStack(spacing: 2) {
+                    if section == .songs && filter.isEmpty && !items.isEmpty {
+                        row(title: "Lieblingssongs", subtitle: "\(items.count) Songs · alle abspielen", image: nil, heart: true) {
+                            WebPlayer.shared.open("/collection/tracks")
+                            onPlay()
+                        }
+                    }
+                    ForEach(items) { item in
+                        row(title: item.name, subtitle: item.subtitle, image: item.image, round: section == .artists) {
+                            WebPlayer.shared.open(item.uri)
+                            onPlay()
+                        }
+                    }
+                    if items.isEmpty && !store.loading {
+                        Text(filter.isEmpty ? "Noch nichts geladen – tippe oben auf ↻." : "Nichts gefunden.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 30)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.bottom, 110)      // room for the glass bar
+            }
+            .scrollDismissesKeyboard(.immediately)
+        }
+    }
+
+    private func row(title: String, subtitle: String, image: String?, round: Bool = false, heart: Bool = false,
+                     action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Group {
+                    if heart {
+                        LinearGradient(colors: [Color(red: 0.3, green: 0.2, blue: 0.95), Color(red: 0.55, green: 0.85, blue: 0.8)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                            .overlay(Image(systemName: "heart.fill").foregroundStyle(.white))
+                    } else if let image, let url = URL(string: image) {
+                        AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { Color.white.opacity(0.08) }
+                    } else {
+                        Color.white.opacity(0.08).overlay(Image(systemName: "music.note").foregroundStyle(.secondary))
+                    }
+                }
+                .frame(width: 52, height: 52)
+                .clipShape(round ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: 8, style: .continuous)))
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.body.weight(.semibold)).lineLimit(1)
+                    Text(subtitle).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "play.fill").font(.footnote).foregroundStyle(Color.brand)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(BubbleButtonStyle())
+    }
+}
+
+/// One-time setup: the user's own Spotify developer app (free) for reading the library.
+private struct ConnectCard: View {
+    @Bindable private var account = SpotifyAccount.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Image(systemName: "books.vertical.fill").font(.largeTitle).foregroundStyle(Color.brand)
+            Text("Bibliothek verbinden").font(.title2.weight(.bold))
+            Text("Damit deine Playlists, Songs, Alben und Künstler hier erscheinen, braucht SpotiWebLite einmalig Lesezugriff über deine eigene Spotify-App (kostenlos). Abgespielt wird weiter über Spotify Web.")
+                .font(.subheadline).foregroundStyle(.secondary)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("1. developer.spotify.com/dashboard → App erstellen (Web API)")
+                Text("2. Redirect URI: \(SpotifyAccount.redirect)")
+                Text("3. Unter „User Management“ deinen Account eintragen")
+                Text("4. Client ID kopieren und hier einfügen")
+            }
+            .font(.footnote)
+
+            Link("Spotify-Dashboard öffnen", destination: URL(string: "https://developer.spotify.com/dashboard")!)
+                .font(.footnote.weight(.semibold))
+
+            TextField("Client ID", text: $account.clientID)
+                .font(.body.monospaced())
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .padding(12)
+                .glass(RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+            Button {
+                Task { await account.connect() }
+            } label: {
+                HStack {
+                    if account.busy { ProgressView().tint(.black) }
+                    Text("Mit Spotify verbinden").fontWeight(.bold)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .foregroundStyle(.black)
+                .background(Color.brand, in: Capsule())
+            }
+            .buttonStyle(BubbleButtonStyle())
+            .disabled(account.busy)
+
+            if let e = account.error {
+                Text(e).font(.footnote).foregroundStyle(.red)
+            }
+        }
+        .padding(20)
+        .glass(RoundedRectangle(cornerRadius: 28, style: .continuous))
+    }
+}
