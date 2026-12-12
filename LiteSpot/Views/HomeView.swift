@@ -145,7 +145,7 @@ struct QuickTile: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
-            .glass()
+            .glass(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
     }

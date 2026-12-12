@@ -65,7 +65,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    LabeledContent("Lokale Dateien", value: "\(LocalFileManager.shared.allTracks().count) Songs")
+                    LabeledContent("Lokale Dateien", value: "\(LocalFileManager.shared.tracks.count) Songs")
                     LabeledContent("Quelle", value: "Audius + Lokale Dateien")
                 } header: {
                     Text("Wiedergabe")

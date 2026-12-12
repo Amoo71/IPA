@@ -21,7 +21,7 @@ struct LibraryView: View {
                             .font(.subheadline.bold())
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
-                            .glass()
+                            .glass(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                     .buttonStyle(.plain)
 
@@ -32,7 +32,7 @@ struct LibraryView: View {
                             .font(.subheadline.bold())
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
-                            .glass()
+                            .glass(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                     .buttonStyle(.plain)
                 }
@@ -120,7 +120,7 @@ struct LibraryView: View {
                             }
                         }
                         .padding()
-                        .glass()
+                        .glass(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                     .padding(.horizontal)
                 }
@@ -288,7 +288,7 @@ struct SpotifyImportSheet: View {
                         Text(importer.progress).font(.caption).foregroundStyle(.secondary)
                     }
                     .padding()
-                    .glass()
+                    .glass(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
             }
         }

@@ -34,7 +34,7 @@ final class PlaylistImporter {
 
     /// Fetch the user's Spotify playlists.
     func fetchPlaylists() async throws -> [SPlaylist] {
-        try await api.myPlaylists()
+        try await api.myPlaylists().items
     }
 
     /// Import a Spotify playlist: fetch tracks, then match each one.
@@ -43,8 +43,8 @@ final class PlaylistImporter {
         progress = "Lade \(playlist.name) …"
 
         do {
-            let entries = try await api.playlistItems(id: playlist.id)
-            let tracks = entries.compactMap(\.track)
+            let entries = try await api.playlistItems(playlist.id)
+            let tracks = entries.items.compactMap(\.track)
             var results: [MatchResult] = []
 
             for (i, sTrack) in tracks.enumerated() {

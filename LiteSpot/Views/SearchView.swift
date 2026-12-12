@@ -90,7 +90,7 @@ struct SearchView: View {
                             .font(.subheadline.bold())
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 14)
-                            .glass()
+                            .glass(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                     .buttonStyle(.plain)
                 }
@@ -227,6 +227,6 @@ struct GlassSearchField: View {
             }
         }
         .padding(10)
-        .glass()
+        .glass(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
