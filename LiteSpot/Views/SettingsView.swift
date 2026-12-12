@@ -87,7 +87,11 @@ struct SettingsView: View {
                 } header: {
                     Text("Wiedergabe")
                 } footer: {
-                    Text("Gespielte Songs werden lokal zwischengespeichert (max. 1 GB), damit Wiederholungen kein Netz brauchen. Lautstärke über die iPhone-Tasten.")
+                    if player.mode == .remote {
+                        Text("Strom sparen mit der Spotify-App: Playlists dort herunterladen (dann wird nichts gestreamt), wenn möglich WLAN statt Mobilfunk nutzen und Streaming-Qualität im Mobilnetz senken. LiteSpot darf beim Hören geschlossen sein – Steuerung dann über den Sperrbildschirm.")
+                    } else {
+                        Text("Gespielte Songs werden lokal zwischengespeichert (max. 1 GB), damit Wiederholungen kein Netz brauchen. Lautstärke über die iPhone-Tasten.")
+                    }
                 }
 
                 Section {

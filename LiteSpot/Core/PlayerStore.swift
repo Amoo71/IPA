@@ -176,7 +176,13 @@ final class PlayerStore {
             while !Task.isCancelled {
                 guard let self else { return }
                 await self.refreshRemote()
-                try? await Task.sleep(for: .seconds(self.isPlaying ? 4 : 10))
+                // Ask again only when something is due to change (song end), at most every 30 s.
+                var delay = 30.0
+                if self.isPlaying, let d = self.track?.durationMs {
+                    let left = Double(d - self.progress(at: Date())) / 1000
+                    if left > 0 { delay = min(30, left + 1.5) }
+                }
+                try? await Task.sleep(for: .seconds(delay))
             }
         }
     }
