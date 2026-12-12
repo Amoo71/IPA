@@ -17,6 +17,8 @@ func rand01(_ i: Int, _ salt: Int) -> Double {
 
 struct ThemeBackground: View {
     var paused: Bool
+    /// Wallpapers: Lock state normally, Unlock (home) state while the library is open.
+    var unlocked = false
     @Environment(\.scenePhase) private var phase
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
@@ -24,12 +26,11 @@ struct ThemeBackground: View {
         let look = Appearance.shared
         let stop = paused || phase != .active || (lowPower && look.pauseInLowPower)
         Group {
-            switch look.theme {
-            case .oled: Color.black
-            case .rain: RainBackground(paused: stop, intensity: look.intensity)
-            case .lava: LavaBackground(paused: stop, intensity: look.intensity)
-            case .aurora: AuroraBackground(paused: stop, intensity: look.intensity)
-            case .stars: StarsBackground(paused: stop, intensity: look.intensity)
+            if look.backgroundSource == .wallpaper, let w = WallpaperStore.shared.wallpaper(look.wallpaperID) {
+                WallpaperView(wallpaper: w, unlocked: unlocked, paused: stop)
+                    .overlay(Color.black.opacity(unlocked ? 0 : look.wallpaperDim))
+            } else {
+                animated(look, stop: stop)
             }
         }
         .ignoresSafeArea()
@@ -38,6 +39,17 @@ struct ThemeBackground: View {
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
             lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         }
+    }
+
+    @ViewBuilder
+    private func animated(_ look: Appearance, stop: Bool) -> some View {
+            switch look.theme {
+            case .oled: Color.black
+            case .rain: RainBackground(paused: stop, intensity: look.intensity)
+            case .lava: LavaBackground(paused: stop, intensity: look.intensity)
+            case .aurora: AuroraBackground(paused: stop, intensity: look.intensity)
+            case .stars: StarsBackground(paused: stop, intensity: look.intensity)
+            }
     }
 }
 

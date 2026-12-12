@@ -26,6 +26,7 @@ struct RootView: View {
     var body: some View {
         GeometryReader { geo in
             let pad = barPadding(safe: geo.safeAreaInsets.bottom)
+            let band = bandHeight(pad: pad)
             ZStack {
                 background
 
@@ -40,6 +41,7 @@ struct RootView: View {
                 WebHost()
                     .padding(.bottom, reservesBottom ? barHeight + pad + 6 : 0)
                     .ignoresSafeArea(edges: .bottom)
+                    .opacity(showLibrary && wallpaperActive ? 0 : 1)   // the wallpaper's home state shows behind the library
 
                 BackIndicator()
 
@@ -47,7 +49,7 @@ struct RootView: View {
                     LibraryPanel { withAnimation(look.spring) { showLibrary = false } }
                         .padding(.leading, look.nav == .sideLeft ? 76 : 0)
                         .padding(.trailing, look.nav == .sideRight ? 76 : 0)
-                        .background { Color.black.opacity(look.panelOpacity).ignoresSafeArea() }
+                        .background { libraryBackground.ignoresSafeArea() }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
 
@@ -60,20 +62,28 @@ struct RootView: View {
 
                 if Updater.shared.available && !updateDismissed { updateBanner }
 
+                if web.showPlayer {
+                    NowPlayingView { withAnimation(look.spring) { web.showPlayer = false } }
+                        .transition(.move(edge: .bottom))
+                        .zIndex(10)
+                }
+
                 switch look.nav {
                 case .floating: if !hideBar { floatingBar(pad: pad) }
                 case .fixed: if !hideBar { fixedBar(pad: pad) }
                 case .sideLeft, .sideRight: if !hideBar { sideRail }
-                case .gestures, .spotify: edgeDrawer
+                case .gestures, .spotify: if !web.showPlayer { edgeDrawer }
                 }
             }
+            .onAppear { web.setBand(band) }
+            .onChange(of: band) { _, b in web.setBand(b) }
         }
         .tint(Color.brand)
         .animation(look.spring, value: look.nav)
         .animation(look.spring, value: web.loading)
-        .animation(look.spring, value: web.navSpace)
         .animation(look.spring, value: showLibrary)
         .animation(look.spring, value: hideBar)
+        .animation(look.spring, value: web.showPlayer)
         .sensoryFeedback(.selection, trigger: activeKey) { _, _ in look.haptics }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .onChange(of: look.webSignature) { _, _ in web.applyLook() }
@@ -88,7 +98,7 @@ struct RootView: View {
     private var background: some View {
         if look.webTheme == .glass {
             // Only rendered when visible; paused while the (nearly opaque) library covers it.
-            ThemeBackground(paused: showLibrary && look.panelOpacity > 0.9)
+            ThemeBackground(paused: showLibrary && !wallpaperActive && look.panelOpacity > 0.9, unlocked: showLibrary)
         } else {
             Color.black.ignoresSafeArea()
         }
@@ -104,19 +114,40 @@ struct RootView: View {
 
     // MARK: Layout helpers
 
-    /// Spotify's full-screen player is open on the mobile site → get out of its way.
-    private var hideBar: Bool { web.overlay && !look.desktopMode && !showLibrary }
+    /// A repo wallpaper is the background (needs the see-through Glass look).
+    private var wallpaperActive: Bool {
+        look.webTheme == .glass && look.backgroundSource == .wallpaper && WallpaperStore.shared.wallpaper(look.wallpaperID) != nil
+    }
+
+    @ViewBuilder
+    private var libraryBackground: some View {
+        let opacity = wallpaperActive ? look.libraryWallpaperDim : look.panelOpacity
+        if let style = look.libraryFill.style() {
+            Rectangle().fill(style).opacity(opacity)
+        } else {
+            Color.black.opacity(opacity)
+        }
+    }
+
+    /// Spotify's full-screen player (or our own) is open → get out of its way.
+    private var hideBar: Bool { (web.overlay && !look.desktopMode && !showLibrary) || web.showPlayer }
 
     /// The desktop site has no bottom bar to sit on, so the page ends above our bar.
     private var reservesBottom: Bool { look.desktopMode && look.nav.hasBottomBar }
 
     /// Distance of our bar from the screen bottom. On the mobile site it fits inside Spotify's
     /// (invisible) bar, so it never covers Spotify's mini player.
+    /// Distance of the bar from the screen bottom, fitted to the device: clear of the rounded
+    /// display corners and the home indicator on every iPhone (13 – 18), compact on Home-button iPhones.
     private func barPadding(safe: CGFloat) -> CGFloat {
-        let offset = CGFloat(look.barOffset)
-        if look.desktopMode || !look.nav.hasBottomBar { return max(6, safe - 14) + offset }
-        let space = web.navSpace ?? 64
-        return max(2, min(safe - 6, space - barHeight - 4)) + offset
+        (safe > 0 ? max(safe - 12, 14) : 10) + CGFloat(look.barOffset)
+    }
+
+    /// Room our bar needs at the bottom of the mobile site; Spotify's invisible bar grows to it,
+    /// which moves Spotify's mini player above our bar.
+    private func bandHeight(pad: CGFloat) -> CGFloat {
+        guard !look.desktopMode, look.nav.hasBottomBar else { return 0 }
+        return (barHeight + pad + 8).rounded()
     }
 
     // MARK: Entries (Spotify's items + our library + customize) in the user's order
@@ -175,6 +206,8 @@ struct RootView: View {
             showSettings = true
         case .library:
             withAnimation(look.spring) { showLibrary.toggle() }
+        case .player:
+            withAnimation(look.spring) { web.showPlayer = true }
         default:
             withAnimation(look.spring) { showLibrary = false }
             if let item = e.item { web.go(item) }
@@ -200,7 +233,7 @@ struct RootView: View {
                         .minimumScaleFactor(0.7)
                 }
             }
-            .foregroundStyle(active ? Color.brand : Color.primary.opacity(0.88))
+            .foregroundStyle(active ? look.brandStyle : AnyShapeStyle(Color.primary.opacity(0.88)))
             .frame(maxWidth: compact ? nil : .infinity)
             .frame(width: compact ? 48 : nil, height: compact ? 48 : 46)
             .background {
@@ -217,9 +250,10 @@ struct RootView: View {
         return Button { select(e) } label: {
             Image(systemName: e.icon)
                 .font(.system(size: 19, weight: .semibold))
-                .foregroundStyle(active ? Color.brand : Color.primary.opacity(0.9))
+                .foregroundStyle(active ? look.brandStyle : AnyShapeStyle(Color.primary.opacity(0.9)))
                 .frame(width: Self.baseHeight, height: Self.baseHeight)
                 .contentShape(Circle())
+                .background { barFill(Circle()) }
         }
         .buttonStyle(BubbleButtonStyle())
         .glass(Circle(), interactive: true, id: e.key, in: glassNS, shadow: true)
@@ -231,7 +265,7 @@ struct RootView: View {
     private func selectionShape(width: CGFloat?, dragging: Bool = false) -> some View {
         switch look.selection {
         case .tint:
-            Capsule().fill(Color.brand.opacity(dragging ? 0.3 : 0.2))
+            Capsule().fill(look.brandStyle).opacity(dragging ? 0.32 : 0.22)
                 .frame(width: width)
         case .glass:
             Capsule().fill(Color.brand.opacity(0.12))
@@ -245,6 +279,12 @@ struct RootView: View {
         }
     }
 
+    /// Optional colour/gradient inside the bar's glass.
+    @ViewBuilder
+    private func barFill<S: Shape>(_ shape: S) -> some View {
+        if let style = look.barFill.style() { shape.fill(style).opacity(look.barFillOpacity) }
+    }
+
     // MARK: Capsule with swipe-to-select (liquid lens follows the finger)
 
     private var capsule: some View {
@@ -254,6 +294,7 @@ struct RootView: View {
             ForEach(items, id: \.key) { entryButton($0, lens: true) }
         }
         .padding(4)
+        .background { barFill(Capsule()) }
         .background(alignment: .leading) { lens(count: items.count, activeIdx: activeIdx) }
         .background(GeometryReader { g in
             Color.clear
@@ -341,6 +382,7 @@ struct RootView: View {
             .padding(.top, 4)
             .scaleEffect(look.barScale, anchor: .bottom)
             .padding(.bottom, pad)
+            .background { barFill(Rectangle()) }
             .background { Color.clear.glass(Rectangle()) }
             .simultaneousGesture(LongPressGesture(minimumDuration: 0.7).onEnded { _ in showSettings = true })
         }
@@ -358,6 +400,7 @@ struct RootView: View {
                 ForEach(entries, id: \.key) { entryButton($0, compact: true) }
             }
             .padding(6)
+            .background { barFill(Capsule()) }
             .glass(Capsule(), shadow: true)
             .scaleEffect(look.barScale, anchor: left ? .leading : .trailing)
             .padding(.horizontal, 8)

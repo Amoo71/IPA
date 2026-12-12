@@ -15,6 +15,7 @@ final class WebPlayer {
     static let shared = WebPlayer()
 
     struct State: Equatable {
+        var received = Date()
         var title: String
         var artist: String
         var album: String
@@ -22,6 +23,15 @@ final class WebPlayer {
         var playing: Bool
         var positionMs: Int
         var durationMs: Int
+        var liked: Bool? = nil
+        var shuffle: Bool? = nil
+        var repeatMode: String? = nil     // "false", "true" (context) or "mixed" (one track)
+
+        /// Position now, moved on from the last snapshot while playing.
+        func position(at now: Date = Date()) -> Int {
+            let p = positionMs + (playing ? Int(now.timeIntervalSince(received) * 1000) : 0)
+            return durationMs > 0 ? min(p, durationMs) : p
+        }
     }
 
     struct NavItem: Hashable {
@@ -48,6 +58,9 @@ final class WebPlayer {
     var backDrag: CGFloat = 0
     /// Spotify's full-screen player (or another full-screen sheet) is open on the mobile site.
     private(set) var overlay = false
+    /// Our own full player (opened by tapping Spotify's mini player).
+    var showPlayer = false
+    @ObservationIgnored private var band: CGFloat = 0
 
     @ObservationIgnored var onState: ((State?) -> Void)?
     @ObservationIgnored private var _webView: WKWebView?
@@ -224,6 +237,16 @@ final class WebPlayer {
         webView.evaluateJavaScript("window.__lswCmd && window.__lswCmd('\(c)', \(arg)); 0", completionHandler: nil)
     }
 
+    /// Height (pt) our bottom bar needs; Spotify's own (invisible) bar is grown to it so its mini player moves above ours.
+    func setBand(_ pt: CGFloat) {
+        let v = pt.rounded()
+        guard abs(v - band) >= 1 else { return }
+        band = v
+        guard _webView != nil else { return }
+        installScripts()
+        webView.evaluateJavaScript("window.__lswSetBand && window.__lswSetBand(\(Int(v))); 0", completionHandler: nil)
+    }
+
     func setBackground(_ bg: Bool) {
         if bg { Task { await SessionBackup.save() } }
         guard _webView != nil else { return }
@@ -244,7 +267,7 @@ final class WebPlayer {
     func buildCSS() -> String {
         let look = Appearance.shared
         var css = Self.navCSS + Self.themeCSS(look.webTheme)
-        if look.useAccent { css += Self.accentCSS(look.accent.hex) }
+        if look.useAccent { css += Self.accentCSS(look.accentHex) }
         let addons = AddonStore.shared.enabledCSS
         if !addons.isEmpty { css += "\n" + addons }
         return css
@@ -261,7 +284,7 @@ final class WebPlayer {
             webView.reload()
             return
         }
-        webView.evaluateJavaScript("window.__lswSetCSS && window.__lswSetCSS(\(Self.js(buildCSS()))); window.__lswSetNav && window.__lswSetNav('\(navMode)'); window.__lswSetZoom && window.__lswSetZoom(\(zoom)); window.__lswSetClean && window.__lswSetClean(\(Appearance.shared.cleanPage)); 0", completionHandler: nil)
+        webView.evaluateJavaScript("window.__lswSetNP && window.__lswSetNP(\(Appearance.shared.nativePlayer)); window.__lswSetCSS && window.__lswSetCSS(\(Self.js(buildCSS()))); window.__lswSetNav && window.__lswSetNav('\(navMode)'); window.__lswSetZoom && window.__lswSetZoom(\(zoom)); window.__lswSetClean && window.__lswSetClean(\(Appearance.shared.cleanPage)); 0", completionHandler: nil)
     }
 
     /// Script add-ons only take effect on a fresh page load.
@@ -288,7 +311,7 @@ final class WebPlayer {
         guard let wv = _webView else { return }
         let ucc = wv.configuration.userContentController
         ucc.removeAllUserScripts()
-        let boot = "window.__lswBoot = {css: \(Self.js(buildCSS())), nav: '\(navMode)', desktop: \(desktop), zoom: \(zoom), clean: \(Appearance.shared.cleanPage)};"
+        let boot = "window.__lswBoot = {css: \(Self.js(buildCSS())), nav: '\(navMode)', desktop: \(desktop), zoom: \(zoom), clean: \(Appearance.shared.cleanPage), band: \(Int(band)), np: \(Appearance.shared.nativePlayer)};"
         ucc.addUserScript(WKUserScript(source: boot + Self.bridgeJS, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         for s in AddonStore.shared.injectedScripts {
             ucc.addUserScript(WKUserScript(source: s.code, injectionTime: s.atStart ? .atDocumentStart : .atDocumentEnd, forMainFrameOnly: true))
@@ -327,6 +350,10 @@ final class WebPlayer {
 
     fileprivate func handle(_ body: Any) {
         guard let d = body as? [String: Any] else { return }
+        if d["open"] as? String == "player" {
+            if Appearance.shared.nativePlayer { showPlayer = true }
+            return
+        }
         if let li = d["li"] as? Bool, li != loggedIn {
             loggedIn = li
             if li { Task { await SessionBackup.save() } }
@@ -362,7 +389,10 @@ final class WebPlayer {
             artwork: (d["art"] as? String).flatMap { $0.isEmpty ? nil : URL(string: $0) },
             playing: d["pl"] as? Bool ?? false,
             positionMs: (d["p"] as? NSNumber)?.intValue ?? 0,
-            durationMs: (d["d"] as? NSNumber)?.intValue ?? 0
+            durationMs: (d["d"] as? NSNumber)?.intValue ?? 0,
+            liked: d["lk"] as? Bool,
+            shuffle: d["sh"] as? Bool,
+            repeatMode: d["rp"] as? String
         )
         if s != state { state = s }
         onState?(s)
@@ -381,7 +411,8 @@ final class WebPlayer {
 
     static let navCSS = """
     [data-lsw-hide] { display: none !important; }
-    [data-lsw-nav="hide"] { visibility: hidden !important; pointer-events: none !important; }
+    [data-lsw-nav="hide"] { visibility: hidden !important; pointer-events: none !important;
+      height: var(--lsw-band, auto) !important; min-height: var(--lsw-band, 0) !important; max-height: none !important; box-sizing: border-box !important; }
     [data-lsw-nav="remove"] { display: none !important; }
 
     """
@@ -443,7 +474,8 @@ final class WebPlayer {
     static let bridgeJS = #"""
     (function(){
     if (window.__lsw) return; window.__lsw = true;
-    var boot = window.__lswBoot || {css: '', nav: 'off', desktop: false, zoom: 1};
+    var boot = window.__lswBoot || {css: '', nav: 'off', desktop: false, zoom: 1, band: 0, np: false};
+    var band = boot.band || 0, np = !!boot.np;
     var H = {}, media = null, pos = null, bg = false, navMode = boot.nav, desktop = !!boot.desktop, zoom = boot.zoom || 1, fast = 25;
 
     // --- Page size: lay the page out wider/narrower and scale it to fit (desktop site: like "Request Desktop Website") ---
@@ -530,7 +562,8 @@ final class WebPlayer {
       var r = n.getBoundingClientRect(), W = window.innerWidth, Hh = window.innerHeight;
       if (r.height < 30 || r.height > 170 || r.width < W * 0.7 || r.bottom < Hh - 45) return false;
       if (n.querySelector(BAD)) return false;
-      var c = clickables(n); if (c.length < 3 || c.length > 7) return false;
+      var c = clickables(n).filter(function(e){ var b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0; });
+      if (c.length < 3 || c.length > 7) return false;
       var tops = c.map(function(e){ return e.getBoundingClientRect().top; });
       return Math.max.apply(null, tops) - Math.min.apply(null, tops) < 40;
     }
@@ -581,7 +614,7 @@ final class WebPlayer {
       var hit = document.elementFromPoint(r.left + r.width * 0.5, r.top + r.height * 0.5);
       return !!hit && !m.contains(hit);
     }
-    window.__lswSetNav = function(m){ navMode = m; fast = 10; tick(true); };
+    window.__lswSetNav = function(m){ navMode = m; applyBand(); fast = 10; tick(true); };
 
     // --- Open an item in the running web app (no reload) and press its play button ---
     function tryAutoplay(path){
@@ -723,24 +756,92 @@ final class WebPlayer {
       return {t: title, a: artist, al: (m && m.album) || '', art: art, pl: pl, p: Math.round(p), d: Math.round(d),
               li: !q('[data-testid="login-button"]'), path: location.pathname};
     }
+    // --- Our bar needs a bit more room than Spotify's bar: grow that (invisible) bar, lift the mini player if needed ---
+    function applyBand(){
+      document.documentElement.style.setProperty('--lsw-band', band && navMode === 'hide' ? (band / zoom) + 'px' : 'auto');
+    }
+    applyBand();
+    window.__lswSetBand = function(b){ band = b; applyBand(); fast = Math.max(fast, 3); };
+    function fixMini(n){
+      var m = q('[data-lsw-mini]');
+      if (!m) return;
+      var cur = m.__lswShift || 0;
+      if (!band || navMode !== 'hide' || !n) {
+        if (cur) { m.style.transform = ''; m.__lswShift = 0; }
+        return;
+      }
+      var r = m.getBoundingClientRect();
+      var need = Math.max(0, Math.round(r.bottom + cur - (window.innerHeight - band / zoom - 4)));
+      if (Math.abs(need - cur) > 1) { m.style.transform = need ? 'translateY(-' + need + 'px)' : ''; m.__lswShift = need; }
+    }
+
+    // --- Spotify's full-screen player open? (a screen-high layer with a progress slider, not the page itself) ---
+    function npvOpen(){
+      var W = window.innerWidth, Hh = window.innerHeight;
+      var e = document.elementFromPoint(W / 2, Hh * 0.45);
+      while (e && e !== document.body && e !== document.documentElement) {
+        var r = e.getBoundingClientRect();
+        if (r.height >= Hh * 0.85 && r.width >= W * 0.9) {
+          if (e.querySelector('main,[data-lsw-nav],[data-lsw-mini]')) return false;
+          if (e.querySelector('input[type="range"],[role="slider"],[role="progressbar"],[data-testid*="progress"]')) return true;
+        }
+        e = e.parentElement;
+      }
+      return false;
+    }
+
+    // --- Like / shuffle / repeat state for the native player ---
+    function likeBtn(){
+      var scope = q('[data-lsw-mini]') || q('[data-testid="now-playing-widget"]') || q('[data-testid="now-playing-bar"]');
+      if (!scope) return null;
+      var bs = scope.querySelectorAll('button[aria-label]');
+      for (var i = 0; i < bs.length; i++) {
+        var l = bs[i].getAttribute('aria-label').toLowerCase();
+        if (/liked songs|lieblingssongs|gefällt|like/.test(l)) return bs[i];
+      }
+      return null;
+    }
+    function isOn(b){
+      var c = b.getAttribute('aria-checked') || b.getAttribute('aria-pressed');
+      if (c) return c === 'true';
+      return /remove|entfernen|disable|deaktivieren/.test((b.getAttribute('aria-label') || '').toLowerCase());
+    }
+
+    // --- Tapping Spotify's mini player opens our own player (its small buttons keep working) ---
+    window.__lswSetNP = function(on){ np = !!on; };
+    document.addEventListener('click', function(ev){
+      if (!np || desktop) return;
+      var m = q('[data-lsw-mini]');
+      if (!m || !m.contains(ev.target)) return;
+      var b = ev.target.closest('button,[role="button"],a,input');
+      if (b && b !== m && m.contains(b) && b.getBoundingClientRect().width < m.getBoundingClientRect().width * 0.5) return;
+      ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+      window.webkit.messageHandlers.lsw.postMessage({open: 'player'});
+    }, true);
+
     var lastKey = '', lastP = 0, lastAt = 0, lastPl = false;
     function tick(force){
       try {
         applyViewport();
         if (fast > 0) autoFit();
+        var n = markNav();
         if (clean && (fast > 0 || cleanPath !== location.pathname || (cleanDue && Date.now() - cleanAt > 1500))) {
           cleanDue = false; cleanAt = Date.now(); cleanUp();
         }
-        var n = markNav(), items = navItems(n), ah = '';
+        fixMini(n);
+        var items = navItems(n), ah = '';
         for (var i = 0; i < items.length; i++) if (items[i].on) { ah = items[i].k; break; }
         var s = snap();
         lastTitle = s.t;
         s.nav = items.map(function(x){ return {k: x.k, h: x.h, l: x.l}; });
         s.ah = ah;
         s.ns = n ? Math.round(window.innerHeight - n.getBoundingClientRect().top) : 0;
-        s.ov = overlayOpen(n);
+        s.ov = overlayOpen(n) || npvOpen();
         s.tc = topColor();
-        var key = JSON.stringify([s.t, s.a, s.art, s.pl, s.li, s.d, s.path, s.nav, s.ah, s.ns, s.ov, s.tc]);
+        var lb = likeBtn(); s.lk = lb ? isOn(lb) : null;
+        var sb = q('[data-testid="control-button-shuffle"]'); s.sh = sb ? isOn(sb) : null;
+        var rb = q('[data-testid="control-button-repeat"]'); s.rp = rb ? (rb.getAttribute('aria-checked') || 'false') : null;
+        var key = JSON.stringify([s.t, s.a, s.art, s.pl, s.li, s.d, s.path, s.nav, s.ah, s.ns, s.ov, s.tc, s.lk, s.sh, s.rp]);
         var expect = lastP + (lastPl ? Date.now() - lastAt : 0);
         if (force || key !== lastKey || Math.abs(s.p - expect) > 2500) {
           lastKey = key; lastP = s.p; lastAt = Date.now(); lastPl = s.pl;
@@ -775,6 +876,9 @@ final class WebPlayer {
         case 'next': act('nexttrack') || click('control-button-skip-forward'); break;
         case 'prev': act('previoustrack') || click('control-button-skip-back'); break;
         case 'seek': if (!act('seekto', {seekTime: arg/1000, fastSeek: false}) && media) media.currentTime = arg/1000; break;
+        case 'like': var lb = likeBtn(); if (lb) lb.click(); break;
+        case 'shuffle': click('control-button-shuffle'); break;
+        case 'repeat': click('control-button-repeat'); break;
       }
       setTimeout(function(){ tick(true); }, 400);
     };

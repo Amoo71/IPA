@@ -189,15 +189,45 @@ enum StartPage: String, CaseIterable, Identifiable {
     }
 }
 
+enum BackgroundSource: String, CaseIterable, Identifiable {
+    case animated, wallpaper
+    var id: String { rawValue }
+}
+
+enum PlayerButtons: String, CaseIterable, Identifiable {
+    case glass, plain, filled
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .glass: return "Glass"
+        case .plain: return L("Plain", "Schlicht")
+        case .filled: return L("Filled", "Gefüllt")
+        }
+    }
+}
+
+enum PlayerTint: String, CaseIterable, Identifiable {
+    case white, accent, cover
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .white: return L("White", "Weiß")
+        case .accent: return L("Accent", "Akzent")
+        case .cover: return L("Cover", "Cover")
+        }
+    }
+}
+
 /// Kinds of entries in our navigation bar (used for order and visibility).
 enum NavKind: String, CaseIterable, Identifiable, Codable {
-    case home, search, library, customize, other
+    case home, search, library, player, customize, other
     var id: String { rawValue }
     var title: String {
         switch self {
         case .home: return L("Home", "Start")
         case .search: return L("Search", "Suche")
         case .library: return L("Library", "Bibliothek")
+        case .player: return L("Player", "Player")
         case .customize: return L("Customize", "Anpassen")
         case .other: return L("Other Spotify items", "Weitere Spotify-Einträge")
         }
@@ -207,6 +237,7 @@ enum NavKind: String, CaseIterable, Identifiable, Codable {
         case .home: return "house.fill"
         case .search: return "magnifyingglass"
         case .library: return "books.vertical.fill"
+        case .player: return "play.circle.fill"
         case .customize: return "paintpalette.fill"
         case .other: return "circle.grid.2x2.fill"
         }
@@ -214,7 +245,51 @@ enum NavKind: String, CaseIterable, Identifiable, Codable {
 }
 
 extension Color {
-    static var brand: Color { Appearance.shared.accent.color }
+    static var brand: Color { Appearance.shared.brandColor }
+}
+
+// MARK: - Fills (solid / gradient / accent / cover colours) used by bar, library and player
+
+struct FillStyle: Codable, Equatable {
+    enum Kind: String, Codable, CaseIterable, Identifiable {
+        case none, solid, gradient, accent, cover
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .none: return L("Off", "Aus")
+            case .solid: return L("Colour", "Farbe")
+            case .gradient: return L("Gradient", "Verlauf")
+            case .accent: return L("Accent", "Akzent")
+            case .cover: return L("Cover", "Cover")
+            }
+        }
+    }
+    var kind: Kind
+    var c1 = "#1E1E2A"
+    var c2 = "#000000"
+    var angle: Double = 120
+
+    private var points: (UnitPoint, UnitPoint) {
+        let r = angle * .pi / 180
+        let dx = cos(r) * 0.5, dy = sin(r) * 0.5
+        return (UnitPoint(x: 0.5 - dx, y: 0.5 - dy), UnitPoint(x: 0.5 + dx, y: 0.5 + dy))
+    }
+
+    /// The fill as a shape style; `cover` are colours taken from the current artwork.
+    func style(cover: [Color]? = nil) -> AnyShapeStyle? {
+        let (a, b) = points
+        func grad(_ cs: [Color]) -> AnyShapeStyle { AnyShapeStyle(LinearGradient(colors: cs, startPoint: a, endPoint: b)) }
+        let look = Appearance.shared
+        switch kind {
+        case .none: return nil
+        case .solid: return AnyShapeStyle(Color(cssHex: c1) ?? .black)
+        case .gradient: return grad([Color(cssHex: c1) ?? .black, Color(cssHex: c2) ?? .black])
+        case .accent: return grad(look.accentColors)
+        case .cover:
+            if let cover, cover.count >= 2 { return grad(cover) }
+            return grad(look.accentColors)
+        }
+    }
 }
 
 // MARK: - Settings store (every option saves itself)
@@ -227,6 +302,15 @@ private enum Store {
         T(rawValue: d.string(forKey: "ap." + k) ?? "") ?? def
     }
     static func list(_ k: String) -> [String]? { d.stringArray(forKey: "ap." + k) }
+    static func string(_ k: String) -> String? { d.string(forKey: "ap." + k) }
+    static func fill(_ k: String, _ def: FillStyle) -> FillStyle {
+        guard let s = d.string(forKey: "ap." + k), let data = s.data(using: .utf8),
+              let f = try? JSONDecoder().decode(FillStyle.self, from: data) else { return def }
+        return f
+    }
+    static func setFill(_ f: FillStyle, _ k: String) {
+        if let data = try? JSONEncoder().encode(f) { d.set(String(data: data, encoding: .utf8), forKey: "ap." + k) }
+    }
     static func set(_ v: Any?, _ k: String) { d.set(v, forKey: "ap." + k) }
 }
 
@@ -255,7 +339,22 @@ final class Appearance {
     var intensity: Double = Store.double("intensity", 1.0) { didSet { Store.set(intensity, "intensity") } }
     var pauseInLowPower: Bool = Store.bool("lowpower", true) { didSet { Store.set(pauseInLowPower, "lowpower") } }
     var frameRate: Double = Store.double("fps", 60) { didSet { Store.set(frameRate, "fps") } }
-    var accent: AccentChoice = Store.pick("accent", .mint) { didSet { Store.set(accent.rawValue, "accent") } }
+    // Accent colours (free choice + optional gradient)
+    var accentHex: String = Store.string("accenthex") ?? Store.pick("accent", AccentChoice.mint).hex {
+        didSet { Store.set(accentHex, "accenthex"); brandColor = Color(cssHex: accentHex) ?? .green }
+    }
+    var accent2Hex: String = Store.string("accent2hex") ?? "#52A8FF" {
+        didSet { Store.set(accent2Hex, "accent2hex"); brand2Color = Color(cssHex: accent2Hex) ?? .blue }
+    }
+    var accentGradient: Bool = Store.bool("accentgradient", false) { didSet { Store.set(accentGradient, "accentgradient") } }
+    private(set) var brandColor: Color = Color(cssHex: Store.string("accenthex") ?? Store.pick("accent", AccentChoice.mint).hex) ?? .green
+    private(set) var brand2Color: Color = Color(cssHex: Store.string("accent2hex") ?? "#52A8FF") ?? .blue
+
+    // Background source: animated theme or a wallpaper from a repo
+    var backgroundSource: BackgroundSource = Store.pick("bgsource", .animated) { didSet { Store.set(backgroundSource.rawValue, "bgsource") } }
+    var wallpaperID: String? = Store.string("wallpaper") { didSet { Store.set(wallpaperID, "wallpaper") } }
+    var wallpaperDim: Double = Store.double("wallpaperdim", 0.1) { didSet { Store.set(wallpaperDim, "wallpaperdim") } }
+    var libraryWallpaperDim: Double = Store.double("libwallpaperdim", 0.45) { didSet { Store.set(libraryWallpaperDim, "libwallpaperdim") } }
 
     // Navigation bar
     var nav: NavStyle = Store.pick("nav", .floating) { didSet { Store.set(nav.rawValue, "nav") } }
@@ -269,7 +368,8 @@ final class Appearance {
     var navOrder: [NavKind] = (Store.list("navorder") ?? []).compactMap(NavKind.init(rawValue:)).completedOrder {
         didSet { Store.set(navOrder.map(\.rawValue), "navorder") }
     }
-    var hiddenKinds: [NavKind] = (Store.list("navhidden") ?? ["other"]).compactMap(NavKind.init(rawValue:)) {
+    var hiddenKinds: [NavKind] = ((Store.list("navhidden") ?? ["other"])
+        + ((Store.list("navorder") ?? []).contains("player") ? [] : ["player"])).compactMap(NavKind.init(rawValue:)) {
         didSet { Store.set(hiddenKinds.map(\.rawValue), "navhidden") }
     }
 
@@ -281,6 +381,22 @@ final class Appearance {
     var selection: SelectionStyle = Store.pick("selection", .tint) { didSet { Store.set(selection.rawValue, "selection") } }
     var bounce: Double = Store.double("bounce", 0.38) { didSet { Store.set(bounce, "bounce") } }
 
+    // Fills
+    var barFill: FillStyle = Store.fill("barfill", FillStyle(kind: .none)) { didSet { Store.setFill(barFill, "barfill") } }
+    var barFillOpacity: Double = Store.double("barfillopacity", 0.35) { didSet { Store.set(barFillOpacity, "barfillopacity") } }
+    var libraryFill: FillStyle = Store.fill("libfill", FillStyle(kind: .none)) { didSet { Store.setFill(libraryFill, "libfill") } }
+
+    // Player
+    var nativePlayer: Bool = Store.bool("nativeplayer", true) { didSet { Store.set(nativePlayer, "nativeplayer") } }
+    var playerFill: FillStyle = Store.fill("playerfill", FillStyle(kind: .cover)) { didSet { Store.setFill(playerFill, "playerfill") } }
+    var playerBlur: Bool = Store.bool("playerblur", true) { didSet { Store.set(playerBlur, "playerblur") } }
+    var playerButtons: PlayerButtons = Store.pick("playerbuttons", .glass) { didSet { Store.set(playerButtons.rawValue, "playerbuttons") } }
+    var playerTint: PlayerTint = Store.pick("playertint", .white) { didSet { Store.set(playerTint.rawValue, "playertint") } }
+    var artworkScale: Double = Store.double("artscale", 0.86) { didSet { Store.set(artworkScale, "artscale") } }
+    var artworkRadius: Double = Store.double("artradius", 20) { didSet { Store.set(artworkRadius, "artradius") } }
+    var artworkShadow: Bool = Store.bool("artshadow", true) { didSet { Store.set(artworkShadow, "artshadow") } }
+    var playerVolume: Bool = Store.bool("playervolume", true) { didSet { Store.set(playerVolume, "playervolume") } }
+
     // Library & playback
     var panelOpacity: Double = Store.double("panelopacity", 0.96) { didSet { Store.set(panelOpacity, "panelopacity") } }
     var lockScreen: Bool = Store.bool("lockscreen", true) { didSet { Store.set(lockScreen, "lockscreen") } }
@@ -289,7 +405,17 @@ final class Appearance {
 
     /// Everything that changes the web page itself.
     var webSignature: String {
-        "\(desktopMode)|\(desktopZoom)|\(mobileZoom)|\(webTheme.rawValue)|\(useAccent)|\(accent.rawValue)|\(cleanPage)|\(nav.rawValue)"
+        "\(desktopMode)|\(desktopZoom)|\(mobileZoom)|\(webTheme.rawValue)|\(useAccent)|\(accentHex)|\(cleanPage)|\(nav.rawValue)|\(nativePlayer)"
+    }
+
+    /// One or two accent colours (for gradients).
+    var accentColors: [Color] { accentGradient ? [brandColor, brand2Color] : [brandColor, brandColor.opacity(0.6)] }
+
+    /// Accent as a shape style: plain colour or gradient.
+    var brandStyle: AnyShapeStyle {
+        accentGradient
+            ? AnyShapeStyle(LinearGradient(colors: [brandColor, brand2Color], startPoint: .topLeading, endPoint: .bottomTrailing))
+            : AnyShapeStyle(brandColor)
     }
 
     var spring: Animation { .spring(duration: 0.5, bounce: bounce) }
@@ -308,10 +434,15 @@ final class Appearance {
         language = .english; startPage = .home; haptics = true; autoUpdate = true
         desktopMode = true; desktopZoom = 0.6; mobileZoom = 1.0; webTheme = .original; useAccent = false
         cleanPage = true; strip = .auto; backSwipe = true
-        theme = .aurora; intensity = 1.0; pauseInLowPower = true; frameRate = 60; accent = .mint
+        theme = .aurora; intensity = 1.0; pauseInLowPower = true; frameRate = 60
+        accentHex = AccentChoice.mint.hex; accent2Hex = "#52A8FF"; accentGradient = false
+        backgroundSource = .animated; wallpaperDim = 0.1; libraryWallpaperDim = 0.45
+        barFill = FillStyle(kind: .none); barFillOpacity = 0.35; libraryFill = FillStyle(kind: .none)
+        nativePlayer = true; playerFill = FillStyle(kind: .cover); playerBlur = true; playerButtons = .glass; playerTint = .white
+        artworkScale = 0.86; artworkRadius = 20; artworkShadow = true; playerVolume = true
         nav = .floating; showLabels = true; barScale = 1.0; barOffset = 0; swipeSelect = true
         searchCircle = true; customizeCircle = true; drawerLeft = false
-        navOrder = NavKind.allCases; hiddenKinds = [.other]
+        navOrder = NavKind.allCases; hiddenKinds = [.other, .player]
         glassStyle = .regular; glassTint = 0; glassInteractive = true; glassShadow = true; selection = .tint; bounce = 0.38
         panelOpacity = 0.96; lockScreen = true
     }

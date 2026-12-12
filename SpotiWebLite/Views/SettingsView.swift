@@ -27,6 +27,9 @@ struct SettingsView: View {
                     link(L("Navigation bar", "Navigationsleiste"), "dock.rectangle", .blue) { NavSettings() }
                     link("Liquid Glass", "drop.halffull", .cyan) { GlassSettings() }
                     link(L("Page", "Seite"), "macwindow", .indigo) { PageSettings() }
+                    link("Player", "play.rectangle.fill", .purple) { PlayerSettings() }
+                    link("Wallpaper", "photo.on.rectangle.angled", .mint,
+                         value: look.backgroundSource == .wallpaper ? "✓" : nil) { WallpaperBrowser() }
                 } header: {
                     Text(L("Look & feel", "Aussehen"))
                 }
@@ -101,27 +104,41 @@ private struct LookSettings: View {
             }
 
             Section {
-                HStack(spacing: 14) {
+                HStack(spacing: 12) {
                     ForEach(AccentChoice.allCases) { a in
                         Circle()
                             .fill(a.color)
-                            .frame(width: 32, height: 32)
-                            .overlay(Circle().stroke(.white, lineWidth: look.accent == a ? 3 : 0))
-                            .onTapGesture { look.accent = a }
+                            .frame(width: 30, height: 30)
+                            .overlay(Circle().stroke(.white, lineWidth: look.accentHex.uppercased() == a.hex ? 3 : 0))
+                            .onTapGesture { look.accentHex = a.hex }
                     }
                 }
                 .padding(.vertical, 4)
+                ColorPicker(L("Own colour", "Eigene Farbe"), selection: Binding(
+                    get: { look.brandColor }, set: { look.accentHex = $0.cssHex }), supportsOpacity: false)
+                Toggle(L("Gradient", "Verlauf"), isOn: $look.accentGradient)
+                if look.accentGradient {
+                    ColorPicker(L("Second colour", "Zweite Farbe"), selection: Binding(
+                        get: { look.brand2Color }, set: { look.accent2Hex = $0.cssHex }), supportsOpacity: false)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(look.brandStyle).frame(height: 26)
+                }
                 Toggle(L("Use it in Spotify instead of green", "Auch in Spotify statt Grün"), isOn: $look.useAccent)
             } header: {
                 Text(L("Accent colour", "Akzentfarbe"))
+            } footer: {
+                Text(L("Used for the bar, selection, player, library and switches.", "Für Leiste, Auswahl, Player, Bibliothek und Schalter."))
             }
 
             Section {
+                NavigationLink { WallpaperBrowser() } label: {
+                    LabeledContent(L("Wallpapers from repos", "Wallpaper aus Repos"),
+                                   value: look.backgroundSource == .wallpaper ? (WallpaperStore.shared.wallpaper(look.wallpaperID)?.name ?? "–") : L("Off", "Aus"))
+                }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) {
                         ForEach(ThemeKind.allCases) { theme in
-                            ThemeCard(theme: theme, selected: look.theme == theme)
-                                .onTapGesture { withAnimation(.snappy) { look.theme = theme } }
+                            ThemeCard(theme: theme, selected: look.backgroundSource == .animated && look.theme == theme)
+                                .onTapGesture { withAnimation(.snappy) { look.theme = theme; look.backgroundSource = .animated } }
                         }
                     }
                     .padding(.vertical, 6)
@@ -188,6 +205,15 @@ private struct NavSettings: View {
                     Text(L("Items", "Einträge"))
                 } footer: {
                     Text(L("Tip: long-press the bar to open these settings.", "Tipp: Leiste lange drücken öffnet diese Einstellungen."))
+                }
+
+                Section {
+                    FillEditor(fill: $look.barFill, allowsCover: false)
+                    if look.barFill.kind != .none {
+                        sliderRow(L("Strength", "Stärke"), value: $look.barFillOpacity, range: 0.1...1, step: 0.05, percent: true)
+                    }
+                } header: {
+                    Text(L("Bar colour", "Leistenfarbe"))
                 }
 
                 Section {
@@ -340,6 +366,80 @@ private struct PageSettings: View {
     }
 }
 
+// MARK: - Player
+
+private struct PlayerSettings: View {
+    var body: some View {
+        @Bindable var look = Appearance.shared
+        Form {
+            Section {
+                Toggle(L("SpotiWebLite player", "SpotiWebLite-Player"), isOn: $look.nativePlayer)
+            } footer: {
+                Text(L("Tapping Spotify's mini player opens this customizable player instead of Spotify's.",
+                       "Ein Tipp auf Spotifys Mini-Player öffnet diesen anpassbaren Player statt Spotifys."))
+            }
+            Section {
+                FillEditor(fill: $look.playerFill, allowsCover: true)
+                Toggle(L("Blurred cover underneath", "Verschwommenes Cover darunter"), isOn: $look.playerBlur)
+            } header: {
+                Text(L("Background", "Hintergrund"))
+            }
+            Section {
+                Picker(L("Buttons", "Knöpfe"), selection: $look.playerButtons) {
+                    ForEach(PlayerButtons.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                Picker(L("Colour", "Farbe"), selection: $look.playerTint) {
+                    ForEach(PlayerTint.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                Toggle(L("Volume & AirPlay", "Lautstärke & AirPlay"), isOn: $look.playerVolume)
+            } header: {
+                Text(L("Controls", "Steuerung"))
+            }
+            Section {
+                sliderRow(L("Size", "Größe"), value: $look.artworkScale, range: 0.6...1.0, step: 0.02, percent: true)
+                sliderRow(L("Corners", "Ecken"), value: $look.artworkRadius, range: 0...60, step: 1, unit: " pt")
+                Toggle(L("Shadow", "Schatten"), isOn: $look.artworkShadow)
+            } header: {
+                Text("Cover")
+            }
+            Section {
+                Button(L("Open player", "Player öffnen")) { WebPlayer.shared.showPlayer = true }
+            }
+        }
+        .navigationTitle("Player")
+    }
+}
+
+/// Off / colour / gradient / accent / cover colours, with colours and direction.
+private struct FillEditor: View {
+    @Binding var fill: FillStyle
+    var allowsCover: Bool
+
+    var body: some View {
+        let kinds = FillStyle.Kind.allCases.filter { allowsCover || $0 != .cover }
+        Picker(L("Fill", "Füllung"), selection: $fill.kind) {
+            ForEach(kinds) { Text($0.title).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        if fill.kind == .solid || fill.kind == .gradient {
+            ColorPicker(fill.kind == .solid ? L("Colour", "Farbe") : L("First colour", "Erste Farbe"),
+                        selection: Binding(get: { Color(cssHex: fill.c1) ?? .black }, set: { fill.c1 = $0.cssHex }))
+        }
+        if fill.kind == .gradient {
+            ColorPicker(L("Second colour", "Zweite Farbe"),
+                        selection: Binding(get: { Color(cssHex: fill.c2) ?? .black }, set: { fill.c2 = $0.cssHex }))
+        }
+        if fill.kind == .gradient || fill.kind == .accent || fill.kind == .cover {
+            sliderRow(L("Direction", "Richtung"), value: $fill.angle, range: 0...360, step: 15, unit: "°")
+        }
+        if let style = fill.style() {
+            RoundedRectangle(cornerRadius: 10, style: .continuous).fill(style).frame(height: 26)
+        }
+    }
+}
+
 // MARK: - Library
 
 private struct LibrarySettings: View {
@@ -348,9 +448,13 @@ private struct LibrarySettings: View {
         let account = SpotifyAccount.shared
         Form {
             Section {
+                FillEditor(fill: $look.libraryFill, allowsCover: false)
                 sliderRow(L("Background opacity", "Hintergrund-Deckkraft"), value: $look.panelOpacity, range: 0.6...1.0, step: 0.02, percent: true)
             } header: {
                 Text(L("Look", "Aussehen"))
+            } footer: {
+                Text(L("With a repo wallpaper the library shows its home part; its dimming is set under Wallpaper.",
+                       "Mit einem Repo-Wallpaper zeigt die Bibliothek dessen Home-Teil; das Abdunkeln stellst du unter Wallpaper ein."))
             }
             Section {
                 LabeledContent(L("Spotify", "Spotify"), value: account.connected ? L("Connected", "Verbunden") : L("Not connected", "Nicht verbunden"))

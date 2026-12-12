@@ -615,6 +615,9 @@ struct ZipArchive {
         guard !entries.isEmpty else { throw AddonError.badZip }
     }
 
+    /// All file paths in the archive.
+    var paths: [String] { Array(entries.keys) }
+
     private func u16(_ o: Int) -> Int { Int(b[o]) | Int(b[o + 1]) << 8 }
     private func u32(_ o: Int) -> Int { u16(o) | u16(o + 2) << 16 }
 
