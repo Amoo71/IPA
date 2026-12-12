@@ -1,0 +1,75 @@
+name: Build SpotiWebLite IPA
+
+on:
+  push:
+    branches: [litespot]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Build unsigned archive
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project SpotiWebLite.xcodeproj \
+            -scheme SpotiWebLite \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$PWD/build/SpotiWebLite.xcarchive" \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            2>&1 | tee xcodebuild.log | grep -E "error:|ld: |Undefined|BUILD|ARCHIVE" || true
+          test -d "$PWD/build/SpotiWebLite.xcarchive/Products/Applications/SpotiWebLite.app"
+
+      - name: Package IPA
+        run: |
+          set -eux
+          mkdir -p build/Payload
+          cp -R build/SpotiWebLite.xcarchive/Products/Applications/SpotiWebLite.app build/Payload/
+          cd build && zip -qry SpotiWebLite.ipa Payload && ls -lh SpotiWebLite.ipa
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          # Unique release per build (stable download, no overwrite race) ...
+          TAG="spotiweblite-b${GITHUB_RUN_NUMBER}"
+          FILE="build/SpotiWebLite-b${GITHUB_RUN_NUMBER}.ipa"
+          cp build/SpotiWebLite.ipa "$FILE"
+          gh release create "$TAG" "$FILE" --title "SpotiWebLite Build ${GITHUB_RUN_NUMBER}" \
+            --notes "Unsigniertes SpotiWebLite-IPA für LiveContainer. Commit ${GITHUB_SHA}" --target "$GITHUB_SHA" --latest=false
+          # ... and the always-latest link.
+          gh release view spotiweblite-latest >/dev/null 2>&1 || \
+            gh release create spotiweblite-latest --title "SpotiWebLite (latest build)" \
+              --notes "Unsigniertes SpotiWebLite-IPA für LiveContainer / Sideloading." --target "$GITHUB_SHA" --latest=false
+          gh release upload spotiweblite-latest build/SpotiWebLite.ipa --clobber
+          echo "Download: https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/SpotiWebLite-b${GITHUB_RUN_NUMBER}.ipa"
+
+      - name: Upload log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: xcodebuild.log

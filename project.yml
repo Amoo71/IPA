@@ -1,4 +1,4 @@
-name: LiteSpot
+name: SpotiWebLite
 options:
   bundleIdPrefix: com.amoo71
   deploymentTarget:
@@ -15,31 +15,24 @@ settings:
     STRIP_INSTALLED_PRODUCT: YES
     DEBUG_INFORMATION_FORMAT: dwarf
 targets:
-  LiteSpot:
+  SpotiWebLite:
     type: application
     platform: iOS
     sources:
-      - LiteSpot
+      - SpotiWebLite
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.amoo71.litespot
+        PRODUCT_BUNDLE_IDENTIFIER: com.amoo71.spotiweblite
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
-        OTHER_LDFLAGS: -lresolv
     dependencies:
-      - sdk: AudioToolbox.framework
-      - sdk: CoreAudio.framework
+      - sdk: WebKit.framework
       - sdk: AVFoundation.framework
       - sdk: MediaPlayer.framework
-      - sdk: Security.framework
-      - sdk: SystemConfiguration.framework
-      - sdk: CoreFoundation.framework
-      - sdk: Network.framework
-      - sdk: WebKit.framework
     info:
-      path: LiteSpot/Info.plist
+      path: SpotiWebLite/Info.plist
       properties:
-        CFBundleDisplayName: LiteSpot
+        CFBundleDisplayName: SpotiWebLite
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
@@ -48,13 +41,6 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIUserInterfaceStyle: Dark
-        LSApplicationQueriesSchemes:
-          - spotify
-        CFBundleURLTypes:
-          - CFBundleURLName: litespot
-            CFBundleURLSchemes:
-              - litespot
         ITSAppUsesNonExemptEncryption: false
         UIBackgroundModes:
           - audio
-        NSLocalNetworkUsageDescription: LiteSpot nutzt eine lokale Verbindung für die Anmeldung und Spotify Connect.
