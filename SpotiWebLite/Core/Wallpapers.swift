@@ -203,7 +203,8 @@ final class WallpaperStore {
         func rank(_ r: String) -> Int {
             let n = r.lowercased()
             if n.contains("background") || n.contains("/bg") { return 0 }
-            if n.contains("floating") || n.contains("foreground") || n.contains("/fg") { return 2 }
+            if n.contains("foreground") || n.contains("/fg") { return 2 }
+            if n.contains("floating") { return 3 }
             return 1
         }
         return roots.sorted { rank($0) == rank($1) ? $0 < $1 : rank($0) < rank($1) }
@@ -224,7 +225,10 @@ final class CAMLScene {
         guard let layer = Self.loadPackage(bundle) else { return nil }
         root = layer
         controller = Self.makeStateController(layer)
-        let names = Self.stateNames(layer)
+        // Some layers have "Locked Light"/"Locked Dark" variants – the app is dark, so prefer those.
+        let all = Self.stateNames(layer)
+        let dark = all.filter { $0.lowercased().contains("dark") }
+        let names = dark.isEmpty ? all : dark
         lockState = names.first { $0.lowercased().hasPrefix("lock") } ?? names.first { !$0.lowercased().hasPrefix("sleep") && !$0.lowercased().hasPrefix("unlock") }
         unlockState = names.first { $0.lowercased().hasPrefix("unlock") || $0.lowercased().contains("home") }
     }

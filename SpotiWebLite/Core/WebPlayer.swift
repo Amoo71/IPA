@@ -234,6 +234,13 @@ final class WebPlayer {
     // MARK: Playback commands (lock screen → web player)
 
     func command(_ c: String, _ arg: Int = 0) {
+        // optimistic: the bar/lock screen move at once instead of waiting for the next snapshot
+        if c == "seek", var s = state {
+            s.positionMs = arg
+            s.received = Date()
+            state = s
+            onState?(s)
+        }
         webView.evaluateJavaScript("window.__lswCmd && window.__lswCmd('\(c)', \(arg)); 0", completionHandler: nil)
     }
 
