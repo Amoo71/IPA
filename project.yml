@@ -44,3 +44,4 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         UIBackgroundModes:
           - audio
+        CADisableMinimumFrameDurationOnPhone: true

@@ -44,6 +44,8 @@ final class WebPlayer {
     private(set) var navSpace: CGFloat?
     /// Colour of the page right under the status bar, so the strip above the page blends in.
     private(set) var topColor: Color?
+    /// Finger travel of the native back-swipe (0 = idle), drives the glass back indicator.
+    var backDrag: CGFloat = 0
     /// Spotify's full-screen player (or another full-screen sheet) is open on the mobile site.
     private(set) var overlay = false
 
@@ -86,9 +88,16 @@ final class WebPlayer {
         cfg.allowsAirPlayForMediaPlayback = true
         cfg.preferences.javaScriptCanOpenWindowsAutomatically = false
         cfg.userContentController.add(delegate, name: "lsw")
+        cfg.userContentController.addScriptMessageHandler(ExtensionBridge.shared, contentWorld: .page, name: "lswext")
+        cfg.setURLSchemeHandler(ExtensionFiles.shared, forURLScheme: "lswext")
 
         let wv = WKWebView(frame: .zero, configuration: cfg)
-        wv.allowsBackForwardNavigationGestures = true
+        wv.allowsBackForwardNavigationGestures = false     // own back swipe (WebKit's shows a white page in this app)
+        let edge = UIScreenEdgePanGestureRecognizer(target: delegate, action: #selector(WebDelegate.edgePan(_:)))
+        edge.edges = .left
+        edge.delegate = delegate
+        wv.addGestureRecognizer(edge)
+        delegate.edgeGesture = edge
         wv.navigationDelegate = delegate
         wv.uiDelegate = delegate
         if #available(iOS 16.4, *) { wv.isInspectable = true }
@@ -96,7 +105,11 @@ final class WebPlayer {
         _ = applyMode()
         applyOpacity()
         installScripts()
-        wv.load(URLRequest(url: Self.home))
+        let start = startURL
+        Task {
+            await SessionBackup.restoreIfNeeded()      // login handover after updates
+            wv.load(URLRequest(url: start))
+        }
         return wv
     }
 
@@ -108,6 +121,22 @@ final class WebPlayer {
         guard wv.customUserAgent != ua else { return false }
         wv.customUserAgent = ua
         return true
+    }
+
+    private var startURL: URL {
+        switch Appearance.shared.startPage {
+        case .search: return URL(string: "https://open.spotify.com/search")!
+        case .last:
+            if let p = UserDefaults.standard.string(forKey: "web.lastPath"), p.hasPrefix("/"), !p.hasPrefix("//"),
+               let u = URL(string: "https://open.spotify.com" + p) { return u }
+            return Self.home
+        default: return Self.home
+        }
+    }
+
+    func goBack() {
+        if webView.canGoBack { webView.goBack() }
+        else { webView.evaluateJavaScript("history.length > 1 && history.back(); 0", completionHandler: nil) }
     }
 
     // MARK: Navigation (native bar → Spotify's own router)
@@ -150,6 +179,13 @@ final class WebPlayer {
         reportedActive = nil
     }
 
+    static func kind(of i: NavItem) -> NavKind {
+        if i.key == "lib" || isLibrary(i) { return .library }
+        if isSearch(i) { return .search }
+        if i.href == "/" { return .home }
+        return .other
+    }
+
     static func isLibrary(_ i: NavItem) -> Bool {
         let t = (i.href + " " + i.label).lowercased()
         return i.key == "lib" || t.contains("collection") || t.contains("library") || t.contains("bibliothek")
@@ -189,6 +225,7 @@ final class WebPlayer {
     }
 
     func setBackground(_ bg: Bool) {
+        if bg { Task { await SessionBackup.save() } }
         guard _webView != nil else { return }
         webView.evaluateJavaScript("window.__lswBG && window.__lswBG(\(bg)); 0", completionHandler: nil)
     }
@@ -224,7 +261,7 @@ final class WebPlayer {
             webView.reload()
             return
         }
-        webView.evaluateJavaScript("window.__lswSetCSS && window.__lswSetCSS(\(Self.js(buildCSS()))); window.__lswSetNav && window.__lswSetNav('\(navMode)'); window.__lswSetZoom && window.__lswSetZoom(\(zoom)); 0", completionHandler: nil)
+        webView.evaluateJavaScript("window.__lswSetCSS && window.__lswSetCSS(\(Self.js(buildCSS()))); window.__lswSetNav && window.__lswSetNav('\(navMode)'); window.__lswSetZoom && window.__lswSetZoom(\(zoom)); window.__lswSetClean && window.__lswSetClean(\(Appearance.shared.cleanPage)); 0", completionHandler: nil)
     }
 
     /// Script add-ons only take effect on a fresh page load.
@@ -235,7 +272,8 @@ final class WebPlayer {
 
     /// Desktop page scale (e.g. 0.6 → the page lays out 1/0.6 wider and is shrunk to fit).
     private var zoom: Double {
-        (Appearance.shared.desktopZoom * 100).rounded() / 100
+        let z = desktop ? Appearance.shared.desktopZoom : Appearance.shared.mobileZoom
+        return (z * 100).rounded() / 100
     }
 
     private func applyOpacity() {
@@ -250,9 +288,9 @@ final class WebPlayer {
         guard let wv = _webView else { return }
         let ucc = wv.configuration.userContentController
         ucc.removeAllUserScripts()
-        let boot = "window.__lswBoot = {css: \(Self.js(buildCSS())), nav: '\(navMode)', desktop: \(desktop), zoom: \(zoom)};"
+        let boot = "window.__lswBoot = {css: \(Self.js(buildCSS())), nav: '\(navMode)', desktop: \(desktop), zoom: \(zoom), clean: \(Appearance.shared.cleanPage)};"
         ucc.addUserScript(WKUserScript(source: boot + Self.bridgeJS, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        for s in AddonStore.shared.enabledScripts {
+        for s in AddonStore.shared.injectedScripts {
             ucc.addUserScript(WKUserScript(source: s.code, injectionTime: s.atStart ? .atDocumentStart : .atDocumentEnd, forMainFrameOnly: true))
         }
     }
@@ -289,8 +327,14 @@ final class WebPlayer {
 
     fileprivate func handle(_ body: Any) {
         guard let d = body as? [String: Any] else { return }
-        if let li = d["li"] as? Bool, li != loggedIn { loggedIn = li }
-        if let p = d["path"] as? String, p != path { path = p }
+        if let li = d["li"] as? Bool, li != loggedIn {
+            loggedIn = li
+            if li { Task { await SessionBackup.save() } }
+        }
+        if let p = d["path"] as? String, p != path {
+            path = p
+            UserDefaults.standard.set(p, forKey: "web.lastPath")
+        }
         if let tc = d["tc"] as? String {
             let c = Self.parseCSSColor(tc)
             if c != topColor { topColor = c }
@@ -336,6 +380,7 @@ final class WebPlayer {
     // MARK: CSS
 
     static let navCSS = """
+    [data-lsw-hide] { display: none !important; }
     [data-lsw-nav="hide"] { visibility: hidden !important; pointer-events: none !important; }
     [data-lsw-nav="remove"] { display: none !important; }
 
@@ -401,13 +446,17 @@ final class WebPlayer {
     var boot = window.__lswBoot || {css: '', nav: 'off', desktop: false, zoom: 1};
     var H = {}, media = null, pos = null, bg = false, navMode = boot.nav, desktop = !!boot.desktop, zoom = boot.zoom || 1, fast = 25;
 
-    // --- Desktop site on a phone: lay the page out wider and scale it to fit (like "Request Desktop Website") ---
-    var fit = 1;   // extra shrink when the desktop page is wider than its minimum width allows
+    // --- Page size: lay the page out wider/narrower and scale it to fit (desktop site: like "Request Desktop Website") ---
+    var fit = 1, origVP = null;   // fit: extra shrink when the desktop page is wider than its minimum width
     function applyViewport(){
-      if (!desktop) return;
+      var ms = document.querySelectorAll('meta[name="viewport"]');
+      if (!desktop && zoom === 1) {           // mobile site at 100 %: Spotify's own viewport
+        if (origVP !== null) { for (var k = 0; k < ms.length; k++) ms[k].setAttribute('content', origVP); origVP = null; }
+        return;
+      }
+      if (origVP === null && ms.length) origVP = ms[0].getAttribute('content') || '';
       var z = Math.round(zoom * fit * 1000) / 1000;
       var c = 'initial-scale=' + z + ', minimum-scale=' + z + ', maximum-scale=' + z + ', user-scalable=no';
-      var ms = document.querySelectorAll('meta[name="viewport"]');
       if (!ms.length) {
         var m = document.createElement('meta'); m.name = 'viewport'; m.content = c;
         (document.head || document.documentElement).appendChild(m);
@@ -574,17 +623,71 @@ final class WebPlayer {
     } catch(e){}
 
     // --- Colour right under the status bar (so the native strip above the page matches) ---
-    function topColor(){
-      var e = document.elementFromPoint(window.innerWidth / 2, 2);
-      while (e) {
-        var cs = getComputedStyle(e), c = cs.backgroundColor;
-        if (c && c !== 'transparent' && !/,\s*0\)$/.test(c)) return c;
-        var m = (cs.backgroundImage || '').match(/rgba?\([^)]*\)/);
-        if (m) return m[0];
-        e = e.parentElement;
-      }
+    function colorOf(e){
+      var cs = getComputedStyle(e), c = cs.backgroundColor;
+      if (c && c !== 'transparent' && !/,\s*0\)$/.test(c)) return c;
+      var m = (cs.backgroundImage || '').match(/rgba?\([^)]*\)/g);
+      if (m) for (var i = 0; i < m.length; i++) if (!/,\s*0(\.0+)?\)$/.test(m[i])) return m[i];
       return '';
     }
+    function topColor(){
+      var els = document.elementsFromPoint ? document.elementsFromPoint(window.innerWidth / 2, 2) : [];
+      var soft = '';
+      for (var i = 0; i < els.length; i++) {
+        var c = colorOf(els[i]);
+        if (!c) continue;
+        var a = c.match(/rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/);
+        if (!a || parseFloat(a[1]) > 0.9) return c;     // first (nearly) opaque layer wins
+        if (!soft) soft = c;
+      }
+      return soft;
+    }
+    var scrollTimer = null;
+    document.addEventListener('scroll', function(){
+      if (scrollTimer) return;
+      scrollTimer = setTimeout(function(){ scrollTimer = null; tick(false); }, 220);
+    }, {capture: true, passive: true});
+
+    // --- Clean page: hide footer/legal text and "Install app" buttons (never playback, ads or content) ---
+    var clean = !!boot.clean, cleanPath = '';
+    var APP = /^(install app|get app|get the app|open app|open in app|app installieren|app holen|app herunterladen|in der app öffnen|app öffnen)$/i;
+    function safeToHide(e){
+      if (!e || e === document.body || e === document.documentElement) return false;
+      if (e.querySelector('main,[data-lsw-nav],[data-lsw-mini],[data-testid*="now-playing"],[data-testid*="control-button"],video,audio')) return false;
+      var r = e.getBoundingClientRect();
+      return r.height < window.innerHeight * 0.7;
+    }
+    function hide(e){ if (safeToHide(e) && !e.hasAttribute('data-lsw-hide')) e.setAttribute('data-lsw-hide', ''); }
+    function cleanUp(){
+      if (!clean) return;
+      cleanPath = location.pathname;
+      var links = document.querySelectorAll('a[href*="/download"],a[href*="apps.apple.com"],a[href*="/get-app"]');
+      for (var i = 0; i < links.length; i++) hide(links[i]);
+      var bs = document.querySelectorAll('button,a,[role="button"]');
+      for (var j = 0; j < bs.length; j++) { var t = (bs[j].textContent || '').trim(); if (t.length < 30 && APP.test(t)) hide(bs[j]); }
+      var footers = document.querySelectorAll('footer,[data-testid*="footer"]');
+      for (var k = 0; k < footers.length; k++) hide(footers[k]);
+      var legal = document.querySelectorAll('a[href*="/legal"]');
+      for (var l = 0; l < legal.length; l++) {
+        var n = legal[l].parentElement, best = null;
+        while (n && n !== document.body) {
+          if (n.querySelector('a[href*="privacy"],a[href*="cookie"]')) {
+            if (!safeToHide(n)) break;
+            best = n;
+            var p = n.parentElement;
+            // grow to the whole footer block while it only holds links/text (no cards, no players)
+            if (!p || p.querySelector('img,[data-testid*="card"],[role="grid"],[role="row"]') || !safeToHide(p)) break;
+          }
+          n = n.parentElement;
+        }
+        if (best) hide(best);
+      }
+    }
+    window.__lswSetClean = function(on){
+      clean = !!on;
+      if (!clean) { var h = document.querySelectorAll('[data-lsw-hide]'); for (var i = 0; i < h.length; i++) h[i].removeAttribute('data-lsw-hide'); }
+      else cleanUp();
+    };
 
     window.__lswGo = function(h){
       var n = q('[data-lsw-nav]'), t = null;
@@ -617,6 +720,7 @@ final class WebPlayer {
       try {
         applyViewport();
         if (fast > 0) autoFit();
+        if (clean && (fast > 0 || cleanPath !== location.pathname)) cleanUp();
         var n = markNav(), items = navItems(n), ah = '';
         for (var i = 0; i < items.length; i++) if (items[i].on) { ah = items[i].k; break; }
         var s = snap();
@@ -697,8 +801,36 @@ final class WebPlayer {
 // MARK: - WebKit delegate
 
 @MainActor
-private final class WebDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+private final class WebDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, UIGestureRecognizerDelegate {
     weak var player: WebPlayer?
+    weak var edgeGesture: UIScreenEdgePanGestureRecognizer?
+
+    /// Native back swipe from the left edge with a liquid-glass indicator.
+    @objc func edgePan(_ g: UIScreenEdgePanGestureRecognizer) {
+        guard let player else { return }
+        let dx = max(0, g.translation(in: g.view).x)
+        switch g.state {
+        case .changed:
+            player.backDrag = dx
+        case .ended:
+            let go = dx > 90 || g.velocity(in: g.view).x > 700
+            player.backDrag = 0
+            if go {
+                if Appearance.shared.haptics { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                player.goBack()
+            }
+        default:
+            player.backDrag = 0
+        }
+    }
+
+    func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        g !== edgeGesture || Appearance.shared.backSwipe
+    }
+
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        true
+    }
 
     /// Hosts that may load inside the app (Spotify itself + its login providers).
     private static let inApp = ["spotify.com", "spotifycdn.com", "scdn.co", "google.com", "apple.com", "facebook.com", "gstatic.com", "googleapis.com"]

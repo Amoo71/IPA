@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
 
-/// Lists, imports and edits add-ons (userstyles, userscripts, Chrome extensions).
+/// Lists, imports and edits add-ons; each add-on with a menu gets a menu button.
 struct AddonsView: View {
     private var store: AddonStore { .shared }
     @State private var showFiles = false
@@ -12,17 +12,17 @@ struct AddonsView: View {
     @State private var busy = false
     @State private var message: String?
     @State private var editing: Addon?
+    @State private var menu: Addon?
 
     var body: some View {
         List {
             if store.addons.isEmpty {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
-                        Image(systemName: "puzzlepiece.extension")
-                            .font(.largeTitle)
-                            .foregroundStyle(Color.brand)
-                        Text("Noch keine Add-ons").font(.headline)
-                        Text("Tippe auf + → Chrome Web Store und installiere Erweiterungen wie am PC. Oder füge ein Spotify-Theme (CSS / .user.css), ein Userskript (.user.js) oder eine .zip/.crx-Datei hinzu.")
+                        Image(systemName: "puzzlepiece.extension").font(.largeTitle).foregroundStyle(Color.brand)
+                        Text(L("No add-ons yet", "Noch keine Add-ons")).font(.headline)
+                        Text(L("Tap + → Chrome Web Store and install extensions like on a computer. Or add a Spotify theme (CSS / .user.css), a userscript (.user.js) or a .zip/.crx file.",
+                               "Tippe auf + → Chrome Web Store und installiere Erweiterungen wie am PC. Oder füge ein Spotify-Theme (CSS / .user.css), ein Userskript (.user.js) oder eine .zip/.crx-Datei hinzu."))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -30,57 +30,50 @@ struct AddonsView: View {
                 }
             } else {
                 Section {
-                    ForEach(store.addons) { a in
-                        HStack(spacing: 12) {
-                            Image(systemName: a.icon)
-                                .foregroundStyle(Color.brand)
-                                .frame(width: 26)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(a.name).lineLimit(1)
-                                Text(a.note ?? a.kindTitle)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(2)
-                            }
-                            Spacer()
-                            Toggle("", isOn: Binding(get: { a.enabled }, set: { store.setEnabled(a.id, $0) }))
-                                .labelsHidden()
-                        }
-                        .contentShape(Rectangle())
-                        .onTapGesture { editing = a }
-                    }
-                    .onDelete { idx in
-                        for i in idx { store.remove(store.addons[i].id) }
-                    }
+                    ForEach(store.addons) { a in row(a) }
+                        .onDelete { idx in for i in idx { store.remove(store.addons[i].id) } }
+                        .onMove { from, to in store.move(from: from, to: to) }
                 } footer: {
-                    Text("Skript-Add-ons laden Spotify einmal neu. Themes wirken sofort.")
+                    Text(L("Tap the slider icon to open an add-on's menu. Script add-ons reload Spotify once; themes apply instantly.",
+                           "Regler-Symbol öffnet das Menü eines Add-ons. Skript-Add-ons laden Spotify einmal neu, Themes wirken sofort."))
                 }
             }
 
             Section {
-                Label("Skripte und Erweiterungen laufen mit Zugriff auf deine Spotify-Seite. Installiere nur Add-ons aus Quellen, denen du vertraust.", systemImage: "exclamationmark.shield")
+                Label(L("Scripts and extensions can access your Spotify page. Only install add-ons from sources you trust.",
+                        "Skripte und Erweiterungen haben Zugriff auf deine Spotify-Seite. Installiere nur Add-ons aus Quellen, denen du vertraust."),
+                      systemImage: "exclamationmark.shield")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                Label("Chrome-Erweiterungen: Es laufen nur Inhalts-Skripte und CSS. Popups, Hintergrund-Skripte und die meisten chrome.*-Funktionen gibt es auf iOS nicht.", systemImage: "info.circle")
+                Label(L("Chrome extensions: content scripts, CSS and their menu (popup/options) work. Background scripts don't exist on iOS.",
+                        "Chrome-Erweiterungen: Inhalts-Skripte, CSS und ihr Menü (Popup/Optionen) laufen. Hintergrund-Skripte gibt es auf iOS nicht."),
+                      systemImage: "info.circle")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
         }
-        .navigationTitle("Add-ons & Themes")
+        .navigationTitle(L("Add-ons & themes", "Add-ons & Themes"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button { showStore = true } label: { Label("Chrome Web Store", systemImage: "bag") }
-                    Button { showFiles = true } label: { Label("Datei importieren", systemImage: "folder") }
-                    Button { urlText = ""; showURL = true } label: { Label("Von URL laden", systemImage: "link") }
-                    Button { importClipboard() } label: { Label("Aus Zwischenablage", systemImage: "doc.on.clipboard") }
+                    Button { showFiles = true } label: { Label(L("Import file", "Datei importieren"), systemImage: "folder") }
+                    Button { urlText = ""; showURL = true } label: { Label(L("Load from URL", "Von URL laden"), systemImage: "link") }
+                    Button { importClipboard() } label: { Label(L("From clipboard", "Aus Zwischenablage"), systemImage: "doc.on.clipboard") }
                     Divider()
-                    Button { editing = Addon(name: "Mein Theme", kind: .style) } label: { Label("Neues CSS-Theme", systemImage: "paintbrush") }
-                    Button { editing = Addon(name: "Mein Skript", kind: .script, scripts: [.init(code: "", atStart: false)]) } label: { Label("Neues Skript", systemImage: "curlybraces") }
+                    Button { editing = Addon(name: L("My theme", "Mein Theme"), kind: .style) } label: {
+                        Label(L("New CSS theme", "Neues CSS-Theme"), systemImage: "paintbrush")
+                    }
+                    Button { editing = Addon(name: L("My script", "Mein Skript"), kind: .script, scripts: [.init(code: "", atStart: false)]) } label: {
+                        Label(L("New script", "Neues Skript"), systemImage: "curlybraces")
+                    }
                 } label: {
                     if busy { ProgressView() } else { Image(systemName: "plus") }
                 }
+            }
+            if !store.addons.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) { EditButton() }
             }
         }
         .fileImporter(isPresented: $showFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
@@ -97,17 +90,17 @@ struct AddonsView: View {
                     errors.append("\(url.lastPathComponent): \(error.localizedDescription)")
                 }
             }
-            message = (added.isEmpty ? "" : "Hinzugefügt: " + added.joined(separator: ", ") + "\n") + errors.joined(separator: "\n")
+            message = (added.isEmpty ? "" : L("Added: ", "Hinzugefügt: ") + added.joined(separator: ", ") + "\n") + errors.joined(separator: "\n")
         }
-        .alert("Von URL laden", isPresented: $showURL) {
+        .alert(L("Load from URL", "Von URL laden"), isPresented: $showURL) {
             TextField("https://…/theme.user.css", text: $urlText)
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-            Button("Laden") { importURL() }
-            Button("Abbrechen", role: .cancel) {}
+            Button(L("Load", "Laden")) { importURL() }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: {
-            Text("Direkter Link zu einer .user.css-, .user.js-, .css-, .js-, .zip- oder .crx-Datei.")
+            Text(L("Direct link to a .user.css, .user.js, .css, .js, .zip or .crx file.", "Direkter Link zu einer .user.css-, .user.js-, .css-, .js-, .zip- oder .crx-Datei."))
         }
         .alert("Add-ons", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK", role: .cancel) {}
@@ -115,12 +108,37 @@ struct AddonsView: View {
             Text(message ?? "")
         }
         .sheet(item: $editing) { a in AddonEditor(addon: a) }
+        .sheet(item: $menu) { a in AddonMenuView(addon: a) }
         .sheet(isPresented: $showStore) { ChromeStoreView() }
+    }
+
+    private func row(_ a: Addon) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: a.icon).foregroundStyle(Color.brand).frame(width: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(a.name).lineLimit(1)
+                Text(a.note ?? a.kindTitle).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { editing = a }
+            Spacer()
+            if a.hasMenu {
+                Button { menu = a } label: {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Color.brand)
+                        .frame(width: 36, height: 36)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(L("Open menu", "Menü öffnen"))
+            }
+            Toggle("", isOn: Binding(get: { a.enabled }, set: { store.setEnabled(a.id, $0) })).labelsHidden()
+        }
     }
 
     private func importClipboard() {
         guard let text = UIPasteboard.general.string, !text.isEmpty else {
-            message = "Die Zwischenablage ist leer."
+            message = L("The clipboard is empty.", "Die Zwischenablage ist leer.")
             return
         }
         if let url = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)), url.scheme?.hasPrefix("http") == true, !text.contains("\n") {
@@ -129,9 +147,9 @@ struct AddonsView: View {
             return
         }
         do {
-            let a = try AddonParser.parseText(text, filename: "Zwischenablage")
+            let a = try AddonParser.parseText(text, filename: L("Clipboard", "Zwischenablage"))
             store.upsert(a)
-            message = "Hinzugefügt: \(a.name)"
+            message = L("Added: ", "Hinzugefügt: ") + a.name
         } catch {
             message = error.localizedDescription
         }
@@ -140,14 +158,14 @@ struct AddonsView: View {
     private func importURL() {
         let trimmed = urlText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URL(string: trimmed), url.scheme?.hasPrefix("http") == true else {
-            message = "Ungültige URL."
+            message = L("Invalid URL.", "Ungültige URL.")
             return
         }
         busy = true
         Task {
             do {
                 let a = try await store.importURL(url)
-                message = "Hinzugefügt: \(a.name)" + (a.note.map { "\n\($0)" } ?? "")
+                message = L("Added: ", "Hinzugefügt: ") + a.name + (a.note.map { "\n\($0)" } ?? "")
             } catch {
                 message = error.localizedDescription
             }
@@ -165,24 +183,23 @@ private struct AddonEditor: View {
 
     init(addon: Addon) {
         _addon = State(initialValue: addon)
-        _code = State(initialValue: addon.kind == .style ? addon.css : (addon.scripts.first?.code ?? ""))
+        _code = State(initialValue: addon.kind == .style ? (addon.raw ?? addon.css) : (addon.scripts.first?.code ?? ""))
         isNew = !AddonStore.shared.addons.contains { $0.id == addon.id }
     }
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Name") {
-                    TextField("Name", text: $addon.name)
-                }
+                Section(L("Name", "Name")) { TextField(L("Name", "Name"), text: $addon.name) }
                 if let note = addon.note {
                     Section { Text(note).font(.footnote).foregroundStyle(.secondary) }
                 }
                 if addon.kind == .extensionPack {
-                    Section("Inhalt") {
-                        LabeledContent("CSS", value: "\(addon.css.count) Zeichen")
-                        LabeledContent("Skripte", value: "\(max(0, addon.scripts.count - 1))")
-                        if let s = addon.source { LabeledContent("Quelle", value: s) }
+                    Section(L("Contents", "Inhalt")) {
+                        LabeledContent("CSS", value: "\(addon.css.count) " + L("characters", "Zeichen"))
+                        LabeledContent(L("Scripts", "Skripte"), value: "\(addon.scripts.count)")
+                        LabeledContent(L("Menu", "Menü"), value: addon.popup != nil || addon.options != nil ? "✓" : "–")
+                        if let s = addon.source { LabeledContent(L("Source", "Quelle"), value: s) }
                     }
                 } else {
                     Section(addon.kind == .style ? "CSS" : "JavaScript") {
@@ -191,13 +208,13 @@ private struct AddonEditor: View {
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
                             .frame(minHeight: 320)
-                        Button("Aus Zwischenablage einfügen") {
+                        Button(L("Paste from clipboard", "Aus Zwischenablage einfügen")) {
                             if let s = UIPasteboard.general.string { code = s }
                         }
                     }
                     if addon.kind == .script {
                         Section {
-                            Toggle("Früh starten (document-start)", isOn: Binding(
+                            Toggle(L("Start early (document-start)", "Früh starten (document-start)"), isOn: Binding(
                                 get: { addon.scripts.first?.atStart ?? false },
                                 set: { on in
                                     if addon.scripts.isEmpty { addon.scripts = [.init(code: code, atStart: on)] }
@@ -208,7 +225,7 @@ private struct AddonEditor: View {
                 }
                 if !isNew {
                     Section {
-                        Button("Add-on löschen", role: .destructive) {
+                        Button(L("Delete add-on", "Add-on löschen"), role: .destructive) {
                             AddonStore.shared.remove(addon.id)
                             dismiss()
                         }
@@ -218,14 +235,27 @@ private struct AddonEditor: View {
             .navigationTitle(addon.kindTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(L("Cancel", "Abbrechen")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") {
+                    Button(L("Save", "Sichern")) {
                         var a = addon
                         switch a.kind {
-                        case .style: a.css = code
-                        case .script: a.scripts = [.init(code: code, atStart: a.scripts.first?.atStart ?? false)]
-                        case .extensionPack: break
+                        case .style:
+                            if a.raw != nil || code.contains("==UserStyle==") {
+                                let parsed = AddonParser.userStyle(code, filename: a.name)
+                                a.raw = code
+                                a.vars = parsed.vars.map { new in
+                                    new.map { v in var v = v; if let o = addon.vars?.first(where: { $0.name == v.name }) { v.value = o.value }; return v }
+                                }
+                                a.css = AddonParser.buildStyle(code, vars: a.vars ?? [])
+                            } else {
+                                a.css = code
+                            }
+                        case .script:
+                            a.scripts = [.init(code: code, atStart: a.scripts.first?.atStart ?? false)]
+                            if code.contains("==UserScript==") { a.isUserScript = true }
+                        case .extensionPack:
+                            break
                         }
                         AddonStore.shared.upsert(a)
                         dismiss()

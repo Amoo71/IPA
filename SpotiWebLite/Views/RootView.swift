@@ -1,50 +1,53 @@
 import SwiftUI
 import WebKit
+import UIKit
 
-/// One web view (the Spotify web player) under a native Liquid Glass navigation.
-/// In floating/fixed mode Spotify's own bottom bar keeps its space but turns invisible,
-/// and our glass bar sits exactly on top of it – so nothing on the page jumps or resizes.
+/// One full-screen web view (the Spotify web player) under a native Liquid Glass navigation.
+/// On the mobile site Spotify's own bottom bar keeps its space but turns invisible, and our
+/// glass bar sits exactly on top of it – so nothing on the page jumps or resizes.
 struct RootView: View {
     @Environment(\.scenePhase) private var phase
-    @State private var showCustomize = false
+    @State private var showSettings = false
     @State private var drawerOpen = false
-    @State private var showLibrary = false
-    @Namespace private var selection
+    @State private var showLibrary = Appearance.shared.startPage == .library
+    @State private var dragIndex: Int?
+    @State private var dragX: CGFloat?
+    @State private var capsuleWidth: CGFloat = 0
+    @State private var lastDragSelect = Date.distantPast
+    @State private var updateDismissed = false
     @Namespace private var glassNS
 
     private var look: Appearance { .shared }
     private var web: WebPlayer { .shared }
 
-    /// Height of our floating/fixed bar content.
-    static let barHeight: CGFloat = 54
+    static let baseHeight: CGFloat = 54
+    private var barHeight: CGFloat { Self.baseHeight * look.barScale }
 
     var body: some View {
         GeometryReader { geo in
-            let safe = geo.safeAreaInsets.bottom
-            let pad = barPadding(safe: safe)
+            let pad = barPadding(safe: geo.safeAreaInsets.bottom)
             ZStack {
                 background
 
                 // Strip under the status bar takes the page's own top colour (no odd bar above Spotify's views).
                 VStack(spacing: 0) {
-                    (web.topColor ?? .clear)
-                        .frame(height: geo.safeAreaInsets.top)
+                    stripColor.frame(height: geo.safeAreaInsets.top)
                     Spacer(minLength: 0)
                 }
                 .ignoresSafeArea(edges: .top)
-                .animation(.easeInOut(duration: 0.25), value: web.topColor)
+                .animation(.easeInOut(duration: 0.2), value: web.topColor)
 
                 WebHost()
-                    .padding(.bottom, reservesBottom ? Self.barHeight + pad + 6 : 0)
+                    .padding(.bottom, reservesBottom ? barHeight + pad + 6 : 0)
                     .ignoresSafeArea(edges: .bottom)
-                    .padding(.leading, look.nav == .sideLeft ? 72 : 0)
-                    .padding(.trailing, look.nav == .sideRight ? 72 : 0)
+
+                BackIndicator()
 
                 if showLibrary {
-                    LibraryPanel { withAnimation(.lsSpring) { showLibrary = false } }
-                        .padding(.leading, look.nav == .sideLeft ? 72 : 0)
-                        .padding(.trailing, look.nav == .sideRight ? 72 : 0)
-                        .background { Color.black.opacity(look.webTheme == .glass ? 0.55 : 0.96).ignoresSafeArea() }
+                    LibraryPanel { withAnimation(look.spring) { showLibrary = false } }
+                        .padding(.leading, look.nav == .sideLeft ? 76 : 0)
+                        .padding(.trailing, look.nav == .sideRight ? 76 : 0)
+                        .background { Color.black.opacity(look.panelOpacity).ignoresSafeArea() }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
 
@@ -55,136 +58,266 @@ struct RootView: View {
                         .transition(.scale.combined(with: .opacity))
                 }
 
+                if Updater.shared.available && !updateDismissed { updateBanner }
+
                 switch look.nav {
                 case .floating: if !hideBar { floatingBar(pad: pad) }
                 case .fixed: if !hideBar { fixedBar(pad: pad) }
-                case .sideLeft, .sideRight: sideRail
+                case .sideLeft, .sideRight: if !hideBar { sideRail }
                 case .gestures, .spotify: edgeDrawer
                 }
             }
         }
         .tint(Color.brand)
-        .animation(.lsSpring, value: look.nav)
-        .animation(.lsSpring, value: web.loading)
-        .animation(.lsSpring, value: web.navSpace)
-        .animation(.lsSpring, value: showLibrary)
-        .animation(.lsSpring, value: hideBar)
-        .sensoryFeedback(.selection, trigger: activeKey)
-        .sheet(isPresented: $showCustomize) { CustomizeView() }
-        .onChange(of: look.signature) { _, _ in
-            look.save()
-            web.applyLook()
-            NowPlayingBridge.shared.update(web.state)
-        }
+        .animation(look.spring, value: look.nav)
+        .animation(look.spring, value: web.loading)
+        .animation(look.spring, value: web.navSpace)
+        .animation(look.spring, value: showLibrary)
+        .animation(look.spring, value: hideBar)
+        .sensoryFeedback(.selection, trigger: activeKey) { _, _ in look.haptics }
+        .sheet(isPresented: $showSettings) { SettingsView() }
+        .onChange(of: look.webSignature) { _, _ in web.applyLook() }
+        .onChange(of: look.lockScreen) { _, _ in NowPlayingBridge.shared.update(web.state) }
         .onChange(of: phase) { _, p in web.setBackground(p != .active) }
+        .task { if look.autoUpdate { await Updater.shared.check() } }
     }
 
-    /// Spotify's full-screen player is open on the mobile site → get out of its way.
-    private var hideBar: Bool { web.overlay && !look.desktopMode && !showLibrary }
-
-    private var activeKey: String? { showLibrary ? "lib" : web.activeKey }
-
-    private func select(_ item: WebPlayer.NavItem) {
-        if item.key == "lib" {
-            withAnimation(.lsSpring) { showLibrary.toggle() }
-        } else {
-            withAnimation(.lsSpring) { showLibrary = false }
-            web.go(item)
-        }
-    }
-
-    /// Desktop site has no bottom bar to sit on, so the page ends above our bar.
-    private var reservesBottom: Bool {
-        look.desktopMode && (look.nav == .floating || look.nav == .fixed)
-    }
-
-    /// Distance of our bar from the screen bottom. On the mobile site it is sized to fit
-    /// inside Spotify's (now invisible) bar, so it never covers Spotify's mini player.
-    private func barPadding(safe: CGFloat) -> CGFloat {
-        if look.desktopMode { return max(6, safe - 14) }
-        let space = web.navSpace ?? 64
-        return max(2, min(safe - 6, space - Self.barHeight - 4))
-    }
+    // MARK: Background & strip
 
     @ViewBuilder
     private var background: some View {
         if look.webTheme == .glass {
-            ThemeBackground(paused: false)        // only rendered when it can actually be seen
+            // Only rendered when visible; paused while the (nearly opaque) library covers it.
+            ThemeBackground(paused: showLibrary && look.panelOpacity > 0.9)
         } else {
             Color.black.ignoresSafeArea()
         }
     }
 
-    // MARK: Items
+    private var stripColor: Color {
+        switch look.strip {
+        case .auto: return web.topColor ?? (look.webTheme == .glass ? .clear : .black)
+        case .theme: return .clear
+        case .black: return .black
+        }
+    }
 
-    private var items: [WebPlayer.NavItem] { web.displayItems }
-    private var searchItem: WebPlayer.NavItem? { items.first(where: WebPlayer.isSearch) }
-    private var mainItems: [WebPlayer.NavItem] { items.filter { $0.key != searchItem?.key } }
+    // MARK: Layout helpers
 
-    private func itemButton(_ item: WebPlayer.NavItem, compact: Bool = false) -> some View {
-        let active = activeKey == item.key
-        let label = WebPlayer.label(for: item)
-        return Button { select(item) } label: {
-            VStack(spacing: 2) {
-                Image(systemName: WebPlayer.icon(for: item))
+    /// Spotify's full-screen player is open on the mobile site → get out of its way.
+    private var hideBar: Bool { web.overlay && !look.desktopMode && !showLibrary }
+
+    /// The desktop site has no bottom bar to sit on, so the page ends above our bar.
+    private var reservesBottom: Bool { look.desktopMode && look.nav.hasBottomBar }
+
+    /// Distance of our bar from the screen bottom. On the mobile site it fits inside Spotify's
+    /// (invisible) bar, so it never covers Spotify's mini player.
+    private func barPadding(safe: CGFloat) -> CGFloat {
+        let offset = CGFloat(look.barOffset)
+        if look.desktopMode || !look.nav.hasBottomBar { return max(6, safe - 14) + offset }
+        let space = web.navSpace ?? 64
+        return max(2, min(safe - 6, space - barHeight - 4)) + offset
+    }
+
+    // MARK: Entries (Spotify's items + our library + customize) in the user's order
+
+    private struct Entry: Hashable {
+        let key: String
+        let kind: NavKind
+        let label: String
+        let icon: String
+        let item: WebPlayer.NavItem?
+    }
+
+    private var entries: [Entry] {
+        var list: [Entry] = web.displayItems.map { i in
+            let k = WebPlayer.kind(of: i)
+            let label: String
+            switch k {
+            case .home: label = L("Home", "Start")
+            case .search: label = L("Search", "Suche")
+            case .library: label = L("Library", "Bibliothek")
+            default: label = WebPlayer.label(for: i)
+            }
+            return Entry(key: i.key, kind: k, label: label, icon: k == .other ? WebPlayer.icon(for: i) : k.icon, item: i)
+        }
+        if !list.contains(where: { $0.kind == .library }) {
+            list.append(Entry(key: "lib", kind: .library, label: L("Library", "Bibliothek"), icon: NavKind.library.icon,
+                              item: WebPlayer.NavItem(key: "lib", href: "lib", label: "")))
+        }
+        list.append(Entry(key: "customize", kind: .customize, label: L("Customize", "Anpassen"), icon: NavKind.customize.icon, item: nil))
+        let order = look.navOrder
+        return list.enumerated()
+            .filter { !look.isHidden($0.element.kind) }
+            .sorted { a, b in
+                let ia = order.firstIndex(of: a.element.kind) ?? 99, ib = order.firstIndex(of: b.element.kind) ?? 99
+                return ia == ib ? a.offset < b.offset : ia < ib
+            }
+            .map(\.element)
+    }
+
+    private var searchEntry: Entry? { look.searchCircle ? entries.first { $0.kind == .search } : nil }
+    private var customizeEntry: Entry? { look.customizeCircle ? entries.first { $0.kind == .customize } : nil }
+    private var capsuleEntries: [Entry] {
+        let s = searchEntry?.key, c = customizeEntry?.key
+        return entries.filter { $0.key != s && $0.key != c }
+    }
+
+    private var activeKey: String? { showLibrary ? "lib" : web.activeKey }
+
+    private func isActive(_ e: Entry) -> Bool {
+        e.kind == .library ? showLibrary : (!showLibrary && web.activeKey == e.key)
+    }
+
+    private func select(_ e: Entry) {
+        switch e.kind {
+        case .customize:
+            showSettings = true
+        case .library:
+            withAnimation(look.spring) { showLibrary.toggle() }
+        default:
+            withAnimation(look.spring) { showLibrary = false }
+            if let item = e.item { web.go(item) }
+        }
+    }
+
+    // MARK: Buttons
+
+    private func entryButton(_ e: Entry, compact: Bool = false, lens: Bool = false) -> some View {
+        let active = isActive(e)
+        return Button {
+            guard Date().timeIntervalSince(lastDragSelect) > 0.35 else { return }
+            select(e)
+        } label: {
+            VStack(spacing: 1) {
+                Image(systemName: e.icon)
                     .font(.system(size: look.showLabels && !compact ? 17 : 19, weight: .semibold))
                     .symbolEffect(.bounce, value: active)
                 if look.showLabels && !compact {
-                    Text(label)
+                    Text(e.label)
                         .font(.caption2.weight(.semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
             }
-            .foregroundStyle(active ? Color.brand : Color.primary.opacity(0.85))
+            .foregroundStyle(active ? Color.brand : Color.primary.opacity(0.88))
             .frame(maxWidth: compact ? nil : .infinity)
             .frame(width: compact ? 48 : nil, height: compact ? 48 : 46)
             .background {
-                if active {
-                    Capsule()
-                        .fill(Color.brand.opacity(0.2))
-                        .matchedGeometryEffect(id: "sel", in: selection)
-                }
+                if !lens && active { selectionShape(width: nil).transition(.opacity) }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(BubbleButtonStyle())
-        .accessibilityLabel(label)
+        .accessibilityLabel(e.label)
     }
 
-    private func circleButton(_ icon: String, active: Bool = false, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: icon)
+    private func circleButton(_ e: Entry) -> some View {
+        let active = isActive(e)
+        return Button { select(e) } label: {
+            Image(systemName: e.icon)
                 .font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(active ? Color.brand : Color.primary.opacity(0.9))
-                .frame(width: Self.barHeight, height: Self.barHeight)
+                .frame(width: Self.baseHeight, height: Self.baseHeight)
                 .contentShape(Circle())
         }
         .buttonStyle(BubbleButtonStyle())
-        .glass(Circle(), interactive: true, id: icon, in: glassNS)
-        .accessibilityLabel(label)
+        .glass(Circle(), interactive: true, id: e.key, in: glassNS, shadow: true)
+        .accessibilityLabel(e.label)
     }
 
-    // MARK: iOS 27 floating bar: customize ● | tabs capsule | ● search
+    /// Highlight of the active item, in the chosen selection style.
+    @ViewBuilder
+    private func selectionShape(width: CGFloat?, dragging: Bool = false) -> some View {
+        switch look.selection {
+        case .tint:
+            Capsule().fill(Color.brand.opacity(dragging ? 0.3 : 0.2))
+                .frame(width: width)
+        case .glass:
+            Capsule().fill(Color.brand.opacity(0.12))
+                .frame(width: width)
+                .glass(Capsule(), tint: Color.brand.opacity(0.15))
+        case .dot:
+            Circle().fill(Color.brand)
+                .frame(width: 5, height: 5)
+                .frame(width: width, height: 46, alignment: .bottom)
+                .padding(.bottom, 1)
+        }
+    }
+
+    // MARK: Capsule with swipe-to-select (liquid lens follows the finger)
+
+    private var capsule: some View {
+        let items = capsuleEntries
+        let activeIdx = items.firstIndex(where: isActive)
+        return HStack(spacing: 0) {
+            ForEach(items, id: \.key) { entryButton($0, lens: true) }
+        }
+        .padding(4)
+        .background(alignment: .leading) { lens(count: items.count, activeIdx: activeIdx) }
+        .background(GeometryReader { g in
+            Color.clear
+                .onAppear { capsuleWidth = g.size.width }
+                .onChange(of: g.size.width) { _, w in capsuleWidth = w }
+        })
+        .glass(Capsule(), id: "tabs", in: glassNS, shadow: true)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 8, coordinateSpace: .local)
+                .onChanged { v in
+                    guard look.swipeSelect, !items.isEmpty else { return }
+                    dragX = v.location.x
+                    let i = index(at: v.location.x, count: items.count)
+                    if i != dragIndex {
+                        dragIndex = i
+                        if look.haptics { UISelectionFeedbackGenerator().selectionChanged() }
+                    }
+                }
+                .onEnded { v in
+                    guard look.swipeSelect, !items.isEmpty else { return }
+                    let i = index(at: v.location.x, count: items.count)
+                    withAnimation(look.spring) { dragX = nil; dragIndex = nil }
+                    lastDragSelect = Date()
+                    select(items[i])
+                }
+        )
+    }
+
+    private func index(at x: CGFloat, count: Int) -> Int {
+        let inner = max(1, capsuleWidth - 8)
+        return min(max(Int((x - 4) / (inner / CGFloat(count))), 0), count - 1)
+    }
+
+    @ViewBuilder
+    private func lens(count: Int, activeIdx: Int?) -> some View {
+        if count > 0, capsuleWidth > 0, let idx = dragIndex ?? activeIdx {
+            let inner = capsuleWidth - 8
+            let w = inner / CGFloat(count)
+            let center = dragX.map { min(max($0, 4 + w / 2), 4 + inner - w / 2) } ?? (4 + w * (CGFloat(idx) + 0.5))
+            selectionShape(width: w, dragging: dragX != nil)
+                .frame(height: 46)
+                .scaleEffect(dragX != nil ? 1.12 : 1)
+                .offset(x: center - w / 2)
+                .animation(dragX != nil ? .interactiveSpring(response: 0.18, dampingFraction: 0.82) : look.spring, value: center)
+                .animation(look.spring, value: dragX != nil)
+        }
+    }
+
+    // MARK: Floating bar: customize ● | tabs capsule | ● search
 
     private func floatingBar(pad: CGFloat) -> some View {
         VStack {
             Spacer()
             GlassContainer(spacing: 14) {
                 HStack(spacing: 10) {
-                    circleButton("paintpalette.fill", label: "Anpassen") { showCustomize = true }
-                    HStack(spacing: 2) {
-                        ForEach(mainItems, id: \.key) { itemButton($0) }
-                    }
-                    .padding(4)
-                    .glass(Capsule(), id: "tabs", in: glassNS)
-                    if let s = searchItem {
-                        circleButton("magnifyingglass", active: activeKey == s.key, label: WebPlayer.label(for: s)) { select(s) }
-                    }
+                    if let c = customizeEntry { circleButton(c) }
+                    if !capsuleEntries.isEmpty { capsule }
+                    if let s = searchEntry { circleButton(s) }
                 }
                 .padding(.horizontal, 14)
-                .padding(.bottom, pad)
             }
+            .scaleEffect(look.barScale, anchor: .bottom)
+            .padding(.bottom, pad)
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.7).onEnded { _ in showSettings = true })
         }
         .ignoresSafeArea(edges: .bottom)
         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -196,96 +329,85 @@ struct RootView: View {
         VStack {
             Spacer()
             HStack(spacing: 0) {
-                ForEach(items, id: \.key) { itemButton($0) }
-                Button { showCustomize = true } label: {
-                    VStack(spacing: 2) {
-                        Image(systemName: "paintpalette.fill").font(.system(size: look.showLabels ? 17 : 19, weight: .semibold))
-                        if look.showLabels { Text("Anpassen").font(.caption2.weight(.semibold)) }
-                    }
-                    .foregroundStyle(Color.primary.opacity(0.85))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 46)
-                }
-                .buttonStyle(BubbleButtonStyle())
+                ForEach(entries, id: \.key) { entryButton($0) }
             }
             .padding(.horizontal, 10)
             .padding(.top, 4)
+            .scaleEffect(look.barScale, anchor: .bottom)
             .padding(.bottom, pad)
             .background { Color.clear.glass(Rectangle()) }
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.7).onEnded { _ in showSettings = true })
         }
         .ignoresSafeArea(edges: .bottom)
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
-    // MARK: Side rail
+    // MARK: Side rail floating over the full-screen page
 
     private var sideRail: some View {
         let left = look.nav == .sideLeft
         return HStack {
             if !left { Spacer() }
             VStack(spacing: 6) {
-                ForEach(items, id: \.key) { itemButton($0, compact: true) }
-                Divider().frame(width: 28).padding(.vertical, 4)
-                Button { showCustomize = true } label: {
-                    Image(systemName: "paintpalette.fill")
-                        .font(.system(size: 17, weight: .semibold))
-                        .frame(width: 48, height: 48)
-                }
-                .buttonStyle(BubbleButtonStyle())
+                ForEach(entries, id: \.key) { entryButton($0, compact: true) }
             }
             .padding(6)
-            .glass(Capsule())
-            .padding(.horizontal, 10)
+            .glass(Capsule(), shadow: true)
+            .scaleEffect(look.barScale, anchor: left ? .leading : .trailing)
+            .padding(.horizontal, 8)
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.7).onEnded { _ in showSettings = true })
             if left { Spacer() }
         }
         .transition(.move(edge: left ? .leading : .trailing).combined(with: .opacity))
     }
 
-    // MARK: No bar: glass rim on the right edge morphs into a menu
+    // MARK: No bar: glass rim at the screen edge morphs into a menu
 
     private var edgeDrawer: some View {
-        ZStack(alignment: .trailing) {
+        let left = look.drawerLeft
+        return ZStack(alignment: left ? .leading : .trailing) {
             if drawerOpen {
                 Color.black.opacity(0.35)
                     .ignoresSafeArea()
-                    .onTapGesture { withAnimation(.lsSpring) { drawerOpen = false } }
+                    .onTapGesture { withAnimation(look.spring) { drawerOpen = false } }
                     .transition(.opacity)
             }
             HStack {
-                Spacer()
+                if !left { Spacer() }
                 GlassContainer(spacing: 30) {
                     if drawerOpen {
-                        drawer
+                        drawer(left: left)
                     } else {
                         Capsule()
                             .fill(.clear)
                             .frame(width: 12, height: 80)
                             .glass(Capsule(), interactive: true, id: "drawer", in: glassNS)
-                            .padding(.trailing, 3)
-                            .frame(width: 30, height: 260, alignment: .trailing)
+                            .padding(left ? .leading : .trailing, 3)
+                            .frame(width: 30, height: 260, alignment: left ? .leading : .trailing)
                             .contentShape(Rectangle())
-                            .onTapGesture { withAnimation(.lsSpring) { drawerOpen = true } }
+                            .onTapGesture { withAnimation(look.spring) { drawerOpen = true } }
                             .gesture(DragGesture(minimumDistance: 8).onEnded { v in
-                                if v.translation.width < -24 { withAnimation(.lsSpring) { drawerOpen = true } }
+                                if left ? v.translation.width > 24 : v.translation.width < -24 { withAnimation(look.spring) { drawerOpen = true } }
                             })
-                            .transition(.scale(scale: 0.5, anchor: .trailing).combined(with: .opacity))
+                            .transition(.scale(scale: 0.5, anchor: left ? .leading : .trailing).combined(with: .opacity))
                     }
                 }
+                if left { Spacer() }
             }
         }
     }
 
-    private var drawer: some View {
+    private func drawer(left: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("SpotiWebLite").font(.title3.weight(.heavy)).padding(.bottom, 8)
             if look.nav == .gestures {
-                ForEach(items, id: \.key) { item in
-                    let active = activeKey == item.key
+                ForEach(entries.filter { $0.kind != .customize }, id: \.key) { e in
+                    let active = isActive(e)
                     Button {
-                        select(item)
-                        withAnimation(.lsSpring) { drawerOpen = false }
+                        select(e)
+                        withAnimation(look.spring) { drawerOpen = false }
                     } label: {
-                        Label(WebPlayer.label(for: item), systemImage: WebPlayer.icon(for: item))
+                        Label(e.label, systemImage: e.icon)
                             .font(.headline)
                             .foregroundStyle(active ? Color.brand : .primary)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -297,39 +419,79 @@ struct RootView: View {
                 }
                 Divider().padding(.vertical, 6)
             }
-            Button {
-                drawerOpen = false
-                showCustomize = true
-            } label: {
-                Label("Anpassen", systemImage: "paintpalette.fill")
-                    .font(.headline)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-            }
-            .buttonStyle(BubbleButtonStyle())
-            Button {
-                drawerOpen = false
-                web.reloadPage()
-            } label: {
-                Label("Neu laden", systemImage: "arrow.clockwise")
-                    .font(.headline)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-            }
-            .buttonStyle(BubbleButtonStyle())
+            drawerButton(L("Customize", "Anpassen"), "paintpalette.fill") { drawerOpen = false; showSettings = true }
+            drawerButton(L("Back", "Zurück"), "chevron.left") { web.goBack() }
+            drawerButton(L("Reload", "Neu laden"), "arrow.clockwise") { drawerOpen = false; web.reloadPage() }
             Spacer()
         }
         .padding(20)
         .padding(.top, 40)
         .frame(width: 250)
         .frame(maxHeight: .infinity)
-        .glass(RoundedRectangle(cornerRadius: 34, style: .continuous), id: "drawer", in: glassNS)
+        .glass(RoundedRectangle(cornerRadius: 34, style: .continuous), id: "drawer", in: glassNS, shadow: true)
         .padding(.vertical, 8)
-        .padding(.trailing, 8)
+        .padding(left ? .leading : .trailing, 8)
         .gesture(DragGesture(minimumDistance: 10).onEnded { v in
-            if v.translation.width > 40 { withAnimation(.lsSpring) { drawerOpen = false } }
+            if left ? v.translation.width < -40 : v.translation.width > 40 { withAnimation(look.spring) { drawerOpen = false } }
         })
-        .transition(.scale(scale: 0.3, anchor: .trailing).combined(with: .opacity))
+        .transition(.scale(scale: 0.3, anchor: left ? .leading : .trailing).combined(with: .opacity))
+    }
+
+    private func drawerButton(_ title: String, _ icon: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon)
+                .font(.headline)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+        }
+        .buttonStyle(BubbleButtonStyle())
+    }
+
+    // MARK: Update banner
+
+    private var updateBanner: some View {
+        VStack {
+            HStack(spacing: 12) {
+                Image(systemName: "arrow.down.circle.fill").font(.title2).foregroundStyle(Color.brand)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(L("Update available", "Update verfügbar")).font(.subheadline.weight(.bold))
+                    Text("Build \(Updater.shared.latest ?? 0)").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button(L("Install", "Installieren")) { Task { await Updater.shared.install() } }
+                    .font(.subheadline.weight(.bold))
+                    .buttonStyle(BubbleButtonStyle())
+                Button { withAnimation(look.spring) { updateDismissed = true } } label: {
+                    Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                }
+                .buttonStyle(BubbleButtonStyle())
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .glass(Capsule(), shadow: true)
+            .padding(.horizontal, 14)
+            Spacer()
+        }
+        .transition(.move(edge: .top).combined(with: .opacity))
+    }
+}
+
+/// Glass chevron that follows the native back swipe.
+private struct BackIndicator: View {
+    var body: some View {
+        let d = WebPlayer.shared.backDrag
+        let p = min(d / 90, 1)
+        Image(systemName: "chevron.left")
+            .font(.system(size: 18, weight: .bold))
+            .foregroundStyle(p >= 1 ? Color.brand : Color.primary)
+            .frame(width: 46, height: 46)
+            .glass(Circle())
+            .scaleEffect(0.6 + 0.4 * p)
+            .opacity(d > 4 ? 1 : 0)
+            .offset(x: -40 + min(d, 150) * 0.55)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .animation(.interactiveSpring(response: 0.22, dampingFraction: 0.8), value: d)
+            .allowsHitTesting(false)
     }
 }
 

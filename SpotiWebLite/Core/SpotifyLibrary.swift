@@ -32,7 +32,7 @@ final class SpotifyAccount {
 
     func connect() async {
         let id = clientID.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard id.count >= 20 else { error = "Bitte deine Client ID aus dem Spotify-Dashboard eintragen."; return }
+        guard id.count >= 20 else { error = L("Please enter your Client ID from the Spotify dashboard.", "Bitte deine Client ID aus dem Spotify-Dashboard eintragen."); return }
         busy = true
         error = nil
         defer { busy = false }
@@ -58,7 +58,7 @@ final class SpotifyAccount {
             }
             let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
             if let e = items.first(where: { $0.name == "error" })?.value { throw LibraryError.message("Spotify meldet: \(e)") }
-            guard let code = items.first(where: { $0.name == "code" })?.value else { throw LibraryError.message("Kein Anmeldecode erhalten.") }
+            guard let code = items.first(where: { $0.name == "code" })?.value else { throw LibraryError.message(L("No sign-in code received.", "Kein Anmeldecode erhalten.")) }
             try await tokenRequest([
                 "grant_type": "authorization_code", "code": code, "redirect_uri": Self.redirect,
                 "client_id": id, "code_verifier": verifier,
@@ -71,7 +71,7 @@ final class SpotifyAccount {
         } catch {
             let msg = error.localizedDescription
             self.error = msg.lowercased().contains("redirect")
-                ? "Redirect URI passt nicht. Trag im Spotify-Dashboard genau \(Self.redirect) ein."
+                ? L("Redirect URI doesn't match. Enter exactly \(Self.redirect) in the Spotify dashboard.", "Redirect URI passt nicht. Trag im Spotify-Dashboard genau \(Self.redirect) ein.")
                 : msg
         }
     }
@@ -105,7 +105,7 @@ final class SpotifyAccount {
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         guard (resp as? HTTPURLResponse)?.statusCode == 200, let access = json["access_token"] as? String else {
             if form["grant_type"] == "refresh_token" { disconnect() }
-            let msg = (json["error_description"] as? String) ?? (json["error"] as? String) ?? "Anmeldung fehlgeschlagen."
+            let msg = (json["error_description"] as? String) ?? (json["error"] as? String) ?? L("Sign-in failed.", "Anmeldung fehlgeschlagen.")
             throw LibraryError.message(msg)
         }
         accessToken = access
@@ -123,7 +123,7 @@ enum LibraryError: LocalizedError {
     case notConnected, message(String)
     var errorDescription: String? {
         switch self {
-        case .notConnected: return "Nicht mit Spotify verbunden."
+        case .notConnected: return L("Not connected to Spotify.", "Nicht mit Spotify verbunden.")
         case .message(let m): return m
         }
     }
@@ -183,8 +183,8 @@ enum LibrarySection: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .playlists: return "Playlists"
         case .songs: return "Songs"
-        case .albums: return "Alben"
-        case .artists: return "Künstler"
+        case .albums: return L("Albums", "Alben")
+        case .artists: return L("Artists", "Künstler")
         }
     }
 }
@@ -242,7 +242,7 @@ final class LibraryStore {
                 (o["album"] as? [String: Any]).flatMap { a in Self.item(a, subtitle: Self.artists(a)) }
             }
             new[LibrarySection.artists.rawValue] = try await pages("me/following?type=artist&limit=50", maxPages: 6, container: "artists") { o in
-                Self.item(o, subtitle: "Künstler")
+                Self.item(o, subtitle: L("Artist", "Künstler"))
             }
             items = new
             updated = Date()
@@ -265,13 +265,13 @@ final class LibraryStore {
         }
         if status == 429 {
             let wait = (resp as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After") ?? "?"
-            throw LibraryError.message("Spotify drosselt gerade (429). In \(wait) s nochmal versuchen.")
+            throw LibraryError.message(L("Spotify is rate-limiting (429). Try again in \(wait) s.", "Spotify drosselt gerade (429). In \(wait) s nochmal versuchen."))
         }
         if status == 403 {
-            throw LibraryError.message("Kein Zugriff (403). Ist dein Spotify-Account im Dashboard unter „User Management“ eingetragen?")
+            throw LibraryError.message(L("No access (403). Is your Spotify account added under “User Management” in the dashboard?", "Kein Zugriff (403). Ist dein Spotify-Account im Dashboard unter „User Management“ eingetragen?"))
         }
         guard status == 200, let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
-            throw LibraryError.message("Spotify-Fehler \(status).")
+            throw LibraryError.message(L("Spotify error \(status).", "Spotify-Fehler \(status)."))
         }
         return json
     }

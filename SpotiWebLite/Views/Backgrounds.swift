@@ -53,7 +53,7 @@ struct RainBackground: View {
                 colors: [Color(red: 0.05, green: 0.07, blue: 0.11), Color(red: 0.09, green: 0.12, blue: 0.17), Color(red: 0.03, green: 0.04, blue: 0.07)],
                 startPoint: .top, endPoint: .bottom
             )
-            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: paused)) { tl in
+            TimelineView(.animation(minimumInterval: 1.0 / Appearance.shared.frameRate, paused: paused)) { tl in
                 Canvas(rendersAsynchronously: true) { ctx, size in
                     let t = tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 100_000)
                     Rain.draw(&ctx, size: size, t: t, intensity: intensity)
@@ -169,12 +169,12 @@ struct LavaBackground: View {
                 colors: [Color(red: 0.13, green: 0.02, blue: 0.14), Color(red: 0.24, green: 0.03, blue: 0.20), Color(red: 0.06, green: 0.01, blue: 0.08)],
                 startPoint: .top, endPoint: .bottom
             )
-            TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: paused)) { tl in
+            TimelineView(.animation(minimumInterval: 1.0 / Appearance.shared.frameRate, paused: paused)) { tl in
                 let t = tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 100_000) * 0.33 * max(0.4, intensity)
                 ZStack {
-                    // Metaballs are rendered at 1/3 resolution and scaled up: soft glow, 9× fewer pixels.
+                    // Metaballs are rendered at 1/4 resolution and scaled up: soft glow, 16× fewer pixels.
                     GeometryReader { geo in
-                        let scale: CGFloat = 1.0 / 3.0
+                        let scale: CGFloat = 0.25
                         Canvas(rendersAsynchronously: true) { ctx, size in
                             Lava.draw(&ctx, size: size, t: t)
                         }
@@ -283,10 +283,10 @@ struct AuroraBackground: View {
     var body: some View {
         ZStack {
             LinearGradient(colors: [Color(red: 0.01, green: 0.03, blue: 0.07), Color(red: 0.02, green: 0.05, blue: 0.10)], startPoint: .top, endPoint: .bottom)
-            TimelineView(.animation(minimumInterval: 1.0 / 15.0, paused: paused)) { tl in
+            TimelineView(.animation(minimumInterval: 1.0 / min(Appearance.shared.frameRate, 60), paused: paused)) { tl in
                 let t = tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 100_000) * 0.12 * max(0.4, intensity)
                 GeometryReader { geo in
-                    let scale: CGFloat = 0.25
+                    let scale: CGFloat = 0.2
                     Canvas(rendersAsynchronously: true) { ctx, size in
                         ctx.addFilter(.blur(radius: size.width * 0.12))
                         let colors: [Color] = [
@@ -322,7 +322,7 @@ struct StarsBackground: View {
         ZStack {
             LinearGradient(colors: [Color(red: 0.01, green: 0.02, blue: 0.06), Color(red: 0.04, green: 0.04, blue: 0.13), Color(red: 0.07, green: 0.05, blue: 0.16)], startPoint: .top, endPoint: .bottom)
             RadialGradient(colors: [Color(red: 0.35, green: 0.30, blue: 0.60).opacity(0.18), .clear], center: .init(x: 0.7, y: 0.3), startRadius: 10, endRadius: 420)
-            TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: paused)) { tl in
+            TimelineView(.animation(minimumInterval: 1.0 / Appearance.shared.frameRate, paused: paused)) { tl in
                 Canvas(rendersAsynchronously: true) { ctx, size in
                     let t = tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 100_000)
                     let n = Int(170 * max(0.4, intensity))

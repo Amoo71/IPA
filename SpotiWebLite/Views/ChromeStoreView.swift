@@ -24,7 +24,7 @@ struct ChromeStoreView: View {
                             } else {
                                 Image(systemName: "plus.circle.fill")
                             }
-                            Text("Zu SpotiWebLite hinzufügen").fontWeight(.bold)
+                            Text(L("Add to SpotiWebLite", "Zu SpotiWebLite hinzufügen")).fontWeight(.bold)
                         }
                         .foregroundStyle(Color.brand)
                         .padding(.horizontal, 22)
@@ -37,7 +37,7 @@ struct ChromeStoreView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .animation(.lsSpring, value: store.extensionID)
+            .animation(Appearance.shared.spring, value: store.extensionID)
             .navigationTitle("Chrome Web Store")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -46,7 +46,7 @@ struct ChromeStoreView: View {
                         .disabled(!store.canGoBack)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { dismiss() }
+                    Button(L("Done", "Fertig")) { dismiss() }
                 }
             }
             .alert("Chrome Web Store", isPresented: Binding(get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {
@@ -106,11 +106,11 @@ final class StoreBrowser {
         do {
             let (data, response) = try await URLSession.shared.data(for: req)
             if let http = response as? HTTPURLResponse, http.statusCode >= 400 || data.isEmpty {
-                message = "Download fehlgeschlagen (\(http.statusCode))."
+                message = L("Download failed (\(http.statusCode)).", "Download fehlgeschlagen (\(http.statusCode)).")
                 return
             }
             let a = try AddonStore.shared.importData(data, filename: "\(id).crx", source: "chromewebstore:\(id)")
-            message = "„\(a.name)“ ist installiert." + (a.note.map { "\n\n\($0)" } ?? "")
+            message = L("“\(a.name)” is installed.", "„\(a.name)“ ist installiert.") + (a.hasMenu ? L("\n\nOpen its menu in Add-ons & themes.", "\n\nSein Menü öffnest du unter Add-ons & Themes.") : "") + (a.note.map { "\n\n\($0)" } ?? "")
         } catch {
             message = error.localizedDescription
         }

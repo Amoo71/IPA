@@ -13,7 +13,7 @@ struct LibraryPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Bibliothek").font(.largeTitle.weight(.heavy))
+                Text(L("Library", "Bibliothek")).font(.largeTitle.weight(.heavy))
                 Spacer()
                 if account.connected {
                     Button {
@@ -50,7 +50,7 @@ struct LibraryPanel: View {
 
     private var library: some View {
         VStack(spacing: 10) {
-            Picker("Bereich", selection: $section) {
+            Picker("", selection: $section) {
                 ForEach(LibrarySection.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
@@ -58,7 +58,7 @@ struct LibraryPanel: View {
 
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("In Bibliothek suchen", text: $filter)
+                TextField(L("Search your library", "In Bibliothek suchen"), text: $filter)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                 if !filter.isEmpty {
@@ -78,7 +78,7 @@ struct LibraryPanel: View {
             ScrollView {
                 LazyVStack(spacing: 2) {
                     if section == .songs && filter.isEmpty && !items.isEmpty {
-                        row(title: "Lieblingssongs", subtitle: "\(items.count) Songs · alle abspielen", image: nil, heart: true) {
+                        row(title: L("Liked Songs", "Lieblingssongs"), subtitle: L("\(items.count) songs · play all", "\(items.count) Songs · alle abspielen"), image: nil, heart: true) {
                             WebPlayer.shared.open("/collection/tracks")
                             onPlay()
                         }
@@ -90,14 +90,14 @@ struct LibraryPanel: View {
                         }
                     }
                     if items.isEmpty && !store.loading {
-                        Text(filter.isEmpty ? "Noch nichts geladen – tippe oben auf ↻." : "Nichts gefunden.")
+                        Text(filter.isEmpty ? L("Nothing loaded yet – tap ↻ above.", "Noch nichts geladen – tippe oben auf ↻.") : L("Nothing found.", "Nichts gefunden."))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .padding(.top, 30)
                     }
                 }
                 .padding(.horizontal, 10)
-                .padding(.bottom, 110)      // room for the glass bar
+                .padding(.bottom, 130)      // room for the glass bar
             }
             .scrollDismissesKeyboard(.immediately)
         }
@@ -143,19 +143,19 @@ private struct ConnectCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Image(systemName: "books.vertical.fill").font(.largeTitle).foregroundStyle(Color.brand)
-            Text("Bibliothek verbinden").font(.title2.weight(.bold))
-            Text("Damit deine Playlists, Songs, Alben und Künstler hier erscheinen, braucht SpotiWebLite einmalig Lesezugriff über deine eigene Spotify-App (kostenlos). Abgespielt wird weiter über Spotify Web.")
+            Text(L("Connect your library", "Bibliothek verbinden")).font(.title2.weight(.bold))
+            Text(L("To show your playlists, songs, albums and artists here, SpotiWebLite needs one-time read access through your own Spotify app (free). Playback stays in Spotify Web.", "Damit deine Playlists, Songs, Alben und Künstler hier erscheinen, braucht SpotiWebLite einmalig Lesezugriff über deine eigene Spotify-App (kostenlos). Abgespielt wird weiter über Spotify Web."))
                 .font(.subheadline).foregroundStyle(.secondary)
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("1. developer.spotify.com/dashboard → App erstellen (Web API)")
+                Text(L("1. developer.spotify.com/dashboard → create app (Web API)", "1. developer.spotify.com/dashboard → App erstellen (Web API)"))
                 Text("2. Redirect URI: \(SpotifyAccount.redirect)")
-                Text("3. Unter „User Management“ deinen Account eintragen")
-                Text("4. Client ID kopieren und hier einfügen")
+                Text(L("3. Add your account under “User Management”", "3. Unter „User Management“ deinen Account eintragen"))
+                Text(L("4. Copy the Client ID and paste it here", "4. Client ID kopieren und hier einfügen"))
             }
             .font(.footnote)
 
-            Link("Spotify-Dashboard öffnen", destination: URL(string: "https://developer.spotify.com/dashboard")!)
+            Link(L("Open Spotify dashboard", "Spotify-Dashboard öffnen"), destination: URL(string: "https://developer.spotify.com/dashboard")!)
                 .font(.footnote.weight(.semibold))
 
             TextField("Client ID", text: $account.clientID)
@@ -170,7 +170,7 @@ private struct ConnectCard: View {
             } label: {
                 HStack {
                     if account.busy { ProgressView().tint(.black) }
-                    Text("Mit Spotify verbinden").fontWeight(.bold)
+                    Text(L("Connect with Spotify", "Mit Spotify verbinden")).fontWeight(.bold)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 14)
