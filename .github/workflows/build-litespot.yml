@@ -18,30 +18,6 @@ jobs:
       - name: Xcode version
         run: xcodebuild -version
 
-      - name: Install Rust (iOS target)
-        run: |
-          rustup toolchain install stable --profile minimal
-          rustup target add aarch64-apple-ios
-
-      - name: Cache Rust build
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            engine/target
-          key: rust-ios-${{ hashFiles('engine/Cargo.lock', 'engine/src/**') }}
-          restore-keys: rust-ios-
-
-      - name: Build librespot engine
-        working-directory: engine
-        env:
-          IPHONEOS_DEPLOYMENT_TARGET: "17.0"
-        run: |
-          set -o pipefail
-          cargo build --release --target aarch64-apple-ios 2>&1 | tail -40
-          ls -lh target/aarch64-apple-ios/release/liblitespot_engine.a
-
       - name: Install XcodeGen
         run: brew install xcodegen
 

@@ -1,12 +1,10 @@
 import SwiftUI
 
 extension Color {
-    /// Accent colour chosen in settings (observed: views update when it changes).
     static var brand: Color { Appearance.shared.accent.color }
 }
 
 extension View {
-    /// Lets the app-wide theme background show through lists, scroll views and navigation stacks.
     @ViewBuilder
     func screenBackground() -> some View {
         if #available(iOS 18.0, *) {
@@ -20,7 +18,6 @@ extension View {
         }
     }
 
-    /// Transparent list row (theme stays visible).
     func clearRow() -> some View {
         listRowBackground(Color.clear)
     }
@@ -82,26 +79,23 @@ struct TrackRow: View {
                 .frame(width: 26)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(track.name)
-                    .lineLimit(1)
-                    .foregroundStyle(isCurrent ? Color.brand : .primary)
+                Text(track.name).lineLimit(1).foregroundStyle(isCurrent ? Color.brand : .primary)
                 HStack(spacing: 4) {
-                    if track.explicit == true {
-                        Image(systemName: "e.square.fill").font(.caption2)
-                    }
+                    if track.explicit == true { Image(systemName: "e.square.fill").font(.caption2) }
                     Text(track.artistLine).lineLimit(1)
                 }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
-            Text(track.durationMs.mmss)
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.tertiary)
+            Text(track.durationMs.mmss).font(.caption.monospacedDigit()).foregroundStyle(.tertiary)
         }
         .contentShape(Rectangle())
         .contextMenu {
-            Button { player.addToQueue(track.uri) } label: { Label("Zur Warteschlange", systemImage: "text.line.last.and.arrowtriangle.forward") }
+            Button {
+                player.addToQueue(NowTrack(track: track))
+            } label: {
+                Label("Zur Warteschlange", systemImage: "text.line.last.and.arrowtriangle.forward")
+            }
         }
     }
 }
@@ -126,46 +120,18 @@ struct MediaRow: View {
 
 struct SectionHeader: View {
     let title: String
-    var body: some View {
-        Text(title)
-            .font(.title3.weight(.bold))
-            .padding(.horizontal)
-    }
+    var body: some View { Text(title).font(.title3.weight(.bold)).padding(.horizontal) }
 }
 
-// MARK: - Play buttons
-
-struct PlayButtons: View {
-    let contextURI: String
-    @Environment(PlayerStore.self) private var player
-
-    var body: some View {
-        HStack(spacing: 14) {
-            Button {
-                player.playShuffled(context: contextURI)
-            } label: {
-                Image(systemName: "shuffle")
-                    .font(.title3.weight(.semibold))
-                    .frame(width: 48, height: 48)
-                    .glassCircle()
-            }
-            Button {
-                player.play(context: contextURI)
-            } label: {
-                Image(systemName: "play.fill")
-                    .font(.title2)
-                    .foregroundStyle(.black)
-                    .frame(width: 56, height: 56)
-                    .background(Color.brand, in: Circle())
-            }
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-// MARK: - Navigation
+// MARK: - Navigation routes
 
 enum Route: Hashable {
+    // Audius
+    case audiusArtist(String)       // artist ID
+    case audiusPlaylist(String)     // playlist ID
+    // Local
+    case localPlaylist(String)      // playlist ID
+    // Spotify (remote / import)
     case liked
     case playlist(SPlaylist)
     case album(id: String, name: String)
@@ -176,6 +142,9 @@ extension View {
     func withRoutes() -> some View {
         navigationDestination(for: Route.self) { route in
             switch route {
+            case .audiusArtist(let id): AudiusArtistView(artistID: id)
+            case .audiusPlaylist(let id): AudiusPlaylistView(playlistID: id)
+            case .localPlaylist(let id): LocalPlaylistView(playlistID: id)
             case .liked: LikedSongsView()
             case .playlist(let p): PlaylistView(playlist: p)
             case .album(let id, let name): AlbumView(id: id, name: name)
@@ -185,7 +154,6 @@ extension View {
     }
 }
 
-/// Removes the small amount of HTML Spotify puts into playlist descriptions.
 func plainText(_ s: String?) -> String {
     guard let s, !s.isEmpty else { return "" }
     return s.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)

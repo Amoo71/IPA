@@ -25,9 +25,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.amoo71.litespot
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
-        SWIFT_OBJC_BRIDGING_HEADER: engine/litespot_engine.h
-        LIBRARY_SEARCH_PATHS: $(SRCROOT)/engine/target/aarch64-apple-ios/release
-        OTHER_LDFLAGS: -llitespot_engine -lresolv -lc++
+        OTHER_LDFLAGS: -lresolv
     dependencies:
       - sdk: AudioToolbox.framework
       - sdk: CoreAudio.framework

@@ -93,18 +93,21 @@ struct PlayerView: View {
                 }
                 Spacer()
                 VStack(spacing: 0) {
-                    Text(player.isRemote ? "ÜBER SPOTIFY-APP" : "SPIELT AUF DIESEM IPHONE")
+                    Text(player.mode == .spotifyRemote ? "ÜBER SPOTIFY-APP" : "SPIELT AUF DIESEM IPHONE")
                         .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                    Text(player.isRemote ? (player.remoteDevice ?? "Spotify") : "\(player.engine.quality.rawValue) kbit/s")
+                    Text(player.mode == .audius ? "Audius" : player.mode == .local ? "Lokale Datei" : "Spotify")
                         .font(.caption.weight(.semibold))
                 }
                 Spacer()
                 Menu {
-                    if let uri = t?.uri {
-                        Button { player.addToQueue(uri) } label: { Label("Nochmal zur Warteschlange", systemImage: "text.line.last.and.arrowtriangle.forward") }
+                    if let t {
+                        Button { player.addToQueue(t) } label: { Label("Nochmal zur Warteschlange", systemImage: "text.line.last.and.arrowtriangle.forward") }
                     }
                     if let id = t?.trackID {
-                        ShareLink(item: URL(string: "https://open.spotify.com/track/\(id)")!) { Label("Teilen", systemImage: "square.and.arrow.up") }
+                        ShareLink(item: URL(string: "https://open.spotify.com/track/\(id)")!) { Label("Teilen (Spotify)", systemImage: "square.and.arrow.up") }
+                    }
+                    if let id = t?.audiusID {
+                        ShareLink(item: URL(string: "https://audius.co/tracks/\(id)")!) { Label("Teilen (Audius)", systemImage: "square.and.arrow.up") }
                     }
                 } label: {
                     Image(systemName: "ellipsis")
@@ -144,14 +147,6 @@ struct PlayerView: View {
                         .lineLimit(1)
                 }
                 Spacer()
-                Button { player.toggleLike() } label: {
-                    Image(systemName: player.isLiked == true ? "heart.fill" : "heart")
-                        .font(.title2)
-                        .foregroundStyle(player.isLiked == true ? Color.brand : .primary)
-                        .contentTransition(.symbolEffect(.replace))
-                }
-                .buttonStyle(.plain)
-                .sensoryFeedback(.success, trigger: player.isLiked)
             }
 
             // Progress: interpolated locally, redrawn twice a second only while visible & playing.

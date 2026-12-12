@@ -3,265 +3,202 @@ import SwiftUI
 // MARK: - Shared header
 
 struct DetailHeader: View {
-    let images: [SImage]?
-    var systemImage: String? = nil
+    let imageURL: URL?
     let title: String
     let subtitle: String
     var circle = false
-    let contextURI: String?
 
     var body: some View {
-        VStack(spacing: 14) {
-            Group {
-                if let systemImage {
-                    ZStack {
-                        LinearGradient(colors: [Color.brand, Color.brand.opacity(0.3)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                        Image(systemName: systemImage).font(.system(size: 70)).foregroundStyle(.white)
-                    }
-                    .frame(width: 220, height: 220)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                } else {
-                    Artwork(url: art(images), size: 220, radius: 14, circle: circle)
-                }
-            }
-            .shadow(color: .black.opacity(0.5), radius: 20, y: 10)
-            Text(title)
-                .font(.title2.weight(.bold))
-                .multilineTextAlignment(.center)
-            if !subtitle.isEmpty {
-                Text(subtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(3)
-            }
-            if let contextURI { PlayButtons(contextURI: contextURI) }
+        VStack(spacing: 12) {
+            Artwork(url: imageURL, size: 180, radius: circle ? 90 : 12, circle: circle)
+            Text(title).font(.title2.bold()).multilineTextAlignment(.center)
+            Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-        .listRowSeparator(.hidden)
-        .listRowBackground(Color.clear)
+        .padding()
     }
 }
 
-// MARK: - Liked songs
+// MARK: - Audius Artist
 
-struct LikedSongsView: View {
-    @Environment(SpotifyAPI.self) private var api
+struct AudiusArtistView: View {
+    let artistID: String
     @Environment(PlayerStore.self) private var player
-    @State private var tracks: [STrack] = []
-    @State private var next: String?
-    @State private var loaded = false
+    @State private var artist: AUser?
+    @State private var tracks: [ATrack] = []
 
     var body: some View {
-        List {
-            DetailHeader(images: nil, systemImage: "heart.fill", title: "Lieblingssongs",
-                         subtitle: tracks.isEmpty ? "" : "\(tracks.count)\(next == nil ? "" : "+") Songs",
-                         contextURI: player.likedSongsContext)
-            ForEach(Array(tracks.enumerated()), id: \.offset) { i, t in
-                Button {
-                    if let ctx = player.likedSongsContext {
-                        player.play(context: ctx, offsetURI: t.uri)
-                    } else {
-                        player.play(uris: tracks.map(\.uri), offsetURI: t.uri)
-                    }
-                } label: { TrackRow(track: t) }
-                .buttonStyle(.plain)
-                .clearRow()
-                .onAppear { if i == tracks.count - 1 { Task { await loadMore() } } }
-            }
-        }
-        .listStyle(.plain)
-        .screenBackground()
-        .navigationTitle("Lieblingssongs")
-        .navigationBarTitleDisplayMode(.inline)
-        .overlay { if !loaded { ProgressView() } }
-        .task {
-            guard !loaded else { return }
-            if player.userID == nil { player.userID = try? await api.me().id }
-            if let page = try? await api.savedTracks() {
-                tracks = page.items.map(\.track)
-                next = page.next
-            }
-            loaded = true
-        }
-    }
+        ScrollView {
+            if let artist {
+                DetailHeader(
+                    imageURL: artist.profilePicture?.large,
+                    title: artist.name,
+                    subtitle: "\(artist.followerCount ?? 0) Follower · \(artist.trackCount ?? 0) Songs",
+                    circle: true
+                )
 
-    private func loadMore() async {
-        guard let n = next, let url = URL(string: n) else { return }
-        next = nil
-        if let page: Paging<SavedTrack> = try? await api.get(url: url) {
-            tracks += page.items.map(\.track)
-            next = page.next
+                if !tracks.isEmpty {
+                    Button {
+                        player.play(tracks: tracks.map { $0.toNowTrack() })
+                    } label: {
+                        Image(systemName: "play.fill")
+                            .font(.title2).foregroundStyle(.black)
+                            .frame(width: 56, height: 56)
+                            .background(Color.brand, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.bottom, 8)
+
+                    ForEach(Array(tracks.enumerated()), id: \.element.id) { i, track in
+                        AudiusTrackRow(track: track) {
+                            player.play(tracks: tracks.map { $0.toNowTrack() }, at: i)
+                        }
+                    }
+                    .padding(.horizontal)
+                }
+
+                // Credit
+                Text("Musik von Audius · Künstler: \(artist.name)")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .padding()
+            } else {
+                ProgressView().padding(.top, 60)
+            }
+            Spacer(minLength: 120)
+        }
+        .screenBackground()
+        .task {
+            artist = try? await AudiusAPI.shared.user(id: artistID)
+            tracks = (try? await AudiusAPI.shared.userTracks(id: artistID)) ?? []
         }
     }
 }
 
-// MARK: - Playlist
+// MARK: - Audius Playlist
+
+struct AudiusPlaylistView: View {
+    let playlistID: String
+    @Environment(PlayerStore.self) private var player
+    @State private var tracks: [ATrack] = []
+    @State private var title = ""
+
+    var body: some View {
+        ScrollView {
+            if !tracks.isEmpty {
+                Text(title).font(.title2.bold()).padding()
+
+                Button {
+                    player.play(tracks: tracks.map { $0.toNowTrack() })
+                } label: {
+                    Image(systemName: "play.fill")
+                        .font(.title2).foregroundStyle(.black)
+                        .frame(width: 56, height: 56)
+                        .background(Color.brand, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .padding(.bottom, 8)
+
+                ForEach(Array(tracks.enumerated()), id: \.element.id) { i, track in
+                    AudiusTrackRow(track: track) {
+                        player.play(tracks: tracks.map { $0.toNowTrack() }, at: i)
+                    }
+                }
+                .padding(.horizontal)
+
+                Text("Musik von Audius")
+                    .font(.caption2).foregroundStyle(.tertiary).padding()
+            } else {
+                ProgressView().padding(.top, 60)
+            }
+            Spacer(minLength: 120)
+        }
+        .screenBackground()
+        .task {
+            tracks = (try? await AudiusAPI.shared.playlistTracks(id: playlistID)) ?? []
+        }
+    }
+}
+
+// MARK: - Local Playlist
+
+struct LocalPlaylistView: View {
+    let playlistID: String
+    @Environment(PlayerStore.self) private var player
+
+    var body: some View {
+        let playlist = LocalFileManager.shared.playlists.first { $0.id == playlistID }
+        let tracks = playlist.map { LocalFileManager.shared.tracksFor(playlist: $0) } ?? []
+
+        ScrollView {
+            if let playlist {
+                Text(playlist.name).font(.title2.bold()).padding()
+
+                if !tracks.isEmpty {
+                    Button {
+                        player.play(tracks: tracks.map { $0.toNowTrack() })
+                    } label: {
+                        Image(systemName: "play.fill")
+                            .font(.title2).foregroundStyle(.black)
+                            .frame(width: 56, height: 56)
+                            .background(Color.brand, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.bottom, 8)
+
+                    ForEach(Array(tracks.enumerated()), id: \.element.id) { i, track in
+                        Button {
+                            player.play(tracks: tracks.map { $0.toNowTrack() }, at: i)
+                        } label: {
+                            HStack(spacing: 12) {
+                                Text("\(i + 1)").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary).frame(width: 26)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(track.title).font(.subheadline).lineLimit(1)
+                                    Text(track.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                Spacer()
+                                Text(track.durationMs.mmss).font(.caption).foregroundStyle(.tertiary)
+                            }
+                            .padding(.vertical, 2)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.horizontal)
+                }
+            } else {
+                Text("Playlist nicht gefunden").foregroundStyle(.secondary).padding(.top, 60)
+            }
+            Spacer(minLength: 120)
+        }
+        .screenBackground()
+    }
+}
+
+// MARK: - Spotify views (kept for remote mode / import)
+
+struct LikedSongsView: View {
+    var body: some View {
+        Text("Lieblingssongs (Spotify Remote)").screenBackground()
+    }
+}
 
 struct PlaylistView: View {
     let playlist: SPlaylist
-    @Environment(SpotifyAPI.self) private var api
-    @Environment(PlayerStore.self) private var player
-
-    @State private var tracks: [STrack] = []
-    @State private var next: String?
-    @State private var failed = false
-    @State private var loaded = false
-
     var body: some View {
-        List {
-            DetailHeader(
-                images: playlist.images,
-                title: playlist.name,
-                subtitle: [plainText(playlist.description), playlist.owner?.displayName ?? ""].filter { !$0.isEmpty }.joined(separator: "\n"),
-                contextURI: playlist.uri
-            )
-            if failed {
-                Text("Titelliste konnte nicht geladen werden – Abspielen funktioniert trotzdem.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .listRowSeparator(.hidden)
-                    .clearRow()
-            }
-            ForEach(Array(tracks.enumerated()), id: \.offset) { i, t in
-                Button {
-                    player.play(context: playlist.uri, offsetURI: t.uri)
-                } label: { TrackRow(track: t) }
-                .buttonStyle(.plain)
-                .clearRow()
-                .onAppear { if i == tracks.count - 1 { Task { await loadMore() } } }
-            }
-        }
-        .listStyle(.plain)
-        .screenBackground()
-        .navigationTitle(playlist.name)
-        .navigationBarTitleDisplayMode(.inline)
-        .task { if !loaded { await load() } }
-    }
-
-    private func load() async {
-        do {
-            let page = try await api.playlistItems(playlist.id)
-            tracks = page.items.compactMap(\.track)
-            next = page.next
-        } catch {
-            failed = true
-        }
-        loaded = true
-    }
-
-    private func loadMore() async {
-        guard let n = next, let url = URL(string: n) else { return }
-        next = nil
-        if let page: Paging<PlaylistEntry> = try? await api.get(url: url) {
-            tracks += page.items.compactMap(\.track)
-            next = page.next
-        }
+        Text(playlist.name).screenBackground()
     }
 }
-
-// MARK: - Album
 
 struct AlbumView: View {
-    let id: String
-    let name: String
-    @Environment(SpotifyAPI.self) private var api
-    @Environment(PlayerStore.self) private var player
-    @State private var album: FullAlbum?
-
+    let id: String; let name: String
     var body: some View {
-        List {
-            if let album {
-                DetailHeader(
-                    images: album.images,
-                    title: album.name,
-                    subtitle: [album.artists?.map(\.name).joined(separator: ", ") ?? "", String((album.releaseDate ?? "").prefix(4))]
-                        .filter { !$0.isEmpty }.joined(separator: " · "),
-                    contextURI: album.uri
-                )
-                if let artist = album.artists?.first, let aid = artist.id {
-                    NavigationLink(value: Route.artist(id: aid, name: artist.name)) {
-                        Label(artist.name, systemImage: "person.circle")
-                    }
-                    .clearRow()
-                }
-                ForEach(Array((album.tracks?.items ?? []).enumerated()), id: \.offset) { i, t in
-                    Button {
-                        player.play(context: album.uri, offsetURI: t.uri)
-                    } label: { TrackRow(track: t, index: i + 1, showArt: false) }
-                    .buttonStyle(.plain)
-                    .clearRow()
-                }
-            }
-        }
-        .listStyle(.plain)
-        .screenBackground()
-        .navigationTitle(name)
-        .navigationBarTitleDisplayMode(.inline)
-        .overlay { if album == nil { ProgressView() } }
-        .task {
-            if album == nil {
-                do { album = try await api.album(id) } catch { player.showToast(error.localizedDescription) }
-            }
-        }
+        Text(name).screenBackground()
     }
 }
 
-// MARK: - Artist
-
 struct ArtistView: View {
-    let id: String
-    let name: String
-    @Environment(SpotifyAPI.self) private var api
-    @Environment(PlayerStore.self) private var player
-    @State private var artist: SArtist?
-    @State private var top: [STrack] = []
-    @State private var albums: [SAlbum] = []
-
+    let id: String; let name: String
     var body: some View {
-        List {
-            DetailHeader(
-                images: artist?.images,
-                title: name,
-                subtitle: (artist?.genres ?? []).prefix(3).joined(separator: " · "),
-                circle: true,
-                contextURI: "spotify:artist:\(id)"
-            )
-            if !top.isEmpty {
-                Section("Beliebt") {
-                    ForEach(Array(top.prefix(10).enumerated()), id: \.offset) { i, t in
-                        Button {
-                            player.play(uris: top.map(\.uri), offsetURI: t.uri)
-                        } label: { TrackRow(track: t, index: i + 1, showArt: true) }
-                        .buttonStyle(.plain)
-                        .clearRow()
-                    }
-                }
-            }
-            if !albums.isEmpty {
-                Section("Releases") {
-                    ForEach(albums, id: \.id) { a in
-                        NavigationLink(value: Route.album(id: a.id, name: a.name)) {
-                            MediaRow(title: a.name, subtitle: [a.year, (a.albumType ?? "").capitalized].filter { !$0.isEmpty }.joined(separator: " · "), images: a.images)
-                        }
-                        .clearRow()
-                    }
-                }
-            }
-        }
-        .listStyle(.plain)
-        .screenBackground()
-        .navigationTitle(name)
-        .navigationBarTitleDisplayMode(.inline)
-        .task {
-            guard artist == nil else { return }
-            async let a = api.artist(id)
-            async let tt = api.artistTopTracks(id)
-            async let al = api.artistAlbums(id)
-            artist = try? await a
-            top = (try? await tt) ?? []
-            albums = (try? await al.items) ?? []
-        }
+        Text(name).screenBackground()
     }
 }

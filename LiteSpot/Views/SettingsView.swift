@@ -2,12 +2,8 @@ import SwiftUI
 import UIKit
 
 struct SettingsView: View {
-    @Environment(PlayerStore.self) private var player
     @Environment(AuthManager.self) private var auth
-    @Environment(SpotifyAPI.self) private var api
     @Environment(\.dismiss) private var dismiss
-    @State private var user: SUser?
-    @State private var showWebSetup = false
 
     var body: some View {
         @Bindable var look = Appearance.shared
@@ -69,52 +65,37 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Picker("Abspielen über", selection: Binding(get: { player.mode }, set: { player.setMode($0) })) {
-                        Text("Eingebaute Engine").tag(PlayerStore.Mode.engine)
-                        Text("Spotify-App (Fallback)").tag(PlayerStore.Mode.remote)
-                    }
-                    HStack {
-                        Text("Status")
-                        Spacer()
-                        statusLabel
-                    }
-                    Picker("Qualität", selection: Binding(get: { player.engine.quality }, set: { player.engine.setQuality($0) })) {
-                        ForEach(Engine.Quality.allCases) { Text($0.label).tag($0) }
-                    }
-                    Button("Audio testen (kurzer Ton)") { AudioOutput.shared.testTone() }
-                    Button("Neu verbinden") { player.engine.start(token: nil) }
-                    NavigationLink("Engine-Log") { EngineLogView() }
+                    LabeledContent("Lokale Dateien", value: "\(LocalFileManager.shared.allTracks().count) Songs")
+                    LabeledContent("Quelle", value: "Audius + Lokale Dateien")
                 } header: {
                     Text("Wiedergabe")
                 } footer: {
-                    if player.mode == .remote {
-                        Text("Strom sparen mit der Spotify-App: Playlists dort herunterladen (dann wird nichts gestreamt), wenn möglich WLAN statt Mobilfunk nutzen und Streaming-Qualität im Mobilnetz senken. LiteSpot darf beim Hören geschlossen sein – Steuerung dann über den Sperrbildschirm.")
+                    Text("Lautstärke über die iPhone-Tasten. Lokale Dateien über Bibliothek → Dateien importieren hinzufügen.")
+                }
+
+                Section {
+                    if auth.isLoggedIn {
+                        LabeledContent("Spotify", value: "Verbunden")
+                        Button("Spotify trennen", role: .destructive) {
+                            auth.logout()
+                        }
                     } else {
-                        Text("Gespielte Songs werden lokal zwischengespeichert (max. 1 GB), damit Wiederholungen kein Netz brauchen. Lautstärke über die iPhone-Tasten.")
-                    }
-                }
-
-                Section {
-                    LabeledContent("Verbindung", value: auth.hasWebClient ? "Eigene Client ID" : "Gemeinsam (kann drosseln)")
-                    Button(auth.hasWebClient ? "Client ID ändern" : "Eigene Client ID einrichten") { showWebSetup = true }
-                    if auth.hasWebClient {
-                        Button("Eigene Client ID trennen", role: .destructive) { auth.disconnectWebClient(); api.clearCache() }
-                    }
-                } header: {
-                    Text("Startseite, Suche & Bibliothek")
-                } footer: {
-                    Text("Spotify drosselt die gemeinsame Kennung stark (Fehler 429). Mit deiner eigenen Client ID hast du ein eigenes Kontingent.")
-                }
-
-                Section {
-                    if let name = user?.displayName { LabeledContent("Angemeldet als", value: name) }
-                    Button("Abmelden", role: .destructive) {
-                        player.engine.logout()
-                        auth.logout()
-                        dismiss()
+                        LabeledContent("Spotify", value: "Nicht verbunden")
+                        Text("Verbinde Spotify in der Bibliothek, um Playlists zu importieren.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 } header: {
                     Text("Konto")
+                } footer: {
+                    Text("Spotify-Login wird nur für Playlist-Import benötigt. Musik läuft über lokale Dateien und Audius.")
+                }
+
+                Section {
+                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")
+                    Link("Audius", destination: URL(string: "https://audius.co")!)
+                } header: {
+                    Text("Info")
                 }
             }
             .navigationTitle("Einstellungen")
@@ -122,28 +103,9 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
             }
-            .task { user = try? await api.me() }
-            .sheet(isPresented: $showWebSetup) { WebSetupView(asSheet: true) }
             .onChange(of: look.signature) { _, _ in look.save() }
         }
         .tint(Color.brand)
-    }
-
-    @ViewBuilder private var statusLabel: some View {
-        if player.mode == .remote {
-            Text(player.remoteDevice ?? "Spotify-App").foregroundStyle(.secondary)
-        } else {
-            engineStatusLabel
-        }
-    }
-
-    @ViewBuilder private var engineStatusLabel: some View {
-        switch player.engine.status {
-        case .off: Text("Aus").foregroundStyle(.secondary)
-        case .connecting: Text("Verbinde …").foregroundStyle(.secondary)
-        case .ready: Label("Bereit", systemImage: "checkmark.circle.fill").foregroundStyle(Color.brand)
-        case .error: Label("Fehler", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
-        }
     }
 }
 
@@ -165,33 +127,5 @@ private struct ThemeCard: View {
         }
         .frame(width: 96)
         .contentShape(Rectangle())
-    }
-}
-
-struct EngineLogView: View {
-    @Environment(PlayerStore.self) private var player
-    @State private var text = ""
-
-    var body: some View {
-        ScrollView {
-            Text(text.isEmpty ? "Noch keine Einträge." : text)
-                .font(.caption2.monospaced())
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
-        }
-        .navigationTitle("Engine-Log")
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { UIPasteboard.general.string = text } label: { Image(systemName: "doc.on.doc") }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                ShareLink(item: text) { Image(systemName: "square.and.arrow.up") }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { text = player.engine.copyLog() } label: { Image(systemName: "arrow.clockwise") }
-            }
-        }
-        .onAppear { text = player.engine.copyLog() }
     }
 }

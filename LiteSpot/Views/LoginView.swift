@@ -1,55 +1,62 @@
 import SwiftUI
 
+/// Spotify login sheet — optional, only for playlist import.
 struct LoginView: View {
     @Environment(AuthManager.self) private var auth
-    @Environment(PlayerStore.self) private var player
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        ZStack {
-            ThemeBackground(paused: false)
-            VStack(alignment: .leading, spacing: 22) {
-                Spacer()
-                Image(systemName: "waveform.circle.fill")
-                    .font(.system(size: 64))
-                    .foregroundStyle(Color.brand)
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("LiteSpot")
-                        .font(.system(size: 44, weight: .heavy))
-                    Text("Deine Musik. Schnell, leicht, sparsam.")
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                }
+        NavigationStack {
+            ZStack {
+                ThemeBackground(paused: false)
+                VStack(alignment: .leading, spacing: 22) {
+                    Spacer()
+                    Image(systemName: "music.note.list")
+                        .font(.system(size: 54))
+                        .foregroundStyle(Color.brand)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Spotify verbinden")
+                            .font(.system(size: 34, weight: .heavy))
+                        Text("Importiere deine Playlists und finde die Songs auf Audius oder in deinen Dateien.")
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                    }
 
-                Button {
-                    Task {
-                        if let token = await auth.login() {
-                            player.engine.start(token: token)
+                    Button {
+                        Task {
+                            _ = await auth.login()
+                            if auth.isLoggedIn { dismiss() }
                         }
+                    } label: {
+                        HStack {
+                            if auth.isBusy { ProgressView().tint(.black) }
+                            Text("Mit Spotify anmelden").fontWeight(.bold)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 17)
+                        .foregroundStyle(.black)
+                        .background(Color.brand, in: Capsule())
                     }
-                } label: {
-                    HStack {
-                        if auth.isBusy { ProgressView().tint(.black) }
-                        Text("Mit Spotify anmelden").fontWeight(.bold)
+                    .buttonStyle(.plain)
+                    .disabled(auth.isBusy)
+
+                    if let err = auth.errorMessage {
+                        Text(err).font(.footnote).foregroundStyle(.red)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 17)
-                    .foregroundStyle(.black)
-                    .background(Color.brand, in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .disabled(auth.isBusy)
 
-                if let err = auth.errorMessage {
-                    Text(err).font(.footnote).foregroundStyle(.red)
+                    Text("Der Login wird nur für den Playlist-Import gebraucht. Musik läuft über lokale Dateien und Audius – kein Spotify Premium nötig.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Spacer().frame(height: 30)
                 }
-
-                Text("Einmal anmelden – danach spielt LiteSpot direkt auf deinem iPhone, ohne Spotify-App. Benötigt Spotify Premium.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                Spacer().frame(height: 30)
+                .padding(28)
             }
-            .padding(28)
+            .tint(Color.brand)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen") { dismiss() }
+                }
+            }
         }
-        .tint(Color.brand)
     }
 }
