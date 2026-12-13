@@ -80,7 +80,7 @@ final class LocalLibrary {
             let duration = (try? await asset.load(.duration)).map { Int(CMTimeGetSeconds($0) * 1000) } ?? 0
             let meta = (try? await asset.load(.commonMetadata)) ?? []
             func text(_ key: AVMetadataKey) async -> String? {
-                guard let item = AVMetadataItem.metadataItems(from: meta, filteredByIdentifier: AVMetadataIdentifier.commonIdentifier(for: key)).first else { return nil }
+                guard let item = AVMetadataItem.metadataItems(from: meta, withKey: key, keySpace: .common).first else { return nil }
                 return try? await item.load(.stringValue)
             }
             let title = await text(.commonKeyTitle) ?? src.deletingPathExtension().lastPathComponent
