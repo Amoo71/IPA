@@ -151,6 +151,8 @@ struct RootView: View {
     /// which moves Spotify's mini player above our bar.
     private func bandHeight(pad: CGFloat) -> CGFloat {
         guard !look.desktopMode, look.nav.hasBottomBar else { return 0 }
+        // collapsed: only the thin pill needs room → the mini player slides down into the space
+        if look.nav == .floating && collapsed { return (Self.pillHeight + pad + CGFloat(look.miniGap)).rounded() }
         return (barHeight + pad + CGFloat(look.miniGap)).rounded()
     }
 
@@ -374,25 +376,27 @@ struct RootView: View {
         look.navAutoCollapse && web.scrolledDown && !showLibrary && dragIndex == nil
     }
 
-    /// Collapsed: only the active tab as a small glass button (tap = bar comes back).
+    static let pillHeight: CGFloat = 7
+
+    /// Collapsed: a thin glass pill in the middle (tap or swipe up = the bar morphs back out of it).
     private var collapsedButton: some View {
-        let e = capsuleEntries.first(where: isActive) ?? capsuleEntries.first ?? entries.first
-        return HStack {
-            Button {
-                if look.haptics { UISelectionFeedbackGenerator().selectionChanged() }
-                withAnimation(look.spring) { web.scrolledDown = false }
-            } label: {
-                Image(systemName: e?.icon ?? "house.fill")
-                    .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(look.brandStyle)
-                    .frame(width: Self.baseHeight, height: Self.baseHeight)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(BubbleButtonStyle())
-            .glass(Circle(), interactive: true, id: "tabs", in: glassNS, shadow: true, surface: .bar)
-            Spacer()
-        }
-        .padding(.horizontal, 14)
+        Capsule()
+            .fill(look.brandStyle)
+            .opacity(0.55)
+            .frame(width: 120, height: Self.pillHeight)
+            .glass(Capsule(), interactive: true, id: "tabs", in: glassNS, shadow: true, surface: .bar)
+            .frame(width: 200, height: 34, alignment: .bottom)        // bigger touch area than it looks
+            .contentShape(Rectangle())
+            .onTapGesture { expandBar() }
+            .gesture(DragGesture(minimumDistance: 8).onEnded { v in if v.translation.height < -6 { expandBar() } })
+            .frame(maxWidth: .infinity)
+            .accessibilityLabel(L("Show navigation bar", "Navigationsleiste zeigen"))
+            .accessibilityAddTraits(.isButton)
+    }
+
+    private func expandBar() {
+        if look.haptics { UISelectionFeedbackGenerator().selectionChanged() }
+        withAnimation(look.spring) { web.scrolledDown = false }
     }
 
     private func floatingBar(pad: CGFloat) -> some View {

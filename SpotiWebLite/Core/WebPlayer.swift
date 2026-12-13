@@ -264,7 +264,8 @@ final class WebPlayer {
         guard abs(v - band) >= 1 else { return }
         band = v
         guard _webView != nil else { return }
-        installScripts()
+        // only the running page needs it (rebuilding all scripts on every collapse would be wasted work);
+        // after a page load it is sent again in didFinish
         webView.evaluateJavaScript("window.__lswSetBand && window.__lswSetBand(\(Int(v))); 0", completionHandler: nil)
     }
 
@@ -370,6 +371,7 @@ final class WebPlayer {
 
     fileprivate func didFinish() {
         if loading { loading = false }
+        if band > 0 { _webView?.evaluateJavaScript("window.__lswSetBand && window.__lswSetBand(\(Int(band))); 0", completionHandler: nil) }
         // the mobile page always runs at 1:1 (left-over scale = cut-off page)
         if !desktop, Appearance.shared.mobileZoom == 1, let sv = _webView?.scrollView, abs(sv.zoomScale - 1) > 0.01 {
             sv.setZoomScale(1, animated: false)
@@ -540,7 +542,9 @@ final class WebPlayer {
     [data-lsw-nav="hide"] * { visibility: hidden !important; }
     [data-lsw-navwrap]::before, [data-lsw-navwrap]::after { background: none !important; }
     [data-lsw-nav="hide"] { visibility: hidden !important; pointer-events: none !important;
-      height: var(--lsw-band, auto) !important; min-height: var(--lsw-band, 0) !important; max-height: none !important; box-sizing: border-box !important; }
+      height: var(--lsw-band, auto) !important; min-height: var(--lsw-band, 0) !important; max-height: none !important; box-sizing: border-box !important;
+      transition: height .3s ease, min-height .3s ease !important; }
+    [data-lsw-mini] { transition: translate .3s ease !important; }
     [data-lsw-nav="remove"] { display: none !important; }
 
     """
@@ -1043,7 +1047,8 @@ final class WebPlayer {
       document.documentElement.style.setProperty('--lsw-band', band && navMode === 'hide' ? (band / zoom) + 'px' : 'auto');
     }
     applyBand();
-    window.__lswSetBand = function(b){ band = b; applyBand(); fast = Math.max(fast, 3); };
+    var bandChangedAt = 0;
+    window.__lswSetBand = function(b){ if (b !== band) bandChangedAt = Date.now(); band = b; applyBand(); fast = Math.max(fast, 4); };
     // Our lift uses the separate CSS "translate" property, so it never fights Spotify's own
     // transform (drag to open). It's measured only when nothing moves, from the untranslated
     // position, and capped – so it can't add up or run away.
@@ -1055,7 +1060,7 @@ final class WebPlayer {
         if (cur) { m.style.removeProperty('translate'); m.__lswShift = 0; }
         return;
       }
-      if (touching) return;
+      if (touching || Date.now() - bandChangedAt < 450) return;   // let the slide finish first
       var tf = m.style.transform;
       if (tf && tf !== 'none') return;              // Spotify is animating it right now
       var r = m.getBoundingClientRect();
