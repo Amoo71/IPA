@@ -370,10 +370,38 @@ struct RootView: View {
 
     // MARK: Floating bar: customize ● | tabs capsule | ● search
 
+    private var collapsed: Bool {
+        look.navAutoCollapse && web.scrolledDown && !showLibrary && dragIndex == nil
+    }
+
+    /// Collapsed: only the active tab as a small glass button (tap = bar comes back).
+    private var collapsedButton: some View {
+        let e = capsuleEntries.first(where: isActive) ?? capsuleEntries.first ?? entries.first
+        return HStack {
+            Button {
+                if look.haptics { UISelectionFeedbackGenerator().selectionChanged() }
+                withAnimation(look.spring) { web.scrolledDown = false }
+            } label: {
+                Image(systemName: e?.icon ?? "house.fill")
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(look.brandStyle)
+                    .frame(width: Self.baseHeight, height: Self.baseHeight)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(BubbleButtonStyle())
+            .glass(Circle(), interactive: true, id: "tabs", in: glassNS, shadow: true, surface: .bar)
+            Spacer()
+        }
+        .padding(.horizontal, 14)
+    }
+
     private func floatingBar(pad: CGFloat) -> some View {
         VStack {
             Spacer()
             GlassContainer {
+                if collapsed {
+                    collapsedButton
+                } else {
                 HStack(spacing: 10) {
                     if let c = customizeEntry {
                         circleButton(c)
@@ -386,7 +414,9 @@ struct RootView: View {
                     if let s = searchEntry { circleButton(s) }
                 }
                 .padding(.horizontal, 14)
+                }
             }
+            .animation(look.spring, value: collapsed)
             .scaleEffect(look.barScale, anchor: .bottom)
             .padding(.bottom, pad)
             .simultaneousGesture(LongPressGesture(minimumDuration: 0.7).onEnded { _ in showSettings = true })

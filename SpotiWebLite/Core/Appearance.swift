@@ -550,6 +550,9 @@ final class Appearance {
     var artworkShadow: Bool = Store.bool("artshadow", true) { didSet { Store.set(artworkShadow, "artshadow") } }
     var playerVolume: Bool = Store.bool("playervolume", true) { didSet { Store.set(playerVolume, "playervolume") } }
 
+    /// Bar shrinks to one small button while scrolling down.
+    var navAutoCollapse: Bool = Store.bool("navcollapse", false) { didSet { Store.set(navAutoCollapse, "navcollapse") } }
+
     // More glass
     var glassTintSource: GlassTintSource = Store.pick("glasstintsrc", .accent) { didSet { Store.set(glassTintSource.rawValue, "glasstintsrc") } }
     var glassTintHex: String = Store.string("glasstinthex") ?? "#FFFFFF" { didSet { Store.set(glassTintHex, "glasstinthex") } }
@@ -677,6 +680,7 @@ final class Appearance {
     /// Reads every setting again from storage (after importing a settings file) – the UI updates live.
     /// Generated from the declarations above: one line per setting.
     func reloadFromStore() {
+        navAutoCollapse = Store.bool("navcollapse", false)
         language = Store.pick("language", .english)
         startPage = Store.pick("startpage", .home)
         haptics = Store.bool("haptics", true)

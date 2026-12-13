@@ -60,6 +60,8 @@ final class WebPlayer {
     private(set) var overlay = false
     /// Our own full player (opened by tapping Spotify's mini player).
     var showPlayer = false
+    /// Page scrolled down (for the auto-collapsing bar).
+    var scrolledDown = false
     @ObservationIgnored private var band: CGFloat = 0
     /// Tab the user just tapped: shown as active at once and kept until Spotify confirms it
     /// (older snapshots must not flip the highlight back).
@@ -379,6 +381,11 @@ final class WebPlayer {
         guard let d = body as? [String: Any] else { return }
         if let t = d["tok"] as? String {
             WebSession.shared.set(t)
+            return
+        }
+        if let sd = d["sd"] as? Int {
+            let down = sd > 0
+            if down != scrolledDown { scrolledDown = down }
             return
         }
         if d["open"] as? String == "player" {
@@ -869,7 +876,19 @@ final class WebPlayer {
         tcRAF = requestAnimationFrame(f);
       });
     }
-    document.addEventListener('scroll', function(){ cleanDue = true; watchTC(260); }, {capture: true, passive: true});
+    // scroll direction → the native bar can collapse (down) and come back (up / top)
+    var lastTop = new WeakMap(), scrollDir = 0;
+    document.addEventListener('scroll', function(ev){
+      cleanDue = true; watchTC(260);
+      var t = ev.target === document ? (document.scrollingElement || document.documentElement) : ev.target;
+      if (!t || typeof t.scrollTop !== 'number') return;
+      var st = t.scrollTop, prev = lastTop.has(t) ? lastTop.get(t) : st;
+      var d = st - prev, dir = scrollDir;
+      if (st < 40) dir = -1; else if (d > 14) dir = 1; else if (d < -14) dir = -1;
+      if (Math.abs(d) > 14 || st < 40) lastTop.set(t, st);
+      if (!lastTop.has(t)) lastTop.set(t, st);
+      if (dir !== scrollDir) { scrollDir = dir; window.webkit.messageHandlers.lsw.postMessage({sd: dir}); }
+    }, {capture: true, passive: true});
     // Spotify navigates with pushState: react at once instead of waiting for the next tick.
     function onNav(){ fast = Math.max(fast, 6); watchTC(1600); setTimeout(function(){ tick(false); }, 70); }
     ['pushState', 'replaceState'].forEach(function(k){

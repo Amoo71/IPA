@@ -60,7 +60,6 @@ struct NowPlayingView: View {
         let s = web.state
         GeometryReader { geo in
             ZStack {
-                background
                 VStack(spacing: 0) {
                     header
                     Spacer(minLength: 8)
@@ -83,8 +82,11 @@ struct NowPlayingView: View {
                 }
                 .padding(.horizontal, 24)
                 .padding(.top, geo.safeAreaInsets.top > 0 ? 4 : 16)
+                .frame(width: geo.size.width, height: geo.size.height)   // never wider than the screen
             }
+            .frame(width: geo.size.width, height: geo.size.height)
         }
+        .background { background }              // a big blurred cover must not stretch the layout
         .foregroundStyle(.white)
         .offset(y: max(0, dragY))
         .gesture(
@@ -106,7 +108,10 @@ struct NowPlayingView: View {
         ZStack {
             Color.black
             if look.playerBlur, let img = art?.backdrop {
-                Image(uiImage: img).resizable().interpolation(.high).scaledToFill().opacity(0.9)
+                Color.clear.overlay {
+                    Image(uiImage: img).resizable().interpolation(.high).scaledToFill().opacity(0.9)
+                }
+                .clipped()
             }
             if let style = look.playerFill.style(cover: art?.colors) {
                 Rectangle().fill(style).opacity(look.playerBlur && art != nil ? 0.72 : 1)

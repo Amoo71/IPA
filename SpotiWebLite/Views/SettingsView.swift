@@ -200,6 +200,7 @@ private struct NavSettings: View {
                         Toggle(L("Search as separate circle", "Suche als eigener Kreis"), isOn: $look.searchCircle)
                         Toggle(L("Customize as separate circle", "Anpassen als eigener Kreis"), isOn: $look.customizeCircle)
                         Toggle(L("Swipe across the bar to switch", "Über die Leiste wischen zum Wechseln"), isOn: $look.swipeSelect)
+                        Toggle(L("Collapse while scrolling", "Beim Scrollen einklappen"), isOn: $look.navAutoCollapse)
                     }
                     if look.nav == .gestures {
                         Toggle(L("Menu on the left edge", "Menü am linken Rand"), isOn: $look.drawerLeft)
