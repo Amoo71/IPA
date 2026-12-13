@@ -28,6 +28,7 @@ struct AppGate: View {
         .task {
             await SessionBackup.restoreIfNeeded()
             let ok = await LoginFlow.hasSession() || UserDefaults.standard.bool(forKey: "login.skipped")
+            if ok { WebPlayer.shared.prewarm() }     // Spotify starts loading while the UI comes in
             withAnimation(.smooth(duration: 0.3)) { phase = ok ? .app : .login }
         }
     }

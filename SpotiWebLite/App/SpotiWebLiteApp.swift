@@ -5,6 +5,8 @@ import AVFoundation
 struct SpotiWebLiteApp: App {
     init() {
         SettingsBackup.restoreIfNeeded()      // fresh install: last settings come back before anything reads them
+        // covers & thumbnails come from the cache instead of the network (faster, less battery)
+        URLCache.shared = URLCache(memoryCapacity: 48 * 1024 * 1024, diskCapacity: 300 * 1024 * 1024)
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .default, options: [])
         try? session.setActive(true)

@@ -450,6 +450,9 @@ final class WebPlayer {
         return Color(red: nums[0] / 255, green: nums[1] / 255, blue: nums[2] / 255).opacity(a)
     }
 
+    /// Create the web view and start loading early (before the UI that shows it is on screen).
+    func prewarm() { _ = webView }
+
     /// After our own login: show the page with the new session.
     func reloadAfterLogin() {
         guard _webView != nil else { return }
@@ -734,10 +737,11 @@ final class WebPlayer {
       }
       return null;
     }
+    var navSearchAt = 0;
     function markNav(){
       var n = q('[data-lsw-nav]');
       if (navMode === 'off') { if (n) n.removeAttribute('data-lsw-nav'); return null; }
-      if (!n) n = findNav();
+      if (!n && Date.now() - navSearchAt > 1500) { navSearchAt = Date.now(); n = findNav(); }   // not on every check
       if (n && n.getAttribute('data-lsw-nav') !== navMode) n.setAttribute('data-lsw-nav', navMode);
       clearBand(n);
       return n;
@@ -802,41 +806,56 @@ final class WebPlayer {
     window.__lswSetNav = function(m){ navMode = m; applyBand(); fast = 10; tick(true); };
 
     // --- Open an item in the running web app (no reload) and press its play button ---
-    function tryAutoplay(path){
-      var started = Date.now();
-      (function attempt(){
-        if (Date.now() - started > 9000) {          // router didn't react → real page load, then play
+    // Play as soon as the NEW page is there: its heading changes (or new play buttons appear).
+    // Reacts to page changes directly instead of waiting a fixed time.
+    function heading(){ var h = q('main h1') || q('h1'); return h ? (h.textContent || '').trim() : ''; }
+    function tryAutoplay(path, oldHead, oldButtons){
+      var started = Date.now(), done = false, mo = null, pending = null;
+      function finish(){ done = true; if (mo) mo.disconnect(); if (pending) clearTimeout(pending); }
+      function attempt(){
+        if (done) return;
+        var age = Date.now() - started;
+        if (age > 9000) {                           // router didn't react → real page load, then play
+          finish();
           if (location.pathname !== path || !document.querySelector('main')) {
             try { sessionStorage.setItem('lsw.autoplay', path); } catch(e){}
             location.assign(path);
           }
           return;
         }
-        if (location.pathname === path && Date.now() - started > 900) {
-          var scope = q('main') || document, cands = scope.querySelectorAll('[data-testid="play-button"],button[aria-label]');
-          for (var i = 0; i < cands.length; i++) {
-            var b = cands[i], lab = (b.getAttribute('aria-label') || '').toLowerCase(), tid = b.getAttribute('data-testid') || '';
-            if (b.closest('[data-lsw-nav],[data-lsw-mini],[data-testid*="now-playing"],footer,aside')) continue;
-            if (tid !== 'play-button' && !/^(play|abspielen|wiedergabe|wiedergeben)\b/.test(lab)) continue;
-            var r = b.getBoundingClientRect();
-            if (r.width < 20 || r.height < 20 || r.bottom < 0 || r.top > window.innerHeight) continue;
-            if (!/pause/.test(lab)) b.click();
-            setTimeout(function(){ tick(true); }, 500);
-            return;
-          }
+        if (location.pathname !== path) return;
+        var fresh = heading() !== oldHead;
+        var scope = q('main') || document, cands = scope.querySelectorAll('[data-testid="play-button"],button[aria-label]');
+        for (var i = 0; i < cands.length; i++) {
+          var b = cands[i], lab = (b.getAttribute('aria-label') || '').toLowerCase(), tid = b.getAttribute('data-testid') || '';
+          if (b.closest('[data-lsw-nav],[data-lsw-mini],[data-testid*="now-playing"],footer,aside')) continue;
+          if (tid !== 'play-button' && !/^(play|abspielen|wiedergabe|wiedergeben)\b/.test(lab)) continue;
+          // old page's button: only once the new page is clearly there (heading changed or a moment passed)
+          if (oldButtons.indexOf(b) >= 0 && !fresh && age < 1200) continue;
+          var r = b.getBoundingClientRect();
+          if (r.width < 20 || r.height < 20 || r.bottom < 0 || r.top > window.innerHeight) continue;
+          finish();
+          if (!/pause/.test(lab)) b.click();
+          setTimeout(function(){ tick(true); }, 250);
+          return;
         }
-        setTimeout(attempt, 400);
-      })();
+      }
+      try {
+        mo = new MutationObserver(function(){ if (!pending) pending = setTimeout(function(){ pending = null; attempt(); }, 30); });
+        mo.observe(document.body, {childList: true, subtree: true, characterData: true});
+      } catch(e){}
+      (function poll(){ if (done) return; attempt(); if (!done) setTimeout(poll, 150); })();
     }
     window.__lswOpen = function(path, autoplay){
+      var oldHead = heading(), oldButtons = Array.prototype.slice.call(document.querySelectorAll('[data-testid="play-button"],button[aria-label]'));
       if (location.pathname !== path) { history.pushState({}, '', path); window.dispatchEvent(new PopStateEvent('popstate', {state: {}})); }
       fast = 8;
-      if (autoplay) tryAutoplay(path);
+      if (autoplay) tryAutoplay(path, location.pathname === path && oldHead ? oldHead + ' ' : oldHead, oldButtons);
     };
     try {
       if (sessionStorage.getItem('lsw.autoplay') === location.pathname) {
         sessionStorage.removeItem('lsw.autoplay');
-        window.addEventListener('load', function(){ tryAutoplay(location.pathname); });
+        window.addEventListener('load', function(){ tryAutoplay(location.pathname, '', []); });
       }
     } catch(e){}
 
@@ -1068,6 +1087,7 @@ final class WebPlayer {
 
     // --- Spotify's full-screen player open? (a screen-high layer with a progress slider, not the page itself) ---
     function npvOpen(){
+      if (!q('[data-lsw-mini]') && !(navigator.mediaSession && navigator.mediaSession.metadata)) return false;  // nothing loaded
       var W = window.innerWidth, Hh = window.innerHeight;
       var e = document.elementFromPoint(W / 2, Hh * 0.45);
       while (e && e !== document.body && e !== document.documentElement) {

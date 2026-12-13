@@ -286,21 +286,26 @@ final class LibraryStore {
         error = nil
         defer { loading = false }
         do {
-            var new: [String: [LibraryItem]] = [:]
-            new[LibrarySection.playlists.rawValue] = try await pages("me/playlists?limit=50", maxPages: 6) { o in
+            // the four sections load at the same time (was one after another)
+            async let playlists = pages("me/playlists?limit=50", maxPages: 6) { o in
                 Self.item(o, subtitle: (o["owner"] as? [String: Any])?["display_name"] as? String ?? "Playlist")
             }
-            new[LibrarySection.songs.rawValue] = try await pages("me/tracks?limit=50", maxPages: 8) { o in
+            async let songs = pages("me/tracks?limit=50", maxPages: 8) { o in
                 (o["track"] as? [String: Any]).flatMap { t in
                     Self.item(t, subtitle: Self.artists(t), imageFrom: t["album"] as? [String: Any])
                 }
             }
-            new[LibrarySection.albums.rawValue] = try await pages("me/albums?limit=50", maxPages: 6) { o in
+            async let albums = pages("me/albums?limit=50", maxPages: 6) { o in
                 (o["album"] as? [String: Any]).flatMap { a in Self.item(a, subtitle: Self.artists(a)) }
             }
-            new[LibrarySection.artists.rawValue] = try await pages("me/following?type=artist&limit=50", maxPages: 6, container: "artists") { o in
+            async let artists = pages("me/following?type=artist&limit=50", maxPages: 6, container: "artists") { o in
                 Self.item(o, subtitle: L("Artist", "Künstler"))
             }
+            var new: [String: [LibraryItem]] = [:]
+            new[LibrarySection.playlists.rawValue] = try await playlists
+            new[LibrarySection.songs.rawValue] = try await songs
+            new[LibrarySection.albums.rawValue] = try await albums
+            new[LibrarySection.artists.rawValue] = try await artists
             items = new
             updated = Date()
             if let d = try? JSONEncoder().encode(Cache(items: new, updated: Date())) { try? d.write(to: file, options: .atomic) }
