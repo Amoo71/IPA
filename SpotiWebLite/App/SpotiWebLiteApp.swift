@@ -7,6 +7,13 @@ struct SpotiWebLiteApp: App {
         SettingsBackup.restoreIfNeeded()      // fresh install: last settings come back before anything reads them
         // covers & thumbnails come from the cache instead of the network (faster, less battery)
         URLCache.shared = URLCache(memoryCapacity: 48 * 1024 * 1024, diskCapacity: 300 * 1024 * 1024)
+        // low memory: give back caches instead of being closed by iOS (disk cache stays)
+        NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in
+            let mem = URLCache.shared.memoryCapacity
+            URLCache.shared.memoryCapacity = 0
+            URLCache.shared.memoryCapacity = mem
+            MainActor.assumeIsolated { Artwork.clearCache() }
+        }
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .default, options: [])
         try? session.setActive(true)

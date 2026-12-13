@@ -21,10 +21,12 @@ struct ThemeBackground: View {
     var unlocked = false
     @Environment(\.scenePhase) private var phase
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+    @State private var hot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
 
     var body: some View {
         let look = Appearance.shared
-        let stop = paused || phase != .active || (lowPower && look.pauseInLowPower)
+        // also rests while the iPhone is hot, so it doesn't throttle and Spotify stays smooth
+        let stop = paused || phase != .active || (lowPower && look.pauseInLowPower) || hot
         Group {
             if look.backgroundSource == .wallpaper, let w = WallpaperStore.shared.wallpaper(look.wallpaperID) {
                 WallpaperView(wallpaper: w, unlocked: unlocked, paused: stop)
@@ -38,6 +40,9 @@ struct ThemeBackground: View {
         .accessibilityHidden(true)
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
             lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        }
+        .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)) { _ in
+            hot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
         }
     }
 

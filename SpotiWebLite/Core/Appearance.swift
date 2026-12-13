@@ -478,17 +478,17 @@ final class Appearance {
     var autoInstallUpdates: Bool = Store.bool("autoinstall", true) { didSet { Store.set(autoInstallUpdates, "autoinstall") } }
 
     // Page
-    var desktopMode: Bool = Store.bool("desktop", true) { didSet { Store.set(desktopMode, "desktop") } }
+    var desktopMode: Bool = Store.bool("desktop", false) { didSet { Store.set(desktopMode, "desktop") } }
     var desktopZoom: Double = Store.double("desktopzoom", 0.6) { didSet { Store.set(desktopZoom, "desktopzoom") } }
     var mobileZoom: Double = Store.double("mobilezoom", 1.0) { didSet { Store.set(mobileZoom, "mobilezoom") } }
-    var webTheme: WebTheme = Store.pick("webtheme", .original) { didSet { Store.set(webTheme.rawValue, "webtheme") } }
+    var webTheme: WebTheme = Store.pick("webtheme", .oled) { didSet { Store.set(webTheme.rawValue, "webtheme") } }
     var useAccent: Bool = Store.bool("useaccent", false) { didSet { Store.set(useAccent, "useaccent") } }
     var cleanPage: Bool = Store.bool("cleanpage", true) { didSet { Store.set(cleanPage, "cleanpage") } }
     var strip: StripMode = Store.pick("strip", .auto) { didSet { Store.set(strip.rawValue, "strip") } }
     var backSwipe: Bool = Store.bool("backswipe", true) { didSet { Store.set(backSwipe, "backswipe") } }
 
     // Background (Glass look)
-    var theme: ThemeKind = Store.pick("theme", .aurora) { didSet { Store.set(theme.rawValue, "theme") } }
+    var theme: ThemeKind = Store.pick("theme", .oled) { didSet { Store.set(theme.rawValue, "theme") } }
     var intensity: Double = Store.double("intensity", 1.0) { didSet { Store.set(intensity, "intensity") } }
     var pauseInLowPower: Bool = Store.bool("lowpower", true) { didSet { Store.set(pauseInLowPower, "lowpower") } }
     var frameRate: Double = Store.double("fps", 60) { didSet { Store.set(frameRate, "fps") } }
@@ -690,15 +690,15 @@ final class Appearance {
         haptics = Store.bool("haptics", true)
         autoUpdate = Store.bool("autoupdate", true)
         autoInstallUpdates = Store.bool("autoinstall", true)
-        desktopMode = Store.bool("desktop", true)
+        desktopMode = Store.bool("desktop", false)
         desktopZoom = Store.double("desktopzoom", 0.6)
         mobileZoom = Store.double("mobilezoom", 1.0)
-        webTheme = Store.pick("webtheme", .original)
+        webTheme = Store.pick("webtheme", .oled)
         useAccent = Store.bool("useaccent", false)
         cleanPage = Store.bool("cleanpage", true)
         strip = Store.pick("strip", .auto)
         backSwipe = Store.bool("backswipe", true)
-        theme = Store.pick("theme", .aurora)
+        theme = Store.pick("theme", .oled)
         intensity = Store.double("intensity", 1.0)
         pauseInLowPower = Store.bool("lowpower", true)
         frameRate = Store.double("fps", 60)
@@ -791,9 +791,9 @@ final class Appearance {
             UserDefaults.standard.removeObject(forKey: key)
         }
         language = .english; startPage = .home; haptics = true; autoUpdate = true
-        desktopMode = true; desktopZoom = 0.6; mobileZoom = 1.0; webTheme = .original; useAccent = false
+        desktopMode = false; desktopZoom = 0.6; mobileZoom = 1.0; webTheme = .oled; useAccent = false
         cleanPage = true; strip = .auto; backSwipe = true
-        theme = .aurora; intensity = 1.0; pauseInLowPower = true; frameRate = 60
+        theme = .oled; intensity = 1.0; pauseInLowPower = true; frameRate = 60
         accentHex = AccentChoice.mint.hex; accent2Hex = "#52A8FF"; accentGradient = false
         backgroundSource = .animated; wallpaperDim = 0.1; libraryWallpaperDim = 0.45
         barFill = FillStyle(kind: .none); barFillOpacity = 0.35; libraryFill = FillStyle(kind: .none)

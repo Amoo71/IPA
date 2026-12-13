@@ -8,6 +8,7 @@ import AVKit
 enum Artwork {
     struct Info { let colors: [Color]; let backdrop: UIImage }
     private static var cache: [URL: Info] = [:]
+    static func clearCache() { cache.removeAll() }
 
     static func info(_ url: URL?) async -> Info? {
         guard let url else { return nil }
@@ -40,6 +41,7 @@ enum Artwork {
         }
         let info = Info(colors: [top, bottom], backdrop: small)
         if cache.count > 30 { cache.removeAll() }
+        if cache.count >= 40 { cache.removeAll(keepingCapacity: true) }   // bounded: long sessions don't pile up
         cache[url] = info
         return info
     }
