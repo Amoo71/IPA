@@ -37,10 +37,30 @@ struct WallpaperBrowser: View {
                                 thumb(w.thumb.flatMap(URL.init(string:)))
                                     .frame(width: 44, height: 66)
                                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                                Text(w.name).foregroundStyle(.primary).lineLimit(2)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(w.name).foregroundStyle(.primary).lineLimit(2)
+                                    if let v = w.variants, let sel = w.selected, v.indices.contains(sel) {
+                                        Text("\(v[sel].name) · \(L("\(v.count) versions", "\(v.count) Versionen"))")
+                                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                    }
+                                }
                                 Spacer()
                                 if look.backgroundSource == .wallpaper && look.wallpaperID == w.id {
                                     Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.brand)
+                                }
+                            }
+                        }
+                        .contextMenu {
+                            if let v = w.variants {
+                                Section(L("Version", "Version")) {
+                                    ForEach(v.indices, id: \.self) { i in
+                                        Button {
+                                            store.select(w, variant: i)
+                                            store.use(store.installed.first { $0.id == w.id } ?? w)
+                                        } label: {
+                                            Label(v[i].name, systemImage: w.selected == i ? "checkmark" : "photo")
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -181,6 +201,19 @@ private struct WallpaperDetail: View {
                 .shadow(color: .black.opacity(0.4), radius: 18, y: 8)
                 .frame(maxHeight: 460)
 
+                if let w = installed, let v = w.variants {
+                    Picker(L("Version", "Version"), selection: Binding(
+                        get: { w.selected ?? 0 },
+                        set: { i in
+                            WallpaperStore.shared.select(w, variant: i)
+                            installed = WallpaperStore.shared.installed.first { $0.id == w.id }
+                            if let n = installed { WallpaperStore.shared.use(n) }
+                        })) {
+                        ForEach(v.indices, id: \.self) { Text(v[$0].name).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                    .tint(Color.brand)
+                }
                 if installed != nil {
                     Picker("", selection: $unlocked) {
                         Text(L("Lock (main view)", "Sperre (Hauptansicht)")).tag(false)

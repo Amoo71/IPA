@@ -28,7 +28,15 @@ struct InstalledWallpaper: Codable, Identifiable, Hashable {
     var name: String
     var source: String?
     var thumb: String?
-    var layers: [String]          // relative paths of the .ca bundles, back to front
+    var layers: [String]          // relative paths of the chosen version's layers, back to front
+    /// All versions in the file (several wallpapers, iPhone/iPad, revisions); nil for older downloads.
+    var variants: [WallpaperVariant]? = nil
+    var selected: Int? = nil
+}
+
+struct WallpaperVariant: Codable, Hashable {
+    var name: String
+    var layers: [String]
 }
 
 enum WallpaperError: LocalizedError {
@@ -251,17 +259,34 @@ final class WallpaperStore {
     func add(_ data: Data, name: String, source: String?, thumb: String?) throws -> InstalledWallpaper {
         let id = UUID().uuidString.lowercased()
         let target = dir.appendingPathComponent(id, isDirectory: true)
-        let layers: [String]
+        let result: (variants: [WallpaperVariant], best: Int)
         do {
-            layers = try Self.extract(data, to: target)
+            result = try Self.extract(data, to: target)
         } catch {
             try? FileManager.default.removeItem(at: target)
             throw error
         }
-        let w = InstalledWallpaper(id: id, name: name, source: source, thumb: thumb, layers: layers)
+        let w = InstalledWallpaper(id: id, name: name, source: source, thumb: thumb,
+                                   layers: result.variants[result.best].layers,
+                                   variants: result.variants.count > 1 ? result.variants : nil,
+                                   selected: result.best)
         installed.insert(w, at: 0)
         save()
         return w
+    }
+
+    /// Switch to another version of the same file.
+    func select(_ w: InstalledWallpaper, variant i: Int) {
+        guard let idx = installed.firstIndex(where: { $0.id == w.id }), let v = installed[idx].variants, v.indices.contains(i) else { return }
+        installed[idx].selected = i
+        installed[idx].layers = v[i].layers
+        save()
+        // auto theme colours belong to the version
+        if var cache = UserDefaults.standard.dictionary(forKey: "autotheme.cache") {
+            cache[w.id] = nil
+            UserDefaults.standard.set(cache, forKey: "autotheme.cache")
+        }
+        if Appearance.shared.wallpaperID == w.id { AutoTheme.apply() }
     }
 
     func remove(_ w: InstalledWallpaper) {
@@ -318,11 +343,10 @@ final class WallpaperStore {
     }
 
     /// Writes only the .ca bundles of a .tendies/.zip and returns them back-to-front.
-    /// Picks ONE complete wallpaper out of a .tendies: many files carry iPhone + iPad versions,
-    /// several revisions or even several wallpapers, plus half-empty .ca folders.
-    /// Returns the layer folders (background → foreground → floating) or, for picture-only
-    /// wallpapers ("Collections"), the image files (lock first, home second).
-    nonisolated static func extract(_ data: Data, to target: URL) throws -> [String] {
+    /// Unpacks every complete version of a .tendies (several wallpapers, iPhone + iPad, revisions)
+    /// and returns them with the best one (complete iPhone set, newest revision) as `best`.
+    /// Picture-only wallpapers ("Collections") give one version: lock picture, home picture.
+    nonisolated static func extract(_ data: Data, to target: URL) throws -> (variants: [WallpaperVariant], best: Int) {
         guard data.count > 4, data[0] == 0x50, data[1] == 0x4B else { throw WallpaperError.notZip }
         let zip = try ZipArchive(data)
         let files = zip.paths.filter { p in
@@ -337,32 +361,17 @@ final class WallpaperStore {
             try d.write(to: url)
         }
 
-        // .ca folders that can actually be loaded
         var contents: [String: [String]] = [:]
         for p in files {
             if let r = p.range(of: ".ca/", options: .caseInsensitive) {
                 contents[String(p[..<r.lowerBound]) + ".ca", default: []].append(p)
             }
         }
-        var valid = contents.filter { root, list in
+        let valid = contents.filter { root, list in
             list.contains { $0 == root + "/index.xml" || $0.lowercased().hasSuffix(".caml") }
         }.map(\.key)
-        let phones = valid.filter { !$0.lowercased().contains("~ipad") }
-        if !phones.isEmpty { valid = phones }
 
         if !valid.isEmpty {
-            // one set = the layers sitting in the same folder (one wallpaper, one revision)
-            let groups = Dictionary(grouping: valid) { ($0 as NSString).deletingLastPathComponent }
-            func version(_ dir: String) -> Int {
-                guard let r = dir.range(of: "/versions/") else { return 0 }
-                return Int(dir[r.upperBound...].prefix { $0.isNumber }) ?? 0
-            }
-            let best = groups.max { a, b in
-                if a.value.count != b.value.count { return a.value.count < b.value.count }
-                if version(a.key) != version(b.key) { return version(a.key) < version(b.key) }
-                return a.key > b.key
-            }!.value
-            for root in best { for p in contents[root] ?? [] { try write(p) } }
             func rank(_ r: String) -> Int {
                 let n = (r as NSString).lastPathComponent.lowercased()
                 if n.contains("background") || n.hasPrefix("bg") { return 0 }
@@ -370,10 +379,36 @@ final class WallpaperStore {
                 if n.contains("floating") { return 3 }
                 return 1
             }
-            return best.sorted { rank($0) == rank($1) ? $0 < $1 : rank($0) < rank($1) }
+            func version(_ dir: String) -> Int {
+                guard let r = dir.range(of: "/versions/") else { return 0 }
+                return Int(dir[r.upperBound...].prefix { $0.isNumber }) ?? 0
+            }
+            // one version = the layers in the same folder
+            let groups = Dictionary(grouping: valid) { ($0 as NSString).deletingLastPathComponent }
+                .sorted { $0.key < $1.key }
+            for root in valid { for p in contents[root] ?? [] { try write(p) } }
+            var variants = groups.enumerated().map { i, g in
+                let layers = g.value.sorted { rank($0) == rank($1) ? $0 < $1 : rank($0) < rank($1) }
+                return WallpaperVariant(name: variantName(layers, index: i), layers: layers)
+            }
+            // same name twice → number them
+            let counts = Dictionary(variants.map { ($0.name, 1) }, uniquingKeysWith: +)
+            var seen: [String: Int] = [:]
+            for i in variants.indices where (counts[variants[i].name] ?? 0) > 1 {
+                let n = variants[i].name
+                seen[n, default: 0] += 1
+                variants[i].name = "\(n) (\(seen[n]!))"
+            }
+            // best: iPhone, most layers, newest revision
+            func score(_ i: Int) -> (Int, Int, Int) {
+                let g = groups[i]
+                let phone = g.value.contains { $0.lowercased().contains("~ipad") } ? 0 : 1
+                return (phone, g.value.count, version(g.key))
+            }
+            let best = variants.indices.max { score($0) < score($1) } ?? 0
+            return (variants, best)
         }
 
-        // picture-only wallpaper: the biggest pictures (thumbnails only if nothing else), dark first
         let images = files.filter { ["heic", "png", "jpg", "jpeg"].contains(($0 as NSString).pathExtension.lowercased()) }
         let full = images.filter { !$0.lowercased().contains("thumbnail") }
         let pool = (full.isEmpty ? images : full).sorted { (zip.size($0) ?? 0) > (zip.size($1) ?? 0) }
@@ -385,7 +420,22 @@ final class WallpaperStore {
         var chosen = [dark ?? pool[0]]
         if let other = pool.first(where: { $0 != chosen[0] }) { chosen.append(other) }
         for p in chosen { try write(p) }
-        return chosen
+        return ([WallpaperVariant(name: L("Picture", "Bild"), layers: chosen)], 0)
+    }
+
+    /// "7575.Titanium_Natural_Background-393w-852h@3x~iphone.ca" → "Titanium Natural"
+    nonisolated static func variantName(_ layers: [String], index: Int) -> String {
+        let file = layers.first.map { ($0 as NSString).lastPathComponent } ?? ""
+        var n = (file as NSString).deletingPathExtension
+        if let dot = n.firstIndex(of: "."), !n[..<dot].isEmpty, n[..<dot].allSatisfy(\.isNumber) { n = String(n[n.index(after: dot)...]) }
+        if let r = n.range(of: #"-\d+w-\d+h.*$"#, options: .regularExpression) { n.removeSubrange(r) }
+        for suf in ["_Background", "_Floating", "_Foreground", "Background", "Floating", "Foreground"] where n.hasSuffix(suf) {
+            n.removeLast(suf.count); break
+        }
+        n = n.replacingOccurrences(of: "_", with: " ").trimmingCharacters(in: .whitespaces)
+        if n.isEmpty || n.lowercased() == "wallpaper" { n = L("Version \(index + 1)", "Version \(index + 1)") }
+        if file.lowercased().contains("~ipad") { n += " · iPad" }
+        return n
     }
 }
 
@@ -506,8 +556,9 @@ final class WallpaperUIView: UIView {
 
     @MainActor
     func load(_ w: InstalledWallpaper, folder: URL) {
-        guard loadedID != w.id else { return }
-        loadedID = w.id
+        let key = w.id + "|" + w.layers.joined(separator: ",")
+        guard loadedID != key else { return }
+        loadedID = key
         scenes.forEach { $0.root.removeFromSuperlayer() }
         scenes = []
         fallback?.removeFromSuperview()
