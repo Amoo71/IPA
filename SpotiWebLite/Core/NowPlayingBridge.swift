@@ -48,15 +48,15 @@ final class NowPlayingBridge {
     private func registerCommands() {
         registered = true
         let c = MPRemoteCommandCenter.shared()
-        c.playCommand.addTarget { _ in Task { @MainActor in WebPlayer.shared.command("play") }; return .success }
-        c.pauseCommand.addTarget { _ in Task { @MainActor in WebPlayer.shared.command("pause") }; return .success }
-        c.togglePlayPauseCommand.addTarget { _ in Task { @MainActor in WebPlayer.shared.command("toggle") }; return .success }
-        c.nextTrackCommand.addTarget { _ in Task { @MainActor in WebPlayer.shared.command("next") }; return .success }
-        c.previousTrackCommand.addTarget { _ in Task { @MainActor in WebPlayer.shared.command("prev") }; return .success }
+        c.playCommand.addTarget { _ in Task { @MainActor in Playback.command("play") }; return .success }
+        c.pauseCommand.addTarget { _ in Task { @MainActor in Playback.command("pause") }; return .success }
+        c.togglePlayPauseCommand.addTarget { _ in Task { @MainActor in Playback.command("toggle") }; return .success }
+        c.nextTrackCommand.addTarget { _ in Task { @MainActor in Playback.command("next") }; return .success }
+        c.previousTrackCommand.addTarget { _ in Task { @MainActor in Playback.command("prev") }; return .success }
         c.changePlaybackPositionCommand.addTarget { e in
             guard let e = e as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
             let ms = Int(e.positionTime * 1000)
-            Task { @MainActor in WebPlayer.shared.command("seek", ms) }
+            Task { @MainActor in Playback.command("seek", ms) }
             return .success
         }
     }

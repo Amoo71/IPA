@@ -59,7 +59,7 @@ struct NowPlayingView: View {
     private var web: WebPlayer { .shared }
 
     var body: some View {
-        let s = web.state
+        let s = Playback.state
         GeometryReader { geo in
             ZStack {
                 VStack(spacing: 0) {
@@ -170,7 +170,7 @@ struct NowPlayingView: View {
             }
             Spacer(minLength: 0)
             if let liked = s?.liked {
-                Button { web.command("like") } label: {
+                Button { Playback.command("like") } label: {
                     Image(systemName: liked ? "heart.fill" : "heart")
                         .font(.title2)
                         .foregroundStyle(liked ? tintStyle : AnyShapeStyle(Color.white.opacity(0.85)))
@@ -201,7 +201,7 @@ struct NowPlayingView: View {
                     .gesture(DragGesture(minimumDistance: 0)
                         .onChanged { v in scrub = min(1, max(0, v.location.x / g.size.width)) }
                         .onEnded { _ in
-                            if let sc = scrub { web.command("seek", Int(sc * Double(dur))) }
+                            if let sc = scrub { Playback.command("seek", Int(sc * Double(dur))) }
                             scrub = nil
                         })
                     .animation(.snappy(duration: 0.2), value: scrub == nil)
@@ -221,19 +221,19 @@ struct NowPlayingView: View {
     private func controls(_ s: WebPlayer.State?) -> some View {
         HStack {
             if let sh = s?.shuffle {
-                control("shuffle", size: 44, active: sh) { web.command("shuffle") }
+                control("shuffle", size: 44, active: sh) { Playback.command("shuffle") }
             } else {
                 Spacer().frame(width: 44)
             }
             Spacer()
-            control("backward.fill", size: 58) { web.command("prev") }
+            control("backward.fill", size: 58) { Playback.command("prev") }
             Spacer()
-            control(s?.playing == true ? "pause.fill" : "play.fill", size: 78, primary: true) { web.command("toggle") }
+            control(s?.playing == true ? "pause.fill" : "play.fill", size: 78, primary: true) { Playback.command("toggle") }
             Spacer()
-            control("forward.fill", size: 58) { web.command("next") }
+            control("forward.fill", size: 58) { Playback.command("next") }
             Spacer()
             if let rp = s?.repeatMode {
-                control(rp == "mixed" ? "repeat.1" : "repeat", size: 44, active: rp != "false") { web.command("repeat") }
+                control(rp == "mixed" ? "repeat.1" : "repeat", size: 44, active: rp != "false") { Playback.command("repeat") }
             } else {
                 Spacer().frame(width: 44)
             }

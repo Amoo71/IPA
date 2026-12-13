@@ -10,12 +10,86 @@ struct LibraryPanel: View {
     private var account: SpotifyAccount { .shared }
     private var store: LibraryStore { .shared }
 
+    // header (title, tabs, search) slides away while scrolling down and comes back on the first scroll up
+    @State private var headerShown = true
+    @State private var headerHeight: CGFloat = 170
+    @State private var lastOffset: CGFloat = 0
+    // long-press actions
+    @State private var renaming: LibraryItem?
+    @State private var renameText = ""
+    @State private var removing: LibraryItem?
+    @State private var creating = false
+    @State private var newName = ""
+    @State private var newDescription = ""
+    @State private var newPublic = false
+    @State private var actionError: String?
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
+        ZStack(alignment: .top) {
+            if section == .files || account.canLoad {
+                list
+            } else {
+                ScrollView {
+                    Color.clear.frame(height: headerHeight)
+                    ConnectCard().padding(.horizontal, 16)
+                }
+            }
+            header
+                .offset(y: headerShown ? 0 : -headerHeight - 30)
+                .opacity(headerShown ? 1 : 0)
+                .animation(.smooth(duration: 0.28), value: headerShown)
+        }
+        .padding(.top, 8)
+        .onAppear { if !Appearance.shared.visibleLibraryTabs.contains(section) { section = Appearance.shared.visibleLibraryTabs[0] } }
+        .task { if account.canLoad { await store.loadIfNeeded() } }
+        .onChange(of: account.canLoad) { _, on in if on { Task { await store.loadIfNeeded() } } }
+        .onChange(of: section) { _, _ in withAnimation(.smooth(duration: 0.25)) { headerShown = true } }
+        .alert(L("Rename playlist", "Playlist umbenennen"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField(L("Name", "Name"), text: $renameText)
+            Button(L("Save", "Sichern")) {
+                if let item = renaming { run { try await store.renamePlaylist(item, name: renameText, description: nil) } }
+            }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+        }
+        .confirmationDialog(removeTitle, isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
+            Button(L("Remove", "Entfernen"), role: .destructive) {
+                if let item = removing { let sec = section; run { try await store.remove(item, from: sec) } }
+            }
+        }
+        .alert(L("Didn't work", "Hat nicht geklappt"), isPresented: Binding(get: { actionError != nil }, set: { if !$0 { actionError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(actionError ?? "") }
+        .sheet(isPresented: $creating) { createSheet }
+    }
+
+    private var removeTitle: String {
+        switch section {
+        case .playlists: return L("Remove playlist from your library?", "Playlist aus deiner Bibliothek entfernen?")
+        case .songs: return L("Remove from Liked Songs?", "Aus Lieblingssongs entfernen?")
+        case .albums: return L("Remove album from your library?", "Album aus deiner Bibliothek entfernen?")
+        default: return L("Unfollow artist?", "Künstler entfolgen?")
+        }
+    }
+
+    private func run(_ work: @escaping () async throws -> Void) {
+        Task {
+            do { try await work() } catch { actionError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
                 Text(L("Library", "Bibliothek")).font(.largeTitle.weight(.heavy))
                 Spacer()
-                if account.canLoad {
+                if section == .playlists && account.canLoad {
+                    Button { newName = ""; newDescription = ""; newPublic = false; creating = true } label: {
+                        Image(systemName: "plus").font(.system(size: 17, weight: .bold)).frame(width: 40, height: 40)
+                    }
+                    .buttonStyle(BubbleButtonStyle())
+                    .glass(Circle(), interactive: true, surface: .library)
+                }
+                if account.canLoad && section != .files {
                     Button {
                         Task { await store.refresh() }
                     } label: {
@@ -30,27 +104,6 @@ struct LibraryPanel: View {
             }
             .padding(.horizontal, 20)
 
-            if account.canLoad {
-                library
-            } else {
-                ScrollView { ConnectCard().padding(.horizontal, 16) }
-            }
-        }
-        .padding(.top, 8)
-        .onAppear { if !Appearance.shared.visibleLibraryTabs.contains(section) { section = Appearance.shared.visibleLibraryTabs[0] } }
-        .task { if account.canLoad { await store.loadIfNeeded() } }
-        .onChange(of: account.canLoad) { _, on in if on { Task { await store.loadIfNeeded() } } }
-    }
-
-    private var items: [LibraryItem] {
-        let all = store.list(section)
-        let f = filter.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !f.isEmpty else { return all }
-        return all.filter { $0.name.lowercased().contains(f) || $0.subtitle.lowercased().contains(f) }
-    }
-
-    private var library: some View {
-        VStack(spacing: 10) {
             let tabs = Appearance.shared.visibleLibraryTabs
             if tabs.count > 1 {
                 Picker("", selection: $section) {
@@ -75,50 +128,142 @@ struct LibraryPanel: View {
             .glass(Capsule(), surface: .library)
             .padding(.horizontal, 16)
 
-            if let e = store.error {
+            if let e = store.error, section != .files {
                 Text(e).font(.footnote).foregroundStyle(.red).padding(.horizontal, 20)
             }
+        }
+        .padding(.bottom, 10)
+        .background {
+            // keeps the header readable over the list scrolling underneath
+            Rectangle().fill(.ultraThinMaterial)
+                .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.75), .init(color: .clear, location: 1)],
+                                     startPoint: .top, endPoint: .bottom))
+                .padding(.top, -80)
+                .ignoresSafeArea(edges: .top)
+        }
+        .background(GeometryReader { g in Color.clear.preference(key: HeaderHeightKey.self, value: g.size.height) })
+        .onPreferenceChange(HeaderHeightKey.self) { h in if abs(h - headerHeight) > 1 { headerHeight = h } }
+    }
 
-            ScrollView {
-                let look = Appearance.shared
-                Group {
-                    if look.libLayout == .grid && section != .songs {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 104 * look.listScale), spacing: 12 + look.listSpacing)],
-                                  spacing: 14 + look.listSpacing) {
-                            ForEach(items) { item in
-                                tile(item) { WebPlayer.shared.open(item.uri); onPlay() }
-                            }
-                        }
-                    } else {
-                        LazyVStack(spacing: 0) {
-                            if section == .songs && filter.isEmpty && !items.isEmpty {
-                                row(title: L("Liked Songs", "Lieblingssongs"), subtitle: L("\(items.count) songs · play all", "\(items.count) Songs · alle abspielen"),
-                                    image: nil, heart: true, last: false) {
-                                    WebPlayer.shared.open("/collection/tracks")
-                                    onPlay()
-                                }
-                            }
-                            ForEach(items) { item in
-                                row(title: item.name, subtitle: item.subtitle, image: item.image, round: section == .artists,
-                                    last: item.id == items.last?.id) {
-                                    WebPlayer.shared.open(item.uri)
-                                    onPlay()
-                                }
-                            }
-                        }
-                    }
-                }
-                if items.isEmpty && !store.loading {
-                    Text(filter.isEmpty ? L("Nothing loaded yet – tap ↻ above.", "Noch nichts geladen – tippe oben auf ↻.") : L("Nothing found.", "Nichts gefunden."))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 30)
+    private func scrolled(_ minY: CGFloat) {
+        let offset = -minY
+        let delta = offset - lastOffset
+        if offset < 30 {
+            if !headerShown { headerShown = true }
+            lastOffset = offset
+        } else if delta > 8 {
+            if headerShown && offset > headerHeight { headerShown = false }
+            lastOffset = offset
+        } else if delta < -8 {
+            if !headerShown { headerShown = true }       // first scroll up: search is back
+            lastOffset = offset
+        }
+    }
+
+    private var items: [LibraryItem] {
+        let all = store.list(section)
+        let f = filter.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !f.isEmpty else { return all }
+        return all.filter { $0.name.lowercased().contains(f) || $0.subtitle.lowercased().contains(f) }
+    }
+
+    private var list: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                GeometryReader { g in Color.clear.preference(key: LibScrollKey.self, value: g.frame(in: .named("libscroll")).minY) }
+                    .frame(height: 0)
+                Color.clear.frame(height: headerHeight)
+                if section == .files {
+                    LocalFilesView(filter: filter, onPlay: onPlay)
+                } else {
+                    spotifyList
                 }
             }
-            .contentMargins(.horizontal, 10, for: .scrollContent)
-            .contentMargins(.bottom, 130, for: .scrollContent)      // room for the glass bar
-            .scrollDismissesKeyboard(.immediately)
         }
+        .coordinateSpace(name: "libscroll")
+        .onPreferenceChange(LibScrollKey.self) { scrolled($0) }
+        .contentMargins(.horizontal, 10, for: .scrollContent)
+        .contentMargins(.bottom, 130, for: .scrollContent)      // room for the glass bar
+        .scrollDismissesKeyboard(.immediately)
+    }
+
+    @ViewBuilder
+    private var spotifyList: some View {
+        let look = Appearance.shared
+        if look.libLayout == .grid && section != .songs {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104 * look.listScale), spacing: 12 + look.listSpacing)],
+                      spacing: 14 + look.listSpacing) {
+                ForEach(items) { item in
+                    tile(item) { WebPlayer.shared.open(item.uri); onPlay() }
+                        .contextMenu { menu(item) }
+                }
+            }
+        } else {
+            LazyVStack(spacing: 0) {
+                if section == .songs && filter.isEmpty && !items.isEmpty {
+                    row(title: L("Liked Songs", "Lieblingssongs"), subtitle: L("\(items.count) songs · play all", "\(items.count) Songs · alle abspielen"),
+                        image: nil, heart: true, last: false) {
+                        WebPlayer.shared.open("/collection/tracks")
+                        onPlay()
+                    }
+                }
+                ForEach(items) { item in
+                    row(title: item.name, subtitle: item.subtitle, image: item.image, round: section == .artists,
+                        pinned: section == .playlists && store.pinned.contains(item.id),
+                        last: item.id == items.last?.id) {
+                        WebPlayer.shared.open(item.uri)
+                        onPlay()
+                    }
+                    .contextMenu { menu(item) }
+                }
+            }
+        }
+        if items.isEmpty && !store.loading {
+            Text(filter.isEmpty ? L("Nothing loaded yet – tap ↻ above.", "Noch nichts geladen – tippe oben auf ↻.") : L("Nothing found.", "Nichts gefunden."))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .padding(.top, 30)
+        }
+    }
+
+    @ViewBuilder
+    private func menu(_ item: LibraryItem) -> some View {
+        Button { WebPlayer.shared.open(item.uri); onPlay() } label: { Label(L("Play", "Abspielen"), systemImage: "play.fill") }
+        if section == .playlists {
+            Button { withAnimation(.smooth) { store.togglePin(item) } } label: {
+                store.pinned.contains(item.id)
+                    ? Label(L("Unpin", "Nicht mehr anheften"), systemImage: "pin.slash")
+                    : Label(L("Pin to top", "Oben anheften"), systemImage: "pin")
+            }
+            Button { renameText = item.name; renaming = item } label: { Label(L("Rename", "Umbenennen"), systemImage: "pencil") }
+        }
+        Button(role: .destructive) { removing = item } label: {
+            Label(section == .artists ? L("Unfollow", "Entfolgen") : L("Remove", "Entfernen"), systemImage: section == .artists ? "person.badge.minus" : "trash")
+        }
+    }
+
+    private var createSheet: some View {
+        NavigationStack {
+            Form {
+                TextField(L("Name", "Name"), text: $newName)
+                TextField(L("Description (optional)", "Beschreibung (optional)"), text: $newDescription, axis: .vertical)
+                Toggle(L("Public", "Öffentlich"), isOn: $newPublic)
+            }
+            .navigationTitle(L("New playlist", "Neue Playlist"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(L("Cancel", "Abbrechen")) { creating = false } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L("Create", "Erstellen")) {
+                        let n = newName, d = newDescription, pub = newPublic
+                        creating = false
+                        run { try await store.createPlaylist(name: n.isEmpty ? L("My playlist", "Meine Playlist") : n, description: d, isPublic: pub) }
+                    }
+                }
+            }
+        }
+        .presentationDetents([.medium])
+        .tint(Color.brand)
     }
 
     private func cover(image: String?, round: Bool, heart: Bool, size: CGFloat?) -> some View {
@@ -146,7 +291,7 @@ struct LibraryPanel: View {
     }
 
     private func row(title: String, subtitle: String, image: String?, round: Bool = false, heart: Bool = false,
-                     last: Bool, action: @escaping () -> Void) -> some View {
+                     pinned: Bool = false, last: Bool, action: @escaping () -> Void) -> some View {
         let look = Appearance.shared
         let k = CGFloat(look.listScale)
         let side = CGFloat(look.libCover) * k
@@ -154,7 +299,10 @@ struct LibraryPanel: View {
             HStack(spacing: 12 * k) {
                 cover(image: image, round: round, heart: heart, size: side)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(size: 17 * k, weight: .semibold)).lineLimit(1)
+                    HStack(spacing: 5) {
+                        if pinned { Image(systemName: "pin.fill").font(.system(size: 11 * k)).foregroundStyle(Color.brand) }
+                        Text(title).font(.system(size: 17 * k, weight: .semibold)).lineLimit(1)
+                    }
                     if look.libSubtitles {
                         Text(subtitle).font(.system(size: 13 * k)).foregroundStyle(.secondary).lineLimit(1)
                     }
@@ -269,4 +417,14 @@ private struct ConnectCard: View {
         .padding(20)
         .glass(RoundedRectangle(cornerRadius: 28, style: .continuous), surface: .library)
     }
+}
+
+private struct HeaderHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 170
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+private struct LibScrollKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }

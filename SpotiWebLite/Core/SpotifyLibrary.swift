@@ -39,7 +39,8 @@ final class SpotifyAccount {
     static let shared = SpotifyAccount()
 
     static let redirect = "litespot://callback"
-    static let scopes = "playlist-read-private playlist-read-collaborative user-library-read user-follow-read"
+    static let scopes = "playlist-read-private playlist-read-collaborative user-library-read user-follow-read "
+        + "playlist-modify-private playlist-modify-public user-library-modify user-follow-modify"
 
     /// Also kept in the Keychain, so it survives reinstalls.
     var clientID: String = UserDefaults.standard.string(forKey: "sp.clientID") ?? Keychain.get("sp.clientID") ?? ""
@@ -234,7 +235,8 @@ struct LibraryItem: Codable, Identifiable, Hashable {
 }
 
 enum LibrarySection: String, CaseIterable, Identifiable, Codable {
-    case playlists, songs, albums, artists
+    // order = default tab order
+    case songs, playlists, albums, artists, files
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -242,6 +244,7 @@ enum LibrarySection: String, CaseIterable, Identifiable, Codable {
         case .songs: return "Songs"
         case .albums: return L("Albums", "Alben")
         case .artists: return L("Artists", "Künstler")
+        case .files: return L("Files", "Dateien")
         }
     }
 }
@@ -272,7 +275,16 @@ final class LibraryStore {
         }
     }
 
-    func list(_ s: LibrarySection) -> [LibraryItem] { items[s.rawValue] ?? [] }
+    func list(_ s: LibrarySection) -> [LibraryItem] {
+        let all = items[s.rawValue] ?? []
+        guard s == .playlists, !pinned.isEmpty else { return all }
+        let pins = all.filter { pinned.contains($0.id) }.sorted { (pinned.firstIndex(of: $0.id) ?? 0) < (pinned.firstIndex(of: $1.id) ?? 0) }
+        return pins + all.filter { !pinned.contains($0.id) }
+    }
+
+    private func saveCache() {
+        if let d = try? JSONEncoder().encode(Cache(items: items, updated: updated ?? Date())) { try? d.write(to: file, options: .atomic) }
+    }
 
     /// Loads only if there is no cache yet or it is older than an hour.
     func loadIfNeeded() async {
@@ -312,6 +324,80 @@ final class LibraryStore {
         } catch {
             self.error = error.localizedDescription
         }
+    }
+
+    // MARK: Changing the library (long press / create)
+
+    /// Pinned playlists come first (Spotify's API can't reorder the library itself).
+    var pinned: [String] = UserDefaults.standard.stringArray(forKey: "lib.pinned") ?? [] {
+        didSet { UserDefaults.standard.set(pinned, forKey: "lib.pinned") }
+    }
+    func togglePin(_ item: LibraryItem) {
+        if pinned.contains(item.id) { pinned.removeAll { $0 == item.id } } else { pinned.insert(item.id, at: 0) }
+    }
+
+    static func spotifyID(_ item: LibraryItem) -> String {
+        item.uri.split(separator: ":").last.map(String.init) ?? item.id
+    }
+
+    func createPlaylist(name: String, description: String, isPublic: Bool) async throws {
+        var body: [String: Any] = ["name": name, "public": isPublic]
+        if !description.isEmpty { body["description"] = description }
+        _ = try await send("POST", "me/playlists", body: body)
+        await refresh()
+    }
+
+    func renamePlaylist(_ item: LibraryItem, name: String, description: String?) async throws {
+        var body: [String: Any] = ["name": name]
+        if let description { body["description"] = description }
+        _ = try await send("PUT", "playlists/\(Self.spotifyID(item))", body: body)
+        replace(item, in: .playlists) { LibraryItem(id: $0.id, uri: $0.uri, name: name, subtitle: $0.subtitle, image: $0.image) }
+    }
+
+    /// Playlists: unfollow (Spotify's "delete"). Songs/albums: remove from library. Artists: unfollow.
+    func remove(_ item: LibraryItem, from section: LibrarySection) async throws {
+        let id = Self.spotifyID(item)
+        switch section {
+        case .playlists: _ = try await send("DELETE", "playlists/\(id)/followers")
+        case .songs: _ = try await send("DELETE", "me/tracks?ids=\(id)")
+        case .albums: _ = try await send("DELETE", "me/albums?ids=\(id)")
+        case .artists: _ = try await send("DELETE", "me/following?type=artist&ids=\(id)")
+        case .files: return
+        }
+        replace(item, in: section) { _ in nil }
+    }
+
+    private func replace(_ item: LibraryItem, in section: LibrarySection, with f: (LibraryItem) -> LibraryItem?) {
+        var list = items[section.rawValue] ?? []
+        if let i = list.firstIndex(where: { $0.id == item.id }) {
+            if let n = f(list[i]) { list[i] = n } else { list.remove(at: i) }
+            items[section.rawValue] = list
+            saveCache()
+        }
+    }
+
+    private func send(_ method: String, _ path: String, body: [String: Any]? = nil, retried: Bool = false) async throws -> Data {
+        var req = URLRequest(url: URL(string: "https://api.spotify.com/v1/" + path)!)
+        req.httpMethod = method
+        req.setValue("Bearer \(try await SpotifyAccount.shared.token())", forHTTPHeaderField: "Authorization")
+        if let body {
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        }
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 401 && !retried {
+            SpotifyAccount.shared.invalidate()
+            return try await send(method, path, body: body, retried: true)
+        }
+        guard (200..<300).contains(status) else {
+            if status == 403 {
+                throw LibraryError.message(L("Spotify didn't allow this (403) – e.g. you can only rename your own playlists.",
+                                             "Spotify hat das nicht erlaubt (403) – z. B. kannst du nur eigene Playlists umbenennen."))
+            }
+            throw LibraryError.message(L("Spotify error \(status).", "Spotify-Fehler \(status)."))
+        }
+        return data
     }
 
     // MARK: Web API helpers

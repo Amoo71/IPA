@@ -63,6 +63,18 @@ struct RootView: View {
 
                 if showUpdateBanner { updateBanner }
 
+                // own file playing: a native mini bar above our nav bar (Spotify's mini player shows only Spotify)
+                if LocalPlayer.shared.active, !web.showPlayer, let st = LocalPlayer.shared.state {
+                    VStack {
+                        Spacer()
+                        LocalMiniBar(state: st) { withAnimation(.smooth(duration: 0.34)) { web.showPlayer = true } }
+                            .padding(.horizontal, 12)
+                            .padding(.bottom, max(band, pad + 70) + 6)
+                    }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .zIndex(5)
+                }
+
                 if web.showPlayer {
                     NowPlayingView { withAnimation(.lsHide) { web.showPlayer = false } }
                         .transition(.move(edge: .bottom))
@@ -665,4 +677,41 @@ private struct BackIndicator: View {
 private struct WebHost: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView { WebPlayer.shared.webView }
     func updateUIView(_ uiView: WKWebView, context: Context) {}
+}
+
+/// Mini bar for own files (glass, cover, title, play/pause, next).
+private struct LocalMiniBar: View {
+    let state: WebPlayer.State
+    var open: () -> Void
+
+    var body: some View {
+        let look = Appearance.shared
+        HStack(spacing: 12) {
+            LocalCover(url: state.artwork)
+                .frame(width: 44, height: 44)
+                .clipShape(RoundedRectangle(cornerRadius: CGFloat(look.miniCoverRadius >= 40 ? 22 : look.miniCoverRadius + 4), style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(state.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(state.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            Button { Playback.command("toggle") } label: {
+                Image(systemName: state.playing ? "pause.fill" : "play.fill").font(.title3).frame(width: 40, height: 40)
+            }
+            .buttonStyle(BubbleButtonStyle())
+            Button { Playback.command("next") } label: {
+                Image(systemName: "forward.fill").font(.body).frame(width: 36, height: 40)
+            }
+            .buttonStyle(BubbleButtonStyle())
+        }
+        .foregroundStyle(.white)
+        .padding(.leading, 8)
+        .padding(.trailing, 6)
+        .padding(.vertical, 7)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: open)
+        .gesture(DragGesture(minimumDistance: 12).onEnded { v in if v.translation.height < -10 { open() } })
+        .glass(RoundedRectangle(cornerRadius: CGFloat(look.miniCustom ? look.miniRadius : 14), style: .continuous),
+               interactive: true, shadow: true, surface: .player)
+    }
 }

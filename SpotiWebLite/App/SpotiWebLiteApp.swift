@@ -17,7 +17,10 @@ struct SpotiWebLiteApp: App {
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .default, options: [])
         try? session.setActive(true)
-        WebPlayer.shared.onState = { NowPlayingBridge.shared.update($0) }
+        WebPlayer.shared.onState = { s in
+            if s?.playing == true { LocalPlayer.shared.yield() }      // Spotify plays again → own file stops
+            NowPlayingBridge.shared.update(Playback.state)
+        }
     }
 
     var body: some Scene {
