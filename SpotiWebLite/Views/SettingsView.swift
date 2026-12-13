@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// All customization, grouped into pages.
 struct SettingsView: View {
@@ -760,16 +761,20 @@ private struct LibrarySettings: View {
                        "Mit einem Repo-Wallpaper zeigt die Bibliothek dessen Home-Teil; das Abdunkeln stellst du unter Wallpaper ein."))
             }
             Section {
-                LabeledContent(L("Spotify", "Spotify"), value: account.connected ? L("Connected", "Verbunden") : L("Not connected", "Nicht verbunden"))
-                if account.connected {
+                LabeledContent(L("Spotify Web session", "Spotify-Web-Sitzung"),
+                               value: WebSession.shared.token != nil ? L("Active – no extra login", "Aktiv – kein extra Login") : L("Waiting for Spotify Web", "Wartet auf Spotify Web"))
+                LabeledContent(L("Own Spotify app", "Eigene Spotify-App"), value: account.connected ? L("Connected", "Verbunden") : L("Not needed", "Nicht nötig"))
+                if account.canLoad {
                     Button(L("Refresh library", "Bibliothek neu laden")) { Task { await LibraryStore.shared.refresh() } }
-                    Button(L("Disconnect", "Trennen"), role: .destructive) { account.disconnect() }
+                }
+                if account.connected {
+                    Button(L("Disconnect own app", "Eigene App trennen"), role: .destructive) { account.disconnect() }
                 }
             } header: {
                 Text(L("Account", "Konto"))
             } footer: {
-                Text(L("Read-only access to your playlists, songs, albums and artists. Playback stays in Spotify Web.",
-                       "Nur Lesezugriff auf Playlists, Songs, Alben und Künstler. Abgespielt wird in Spotify Web."))
+                Text(L("The library uses your Spotify Web login – nothing else to set up. Your own developer app is only an optional fallback; its client ID stays saved.",
+                       "Die Bibliothek nutzt deinen Spotify-Web-Login – sonst nichts einzurichten. Eine eigene Entwickler-App ist nur optionaler Ersatz; deren Client-ID bleibt gespeichert."))
             }
         }
         .navigationTitle(L("Library", "Bibliothek"))
@@ -869,6 +874,10 @@ private struct UpdateSettings: View {
 // MARK: - Data
 
 private struct DataSettings: View {
+    @State private var exportDoc: SettingsDocument?
+    @State private var showExport = false
+    @State private var showImport = false
+    @State private var backupMessage: String?
     @State private var cacheCleared = false
     @State private var copied = false
     @State private var confirmLogout = false
@@ -877,6 +886,22 @@ private struct DataSettings: View {
 
     var body: some View {
         Form {
+            Section {
+                Button {
+                    if let d = SettingsBackup.snapshot() { exportDoc = SettingsDocument(data: d); showExport = true }
+                } label: {
+                    Label(L("Export settings", "Einstellungen exportieren"), systemImage: "square.and.arrow.up")
+                }
+                Button { showImport = true } label: {
+                    Label(L("Import settings", "Einstellungen importieren"), systemImage: "square.and.arrow.down")
+                }
+                if let backupMessage { Text(backupMessage).font(.footnote).foregroundStyle(.secondary) }
+            } header: {
+                Text(L("Settings backup", "Einstellungs-Backup"))
+            } footer: {
+                Text(L("Everything you set up – look, bar, glass, lists, player, wallpaper repos, library client ID. It is also saved automatically and carried over through updates and reinstalls.",
+                       "Alles, was du eingestellt hast – Look, Leiste, Glas, Listen, Player, Wallpaper-Repos, Bibliotheks-Client-ID. Wird außerdem automatisch gesichert und bei Updates und Neuinstallationen übernommen."))
+            }
             Section {
                 Button(cacheCleared ? L("Cache cleared ✓", "Cache geleert ✓") : L("Clear cache", "Cache leeren")) {
                     Task { await WebPlayer.shared.clearCache(); cacheCleared = true }
@@ -901,6 +926,21 @@ private struct DataSettings: View {
             }
         }
         .navigationTitle(L("Data", "Daten"))
+        .fileExporter(isPresented: $showExport, document: exportDoc, contentType: .json,
+                      defaultFilename: "SpotiWebLite-Settings") { result in
+            if case .success = result { backupMessage = L("Settings exported ✓", "Einstellungen exportiert ✓") }
+        }
+        .fileImporter(isPresented: $showImport, allowedContentTypes: [.json]) { result in
+            guard case .success(let url) = result else { return }
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let n = try SettingsBackup.importAndApply(try Data(contentsOf: url))
+                backupMessage = L("\(n) settings imported ✓", "\(n) Einstellungen importiert ✓")
+            } catch {
+                backupMessage = error.localizedDescription
+            }
+        }
         .confirmationDialog(L("Sign out and delete all Spotify data in the app?", "Abmelden und alle Spotify-Daten in der App löschen?"),
                             isPresented: $confirmLogout, titleVisibility: .visible) {
             Button(L("Sign out & delete", "Abmelden & löschen"), role: .destructive) {

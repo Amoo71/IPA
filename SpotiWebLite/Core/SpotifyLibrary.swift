@@ -5,6 +5,31 @@ import Security
 import UIKit
 import Observation
 
+// MARK: - Web session (the token Spotify Web itself uses – no extra login needed)
+
+/// Spotify Web sends its own access token with every API request; the page script passes it on.
+/// Kept in memory only and used only for read requests to api.spotify.com.
+@MainActor
+@Observable
+final class WebSession {
+    static let shared = WebSession()
+    private(set) var token: String?
+    @ObservationIgnored private var receivedAt = Date.distantPast
+
+    func set(_ t: String) {
+        if t != token { token = t }
+        receivedAt = Date()
+    }
+
+    /// Spotify's web tokens live about an hour; the page hands over fresh ones as it renews them.
+    var fresh: String? {
+        guard let token, Date().timeIntervalSince(receivedAt) < 55 * 60 else { return nil }
+        return token
+    }
+
+    func invalidate() { token = nil }
+}
+
 // MARK: - Spotify account (official Web API, the user's own developer client ID, PKCE)
 
 /// Read-only access to the user's library. Playback still happens in the web player.
@@ -16,7 +41,8 @@ final class SpotifyAccount {
     static let redirect = "litespot://callback"
     static let scopes = "playlist-read-private playlist-read-collaborative user-library-read user-follow-read"
 
-    var clientID: String = UserDefaults.standard.string(forKey: "sp.clientID") ?? ""
+    /// Also kept in the Keychain, so it survives reinstalls.
+    var clientID: String = UserDefaults.standard.string(forKey: "sp.clientID") ?? Keychain.get("sp.clientID") ?? ""
     private(set) var connected = false
     private(set) var busy = false
     var error: String?
@@ -25,10 +51,25 @@ final class SpotifyAccount {
     @ObservationIgnored private var expiry = Date.distantPast
     @ObservationIgnored private let anchor = AnchorProvider()
     @ObservationIgnored private var session: ASWebAuthenticationSession?
+    @ObservationIgnored private var usedWeb = false
 
     private init() {
+        if UserDefaults.standard.string(forKey: "sp.clientID") == nil, !clientID.isEmpty {
+            UserDefaults.standard.set(clientID, forKey: "sp.clientID")      // restored from the Keychain
+        }
         connected = Keychain.get("sp.refresh") != nil && !clientID.isEmpty
     }
+
+    /// After importing settings.
+    func reloadClientID() {
+        let id = UserDefaults.standard.string(forKey: "sp.clientID") ?? Keychain.get("sp.clientID") ?? ""
+        if id != clientID { clientID = id }
+        connected = Keychain.get("sp.refresh") != nil && !clientID.isEmpty
+    }
+
+    /// Library can load: own developer app connected, or Spotify Web is logged in.
+    var canLoad: Bool { connected || WebSession.shared.token != nil }
+    var viaWeb: Bool { !connected && WebSession.shared.token != nil }
 
     func connect() async {
         let id = clientID.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -64,6 +105,7 @@ final class SpotifyAccount {
                 "client_id": id, "code_verifier": verifier,
             ])
             UserDefaults.standard.set(id, forKey: "sp.clientID")
+            Keychain.set(id, for: "sp.clientID")
             clientID = id
             connected = true
         } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {
@@ -84,14 +126,29 @@ final class SpotifyAccount {
     }
 
     func token() async throws -> String {
-        if let t = accessToken, Date() < expiry { return t }
-        guard let refresh = Keychain.get("sp.refresh") else { connected = false; throw LibraryError.notConnected }
-        try await tokenRequest(["grant_type": "refresh_token", "refresh_token": refresh, "client_id": clientID])
-        guard let t = accessToken else { throw LibraryError.notConnected }
-        return t
+        usedWeb = false
+        if connected {
+            if let t = accessToken, Date() < expiry { return t }
+            if let refresh = Keychain.get("sp.refresh") {
+                do {
+                    try await tokenRequest(["grant_type": "refresh_token", "refresh_token": refresh, "client_id": clientID])
+                    if let t = accessToken { return t }
+                } catch {
+                    if WebSession.shared.fresh == nil { throw error }
+                }
+            } else {
+                connected = false
+            }
+        }
+        // no own app (or it failed): the login of Spotify Web
+        if let t = WebSession.shared.fresh { usedWeb = true; return t }
+        throw LibraryError.notConnected
     }
 
-    func invalidate() { accessToken = nil }
+    func invalidate() {
+        accessToken = nil
+        if usedWeb { WebSession.shared.invalidate() }
+    }
 
     private func tokenRequest(_ form: [String: String]) async throws {
         var req = URLRequest(url: URL(string: "https://accounts.spotify.com/api/token")!)
@@ -224,7 +281,7 @@ final class LibraryStore {
     }
 
     func refresh() async {
-        guard SpotifyAccount.shared.connected, !loading else { return }
+        guard SpotifyAccount.shared.canLoad, !loading else { return }
         loading = true
         error = nil
         defer { loading = false }
@@ -266,6 +323,10 @@ final class LibraryStore {
         if status == 429 {
             let wait = (resp as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After") ?? "?"
             throw LibraryError.message(L("Spotify is rate-limiting (429). Try again in \(wait) s.", "Spotify drosselt gerade (429). In \(wait) s nochmal versuchen."))
+        }
+        if status == 403 && SpotifyAccount.shared.viaWeb {
+            throw LibraryError.message(L("Spotify refused the web session (403). Connect your own Spotify app below as a fallback.",
+                                         "Spotify hat die Web-Sitzung abgelehnt (403). Verbinde unten als Ersatz deine eigene Spotify-App."))
         }
         if status == 403 {
             throw LibraryError.message(L("No access (403). Is your Spotify account added under “User Management” in the dashboard?", "Kein Zugriff (403). Ist dein Spotify-Account im Dashboard unter „User Management“ eingetragen?"))

@@ -91,6 +91,14 @@ final class WallpaperStore {
 
     // MARK: Repos
 
+    /// After importing settings.
+    func reloadRepos() {
+        if let d = UserDefaults.standard.data(forKey: "wp.repos"), let list = try? JSONDecoder().decode([WallpaperRepo].self, from: d) {
+            repos = list
+            catalogs = [:]
+        }
+    }
+
     func addRepo(name: String, url: String) {
         var u = url.trimmingCharacters(in: .whitespacesAndNewlines)
         if u.hasSuffix("/") { u.removeLast() }

@@ -4,6 +4,7 @@ import AVFoundation
 @main
 struct SpotiWebLiteApp: App {
     init() {
+        SettingsBackup.restoreIfNeeded()      // fresh install: last settings come back before anything reads them
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .default, options: [])
         try? session.setActive(true)

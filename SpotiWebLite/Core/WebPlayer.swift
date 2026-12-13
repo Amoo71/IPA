@@ -375,6 +375,10 @@ final class WebPlayer {
 
     fileprivate func handle(_ body: Any) {
         guard let d = body as? [String: Any] else { return }
+        if let t = d["tok"] as? String {
+            WebSession.shared.set(t)
+            return
+        }
         if d["open"] as? String == "player" {
             if Appearance.shared.nativePlayer { showPlayer = true }
             return
@@ -519,7 +523,9 @@ final class WebPlayer {
     static let navCSS = """
     html, body { touch-action: manipulation; overscroll-behavior: none; }
     [data-lsw-hide] { display: none !important; }
-    [data-lsw-navwrap] { background: transparent !important; background-image: none !important; box-shadow: none !important; }
+    [data-lsw-navwrap] { background: transparent !important; background-image: none !important; box-shadow: none !important;
+      -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-color: transparent !important; }
+    [data-lsw-nav="hide"] * { visibility: hidden !important; }
     [data-lsw-navwrap]::before, [data-lsw-navwrap]::after { background: none !important; }
     [data-lsw-nav="hide"] { visibility: hidden !important; pointer-events: none !important;
       height: var(--lsw-band, auto) !important; min-height: var(--lsw-band, 0) !important; max-height: none !important; box-sizing: border-box !important; }
@@ -590,6 +596,30 @@ final class WebPlayer {
 
     // --- Page size: lay the page out wider/narrower and scale it to fit (desktop site: like "Request Desktop Website") ---
     var fit = 1, origVP = null;   // fit: extra shrink when the desktop page is wider than its minimum width
+    // Spotify Web's own access token (it sends it with its API requests). Our native library
+    // reads the user's playlists etc. with it – no extra login. Only passed on when it changes.
+    var lastTok = '';
+    function seenAuth(v){
+      if (!v || typeof v !== 'string') return;
+      var m = /^Bearer\s+([A-Za-z0-9._\-]{40,})$/.exec(v.trim());
+      if (m && m[1] !== lastTok) { lastTok = m[1]; try { window.webkit.messageHandlers.lsw.postMessage({tok: m[1]}); } catch(e){} }
+    }
+    try {
+      var origFetch = window.fetch;
+      window.fetch = function(input, init){
+        try {
+          var h = (init && init.headers) || (input && typeof input === 'object' && input.headers);
+          if (h) seenAuth(typeof h.get === 'function' ? h.get('authorization') : (h.authorization || h.Authorization));
+        } catch(e){}
+        return origFetch.apply(this, arguments);
+      };
+      var origSRH = XMLHttpRequest.prototype.setRequestHeader;
+      XMLHttpRequest.prototype.setRequestHeader = function(k, v){
+        try { if (/^authorization$/i.test(k)) seenAuth(v); } catch(e){}
+        return origSRH.apply(this, arguments);
+      };
+    } catch(e){}
+
     function applyViewport(){
       var ms = document.querySelectorAll('meta[name="viewport"]');
       if (!desktop && zoom === 1) {           // mobile site at 100 %: Spotify's own viewport
@@ -690,10 +720,32 @@ final class WebPlayer {
       if (navMode === 'off') { if (n) n.removeAttribute('data-lsw-nav'); return null; }
       if (!n) n = findNav();
       if (n && n.getAttribute('data-lsw-nav') !== navMode) n.setAttribute('data-lsw-nav', navMode);
-      // Spotify's dark backdrop around its bottom bar: transparent, so the page shows behind our glass bar
-      var w = n && n.parentElement;
-      if (w && !w.hasAttribute('data-lsw-navwrap') && w !== document.body && !w.querySelector('main')) w.setAttribute('data-lsw-navwrap', '');
+      clearBand(n);
       return n;
+    }
+    // Spotify's dark backdrop behind its bottom bar (a gradient/blur layer next to or around it):
+    // every layer of the bottom area is made transparent, so the page shows behind our glass bar.
+    // Layers holding page content (main) or the mini player keep their look.
+    var bandCheckAt = 0;
+    function clearBand(n){
+      if (!n || navMode !== 'hide' || Date.now() - bandCheckAt < 1500) return;
+      bandCheckAt = Date.now();
+      var H = window.innerHeight, top = H - Math.max(band / zoom, n.getBoundingClientRect().height) - 48;
+      function bottomOnly(e){
+        if (!e || e.hasAttribute('data-lsw-navwrap') || e.hasAttribute('data-lsw-mini') || e.querySelector('main,[data-lsw-mini]')) return false;
+        var r = e.getBoundingClientRect();
+        return r.height > 0 && r.top >= top && r.height <= H * 0.3;
+      }
+      var a = n;
+      for (var depth = 0; depth < 8 && a && a.parentElement && a.parentElement !== document.documentElement; depth++) {
+        var p = a.parentElement, kids = p.children;
+        for (var i = 0; i < kids.length; i++) if (kids[i] !== a && bottomOnly(kids[i])) kids[i].setAttribute('data-lsw-navwrap', '');
+        if (p === document.body || p.querySelector('main')) break;      // reached the page itself
+        var pr = p.getBoundingClientRect();
+        if (pr.top < top - 220 || pr.height > H * 0.45) break;          // no longer a bottom-only container
+        p.setAttribute('data-lsw-navwrap', '');
+        a = p;
+      }
     }
     function navItems(n){
       if (!n) return [];

@@ -89,7 +89,10 @@ struct RootView: View {
         .onChange(of: look.webSignature) { _, _ in web.applyLook() }
         .onChange(of: look.lockScreen) { _, _ in NowPlayingBridge.shared.update(web.state) }
         .onChange(of: AutoTheme.signature) { _, _ in AutoTheme.apply() }
-        .onChange(of: phase) { _, p in web.setBackground(p != .active) }
+        .onChange(of: phase) { _, p in
+            web.setBackground(p != .active)
+            if p == .background { SettingsBackup.autoSave() }
+        }
         .task { if look.autoUpdate { await Updater.shared.checkAndPrepare(autoInstall: look.autoInstallUpdates) } }
     }
 

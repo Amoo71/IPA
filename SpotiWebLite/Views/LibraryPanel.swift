@@ -15,7 +15,7 @@ struct LibraryPanel: View {
             HStack {
                 Text(L("Library", "Bibliothek")).font(.largeTitle.weight(.heavy))
                 Spacer()
-                if account.connected {
+                if account.canLoad {
                     Button {
                         Task { await store.refresh() }
                     } label: {
@@ -30,7 +30,7 @@ struct LibraryPanel: View {
             }
             .padding(.horizontal, 20)
 
-            if account.connected {
+            if account.canLoad {
                 library
             } else {
                 ScrollView { ConnectCard().padding(.horizontal, 16) }
@@ -38,8 +38,8 @@ struct LibraryPanel: View {
         }
         .padding(.top, 8)
         .onAppear { if !Appearance.shared.visibleLibraryTabs.contains(section) { section = Appearance.shared.visibleLibraryTabs[0] } }
-        .task { if account.connected { await store.loadIfNeeded() } }
-        .onChange(of: account.connected) { _, on in if on { Task { await store.refresh() } } }
+        .task { if account.canLoad { await store.loadIfNeeded() } }
+        .onChange(of: account.canLoad) { _, on in if on { Task { await store.loadIfNeeded() } } }
     }
 
     private var items: [LibraryItem] {
@@ -219,7 +219,13 @@ private struct ConnectCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Image(systemName: "books.vertical.fill").font(.largeTitle).foregroundStyle(Color.brand)
-            Text(L("Connect your library", "Bibliothek verbinden")).font(.title2.weight(.bold))
+            Text(L("Your library", "Deine Bibliothek")).font(.title2.weight(.bold))
+            Label(L("Logged in to Spotify Web? Then your library loads by itself as soon as Spotify's page has loaded – nothing else to do.",
+                    "In Spotify Web eingeloggt? Dann lädt deine Bibliothek von selbst, sobald Spotifys Seite geladen ist – sonst nichts zu tun."),
+                  systemImage: "checkmark.seal.fill")
+                .font(.subheadline.weight(.medium))
+            Divider().overlay(.white.opacity(0.15))
+            Text(L("Optional: your own Spotify app", "Optional: eigene Spotify-App")).font(.headline)
             Text(L("To show your playlists, songs, albums and artists here, SpotiWebLite needs one-time read access through your own Spotify app (free). Playback stays in Spotify Web.", "Damit deine Playlists, Songs, Alben und Künstler hier erscheinen, braucht SpotiWebLite einmalig Lesezugriff über deine eigene Spotify-App (kostenlos). Abgespielt wird weiter über Spotify Web."))
                 .font(.subheadline).foregroundStyle(.secondary)
 
