@@ -357,12 +357,12 @@ final class LibraryStore {
         return out
     }
 
-    private static func item(_ o: [String: Any], subtitle: String, imageFrom: [String: Any]? = nil) -> LibraryItem? {
+    private nonisolated static func item(_ o: [String: Any], subtitle: String, imageFrom: [String: Any]? = nil) -> LibraryItem? {
         guard let id = o["id"] as? String, let uri = o["uri"] as? String, let name = o["name"] as? String else { return nil }
         return LibraryItem(id: id, uri: uri, name: name, subtitle: subtitle, image: image(imageFrom ?? o))
     }
 
-    private static func artists(_ o: [String: Any]) -> String {
+    private nonisolated static func artists(_ o: [String: Any]) -> String {
         ((o["artists"] as? [[String: Any]]) ?? []).compactMap { $0["name"] as? String }.joined(separator: ", ")
     }
 
