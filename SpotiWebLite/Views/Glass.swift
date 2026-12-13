@@ -2,7 +2,8 @@ import SwiftUI
 import Observation
 
 /// Liquid Glass on iOS 26+ (when built with the iOS 26 SDK), material fallback otherwise.
-/// Follows the user's glass settings (style, tint, interactivity, shadow).
+/// Follows the user's glass settings: style, tint colour/strength, touch reaction, rim light,
+/// sheen, shadow, and per place glass or a solid surface.
 /// With `id` + `namespace`, glass shapes inside a `GlassContainer` morph into each other.
 struct GlassBackground<S: Shape>: ViewModifier {
     let shape: S
@@ -11,11 +12,44 @@ struct GlassBackground<S: Shape>: ViewModifier {
     var id: String? = nil
     var namespace: Namespace.ID? = nil
     var shadow = false
+    var surface: GlassSurface = .general
 
     func body(content: Content) -> some View {
         let look = Appearance.shared
-        glassed(content)
-            .shadow(color: .black.opacity(shadow && look.glassShadow ? 0.28 : 0), radius: 14, y: 5)
+        surfaced(content, look)
+            .overlay {
+                if look.glassSheen {
+                    shape.fill(LinearGradient(colors: [.white.opacity(0.18), .white.opacity(0.03), .clear],
+                                              startPoint: .top, endPoint: .center))
+                        .allowsHitTesting(false)
+                }
+            }
+            .overlay {
+                if look.glassRim > 0.01 {
+                    shape.stroke(LinearGradient(colors: [.white.opacity(look.glassRim), .white.opacity(look.glassRim * 0.12),
+                                                         .white.opacity(look.glassRim * 0.55)],
+                                                startPoint: .topLeading, endPoint: .bottomTrailing),
+                                 lineWidth: look.glassRimWidth)
+                        .allowsHitTesting(false)
+                }
+            }
+            .shadow(color: .black.opacity(shadow && look.glassShadow ? look.glassShadowStrength : 0),
+                    radius: look.glassShadowRadius, y: look.glassShadowRadius * 0.36)
+    }
+
+    @ViewBuilder
+    private func surfaced(_ content: Content, _ look: Appearance) -> some View {
+        if surface == .general || look.glassOn(surface) {
+            glassed(content)
+        } else {
+            // solid instead of glass for this place
+            content.background {
+                ZStack {
+                    shape.fill(Color(white: 0.11).opacity(look.glassSolidOpacity))
+                    if let tintColor { shape.fill(tintColor) }
+                }
+            }
+        }
     }
 
     @ViewBuilder
@@ -28,22 +62,28 @@ struct GlassBackground<S: Shape>: ViewModifier {
                 content.glassEffect(glass, in: shape)
             }
         } else {
-            content.background(material, in: shape)
+            fallback(content)
         }
         #else
-        content.background(material, in: shape)
+        fallback(content)
         #endif
     }
 
-    private var material: Material {
-        Appearance.shared.glassStyle == .clear ? .ultraThinMaterial : .thinMaterial
+    private func fallback(_ content: Content) -> some View {
+        content.background {
+            ZStack {
+                shape.fill(Appearance.shared.glassMaterial.material)
+                if let tintColor { shape.fill(tintColor) }
+            }
+        }
     }
 
     private var tintColor: Color? {
         if let tint { return tint }
         let look = Appearance.shared
-        if look.glassStyle == .tinted { return Color.brand.opacity(max(0.25, look.glassTint)) }
-        return look.glassTint > 0.01 ? Color.brand.opacity(look.glassTint) : nil
+        let c = look.glassTintColor
+        if look.glassStyle == .tinted { return c.opacity(max(0.25, look.glassTint)) }
+        return look.glassTint > 0.01 ? c.opacity(look.glassTint) : nil
     }
 
     #if compiler(>=6.2)
@@ -60,24 +100,27 @@ struct GlassBackground<S: Shape>: ViewModifier {
 
 extension View {
     func glass<S: Shape>(_ shape: S, interactive: Bool = false, tint: Color? = nil,
-                         id: String? = nil, in namespace: Namespace.ID? = nil, shadow: Bool = false) -> some View {
-        modifier(GlassBackground(shape: shape, interactive: interactive, tint: tint, id: id, namespace: namespace, shadow: shadow))
+                         id: String? = nil, in namespace: Namespace.ID? = nil, shadow: Bool = false,
+                         surface: GlassSurface = .general) -> some View {
+        modifier(GlassBackground(shape: shape, interactive: interactive, tint: tint, id: id, namespace: namespace,
+                                 shadow: shadow, surface: surface))
     }
 
     func glassCircle(interactive: Bool = true, tint: Color? = nil) -> some View {
-        glass(Circle(), interactive: interactive, tint: tint)
+        glass(Circle(), interactive: interactive, tint: tint, surface: .buttons)
     }
 }
 
 /// Groups glass shapes so they blend and morph like liquid (iOS 26+).
 struct GlassContainer<Content: View>: View {
+    /// nil → the user's "melt together" distance.
     var spacing: CGFloat? = nil
     @ViewBuilder var content: Content
 
     var body: some View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
-            GlassEffectContainer(spacing: spacing) { content }
+            GlassEffectContainer(spacing: spacing ?? CGFloat(Appearance.shared.glassMorph)) { content }
         } else {
             content
         }

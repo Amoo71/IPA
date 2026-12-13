@@ -4,22 +4,41 @@ import UIKit
 import WebKit
 import ObjectiveC
 
-// MARK: - In-app updates (GitHub releases → LiveContainer "install from URL")
+// MARK: - In-app updates
+// The app downloads the new build itself, unpacks it and swaps its own bundle on disk.
+// LiveContainer's per-app info (incl. this app's data folder) is carried over, so the login stays.
+// The only thing left is a restart: LiveContainer then patches/signs the new build and opens it.
 
 @MainActor
 @Observable
 final class Updater {
     static let shared = Updater()
 
+    enum Phase: Equatable { case idle, downloading(Double), installing, ready, failed(String) }
+
     let current = Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "0") ?? 0
     private(set) var latest: Int?
     private(set) var latestURL: URL?
-    private(set) var latestManifest: URL?
     private(set) var checking = false
+    private(set) var phase: Phase = .idle
     private(set) var lastCheck: Date? = UserDefaults.standard.object(forKey: "upd.last") as? Date
+    /// Build already written to disk, waiting for a restart.
+    private(set) var pendingBuild: Int?
     var error: String?
 
-    var available: Bool { (latest ?? 0) > current }
+    private init() {
+        let p = UserDefaults.standard.integer(forKey: "upd.pending")
+        if p > current { pendingBuild = p; phase = .ready } else { UserDefaults.standard.removeObject(forKey: "upd.pending") }
+        InPlaceUpdate.cleanup()
+    }
+
+    var available: Bool { (latest ?? 0) > max(current, pendingBuild ?? 0) }
+    var needsRestart: Bool { (pendingBuild ?? 0) > current }
+    var busy: Bool {
+        switch phase { case .downloading, .installing: return true; default: return false }
+    }
+    /// Can this copy replace itself (running in LiveContainer)?
+    var inPlace: Bool { InPlaceUpdate.possible }
 
     private static let api = URL(string: "https://api.github.com/repos/Amoo71/IPA/releases?per_page=30")!
 
@@ -38,16 +57,15 @@ final class Updater {
                   let releases = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else {
                 throw URLError(.badServerResponse)
             }
-            var best: (Int, URL, URL?)?
+            var best: (Int, URL)?
             for r in releases {
                 guard let tag = r["tag_name"] as? String, tag.hasPrefix("spotiweblite-b"), let n = Int(tag.dropFirst(14)) else { continue }
                 let links = (r["assets"] as? [[String: Any]] ?? []).compactMap { $0["browser_download_url"] as? String }
                 guard let s = links.first(where: { $0.hasSuffix(".ipa") }), let u = URL(string: s) else { continue }
-                if n > (best?.0 ?? 0) { best = (n, u, links.first { $0.hasSuffix(".plist") }.flatMap(URL.init(string:))) }
+                if n > (best?.0 ?? 0) { best = (n, u) }
             }
             latest = best?.0
             latestURL = best?.1
-            latestManifest = best?.2
             lastCheck = Date()
             UserDefaults.standard.set(lastCheck, forKey: "upd.last")
         } catch {
@@ -55,34 +73,151 @@ final class Updater {
         }
     }
 
-    /// Running inside LiveContainer? Then it can install the update itself on its next start.
-    var viaLiveContainer: Bool { LiveContainer.available }
-
-    /// Saves the Spotify login, then lets LiveContainer install the new build.
-    /// A running app can't be replaced inside LiveContainer, so we leave LiveContainer an
-    /// install link for its next start and restart it straight into its own UI.
-    func install() async {
-        guard let latestURL else { return }
-        await SessionBackup.save()
-        if LiveContainer.available {
-            let manifest = latestManifest?.absoluteString ?? Self.dataManifest(ipa: latestURL)
-            let encoded = manifest.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? manifest
-            if LiveContainer.setPageForNextLaunch("itms-services://?action=download-manifest&url=\(encoded)"),
-               LiveContainer.restartIntoUI() { return }
-        }
-        // Not in LiveContainer (or an old one): hand the link over / download in Safari.
-        let encoded = latestURL.absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? latestURL.absoluteString
-        if let lc = URL(string: "livecontainer://install?url=\(encoded)"), !LiveContainer.available,
-           await UIApplication.shared.open(lc) { return }
-        _ = await UIApplication.shared.open(latestURL)
+    /// Check, and when allowed download + install right away (only a restart is asked for afterwards).
+    func checkAndPrepare(autoInstall: Bool) async {
+        await check()
+        if autoInstall, available, inPlace, !busy { await install() }
     }
 
-    /// Manifest inline (older releases without manifest.plist).
-    private static func dataManifest(ipa: URL) -> String {
-        let plist: [String: Any] = ["items": [["assets": [["kind": "software-package", "url": ipa.absoluteString]],
-                                               "metadata": ["bundle-identifier": "com.amoo71.spotiweblite", "kind": "software", "title": "SpotiWebLite"]]]]
-        let data = (try? PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)) ?? Data()
-        return "data:application/x-plist;base64," + data.base64EncodedString()
+    /// Downloads and installs in place. Outside LiveContainer the IPA is handed to Safari instead.
+    func install() async {
+        guard let build = latest, let url = latestURL, !busy else { return }
+        guard inPlace else {
+            _ = await UIApplication.shared.open(url)
+            return
+        }
+        phase = .downloading(0)
+        do {
+            let ipa = try await download(url)
+            phase = .installing
+            try await Task.detached(priority: .userInitiated) { try InPlaceUpdate.install(ipa: ipa, build: build) }.value
+            await SessionBackup.save()
+            pendingBuild = build
+            UserDefaults.standard.set(build, forKey: "upd.pending")
+            phase = .ready
+        } catch {
+            phase = .failed((error as? InPlaceUpdate.Failure)?.text ?? error.localizedDescription)
+        }
+    }
+
+    /// Restart LiveContainer: it opens SpotiWebLite again through its normal launch,
+    /// which patches and signs the new build first.
+    func restart() async {
+        await SessionBackup.save()
+        if LiveContainer.setPageForNextLaunch("spotiweblite://updated"), LiveContainer.restartIntoUI() { return }
+        phase = .failed(L("Close LiveContainer completely and open SpotiWebLite again.",
+                          "Schließe LiveContainer komplett und öffne SpotiWebLite wieder."))
+    }
+
+    private func download(_ url: URL) async throws -> Data {
+        let (bytes, resp) = try await URLSession.shared.bytes(from: url)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        let total = max(resp.expectedContentLength, 1)
+        var data = Data()
+        data.reserveCapacity(Int(max(resp.expectedContentLength, 0)))
+        var chunk = [UInt8]()
+        chunk.reserveCapacity(64 * 1024)
+        for try await b in bytes {
+            chunk.append(b)
+            if chunk.count == 64 * 1024 {
+                data.append(contentsOf: chunk)
+                chunk.removeAll(keepingCapacity: true)
+                phase = .downloading(min(0.99, Double(data.count) / Double(total)))
+            }
+        }
+        data.append(contentsOf: chunk)
+        phase = .downloading(1)
+        return data
+    }
+}
+
+/// Replacing the app bundle inside LiveContainer.
+enum InPlaceUpdate {
+    struct Failure: Error { let text: String }
+
+    private static let bundleID = "com.amoo71.spotiweblite"
+    static var bundleURL: URL { Bundle.main.bundleURL }
+    /// LiveContainer's per-app settings (data folder, options) live in the bundle.
+    private static var lcInfoURL: URL { bundleURL.appendingPathComponent("LCAppInfo.plist") }
+    private static var parent: URL { bundleURL.deletingLastPathComponent() }
+    private static var staging: URL { parent.appendingPathComponent(".spotiweblite-update", isDirectory: true) }
+    private static var backup: URL { parent.appendingPathComponent(".spotiweblite-old", isDirectory: true) }
+
+    static var possible: Bool {
+        let fm = FileManager.default
+        return fm.fileExists(atPath: lcInfoURL.path) && fm.isWritableFile(atPath: parent.path)
+    }
+
+    /// Leftovers of the last update (the old bundle can only go once nothing runs from it).
+    static func cleanup() {
+        let fm = FileManager.default
+        for u in [staging, backup] where fm.fileExists(atPath: u.path) { try? fm.removeItem(at: u) }
+    }
+
+    static func install(ipa: Data, build: Int) throws {
+        let fm = FileManager.default
+        guard let zip = try? ZipArchive(ipa) else { throw Failure(text: L("The download is damaged.", "Der Download ist beschädigt.")) }
+        guard let infoPath = zip.paths.first(where: { p in
+                  let parts = p.split(separator: "/", omittingEmptySubsequences: false)
+                  return parts.count == 3 && parts[0] == "Payload" && parts[1].hasSuffix(".app") && parts[2] == "Info.plist"
+              }),
+              let infoData = zip.file(infoPath),
+              let info = try? PropertyListSerialization.propertyList(from: infoData, format: nil) as? [String: Any],
+              info["CFBundleIdentifier"] as? String == bundleID,
+              let exe = info["CFBundleExecutable"] as? String else {
+            throw Failure(text: L("That's not a SpotiWebLite build.", "Das ist kein SpotiWebLite-Build."))
+        }
+        if let v = info["CFBundleVersion"] as? String, Int(v) != build {
+            throw Failure(text: L("Unexpected build number.", "Unerwartete Build-Nummer."))
+        }
+        guard let lcInfo = NSDictionary(contentsOf: lcInfoURL) as? [String: Any] else {
+            throw Failure(text: L("LiveContainer info not found.", "LiveContainer-Info nicht gefunden."))
+        }
+        let root = String(infoPath.dropLast("Info.plist".count))
+
+        cleanup()
+        try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+        let newApp = staging.appendingPathComponent(bundleURL.lastPathComponent, isDirectory: true)
+        try fm.createDirectory(at: newApp, withIntermediateDirectories: true)
+        do {
+            for path in zip.paths where path.hasPrefix(root) && path.count > root.count {
+                let rel = String(path.dropFirst(root.count))
+                guard !rel.hasPrefix("/"), !rel.split(separator: "/").contains("..") else { continue }
+                let dest = newApp.appendingPathComponent(rel)
+                if path.hasSuffix("/") {
+                    try fm.createDirectory(at: dest, withIntermediateDirectories: true)
+                    continue
+                }
+                guard let d = zip.file(path) else { throw Failure(text: L("The download is damaged.", "Der Download ist beschädigt.")) }
+                try fm.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try d.write(to: dest)
+                var mode = (zip.mode(path) ?? 0o644) & 0o777
+                if rel == exe { mode |= 0o755 }
+                if mode != 0 { try fm.setAttributes([.posixPermissions: mode], ofItemAtPath: dest.path) }
+            }
+            guard fm.fileExists(atPath: newApp.appendingPathComponent(exe).path) else {
+                throw Failure(text: L("The download is damaged.", "Der Download ist beschädigt."))
+            }
+            // Same data folder and settings; without a patch revision LiveContainer patches
+            // and signs the new executable on the next launch.
+            var carried = lcInfo
+            carried.removeValue(forKey: "LCPatchRevision")
+            let plist = try PropertyListSerialization.data(fromPropertyList: carried, format: .binary, options: 0)
+            try plist.write(to: newApp.appendingPathComponent("LCAppInfo.plist"))
+
+            // Swap. This process keeps running from the old files until the restart.
+            try fm.moveItem(at: bundleURL, to: backup)
+            do {
+                try fm.moveItem(at: newApp, to: bundleURL)
+            } catch {
+                try? fm.moveItem(at: backup, to: bundleURL)
+                throw error
+            }
+            try? fm.removeItem(at: staging)
+        } catch {
+            try? fm.removeItem(at: staging)
+            throw error
+        }
     }
 }
 

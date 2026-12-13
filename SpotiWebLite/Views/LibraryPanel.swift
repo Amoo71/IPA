@@ -25,7 +25,7 @@ struct LibraryPanel: View {
                         .frame(width: 40, height: 40)
                     }
                     .buttonStyle(BubbleButtonStyle())
-                    .glass(Circle(), interactive: true)
+                    .glass(Circle(), interactive: true, surface: .library)
                 }
             }
             .padding(.horizontal, 20)
@@ -72,7 +72,7 @@ struct LibraryPanel: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .glass(Capsule())
+            .glass(Capsule(), surface: .library)
             .padding(.horizontal, 16)
 
             if let e = store.error {
@@ -80,63 +80,135 @@ struct LibraryPanel: View {
             }
 
             ScrollView {
-                LazyVStack(spacing: 2) {
-                    if section == .songs && filter.isEmpty && !items.isEmpty {
-                        row(title: L("Liked Songs", "Lieblingssongs"), subtitle: L("\(items.count) songs · play all", "\(items.count) Songs · alle abspielen"), image: nil, heart: true) {
-                            WebPlayer.shared.open("/collection/tracks")
-                            onPlay()
+                let look = Appearance.shared
+                Group {
+                    if look.libLayout == .grid && section != .songs {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 104 * look.listScale), spacing: 12 + look.listSpacing)],
+                                  spacing: 14 + look.listSpacing) {
+                            ForEach(items) { item in
+                                tile(item) { WebPlayer.shared.open(item.uri); onPlay() }
+                            }
                         }
-                    }
-                    ForEach(items) { item in
-                        row(title: item.name, subtitle: item.subtitle, image: item.image, round: section == .artists) {
-                            WebPlayer.shared.open(item.uri)
-                            onPlay()
+                    } else {
+                        LazyVStack(spacing: 0) {
+                            if section == .songs && filter.isEmpty && !items.isEmpty {
+                                row(title: L("Liked Songs", "Lieblingssongs"), subtitle: L("\(items.count) songs · play all", "\(items.count) Songs · alle abspielen"),
+                                    image: nil, heart: true, last: false) {
+                                    WebPlayer.shared.open("/collection/tracks")
+                                    onPlay()
+                                }
+                            }
+                            ForEach(items) { item in
+                                row(title: item.name, subtitle: item.subtitle, image: item.image, round: section == .artists,
+                                    last: item.id == items.last?.id) {
+                                    WebPlayer.shared.open(item.uri)
+                                    onPlay()
+                                }
+                            }
                         }
-                    }
-                    if items.isEmpty && !store.loading {
-                        Text(filter.isEmpty ? L("Nothing loaded yet – tap ↻ above.", "Noch nichts geladen – tippe oben auf ↻.") : L("Nothing found.", "Nichts gefunden."))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .padding(.top, 30)
                     }
                 }
-                .padding(.horizontal, 10)
-                .padding(.bottom, 130)      // room for the glass bar
+                if items.isEmpty && !store.loading {
+                    Text(filter.isEmpty ? L("Nothing loaded yet – tap ↻ above.", "Noch nichts geladen – tippe oben auf ↻.") : L("Nothing found.", "Nichts gefunden."))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 30)
+                }
             }
+            .contentMargins(.horizontal, 10, for: .scrollContent)
+            .contentMargins(.bottom, 130, for: .scrollContent)      // room for the glass bar
             .scrollDismissesKeyboard(.immediately)
         }
     }
 
+    private func cover(image: String?, round: Bool, heart: Bool, size: CGFloat?) -> some View {
+        let look = Appearance.shared
+        return Color.clear
+            .frame(width: size, height: size)
+            .aspectRatio(1, contentMode: .fit)
+            .overlay { coverImage(image: image, heart: heart) }
+            .clipShape(round ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: CGFloat(look.libCoverRadius), style: .continuous)))
+    }
+
+    @ViewBuilder
+    private func coverImage(image: String?, heart: Bool) -> some View {
+        Group {
+            if heart {
+                LinearGradient(colors: [Color(red: 0.3, green: 0.2, blue: 0.95), Color(red: 0.55, green: 0.85, blue: 0.8)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .overlay(Image(systemName: "heart.fill").foregroundStyle(.white))
+            } else if let image, let url = URL(string: image) {
+                AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { Color.white.opacity(0.08) }
+            } else {
+                Color.white.opacity(0.08).overlay(Image(systemName: "music.note").foregroundStyle(.secondary))
+            }
+        }
+    }
+
     private func row(title: String, subtitle: String, image: String?, round: Bool = false, heart: Bool = false,
-                     action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Group {
-                    if heart {
-                        LinearGradient(colors: [Color(red: 0.3, green: 0.2, blue: 0.95), Color(red: 0.55, green: 0.85, blue: 0.8)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing)
-                            .overlay(Image(systemName: "heart.fill").foregroundStyle(.white))
-                    } else if let image, let url = URL(string: image) {
-                        AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { Color.white.opacity(0.08) }
-                    } else {
-                        Color.white.opacity(0.08).overlay(Image(systemName: "music.note").foregroundStyle(.secondary))
+                     last: Bool, action: @escaping () -> Void) -> some View {
+        let look = Appearance.shared
+        let k = CGFloat(look.listScale)
+        let side = CGFloat(look.libCover) * k
+        return Button(action: action) {
+            HStack(spacing: 12 * k) {
+                cover(image: image, round: round, heart: heart, size: side)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.system(size: 17 * k, weight: .semibold)).lineLimit(1)
+                    if look.libSubtitles {
+                        Text(subtitle).font(.system(size: 13 * k)).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
-                .frame(width: 52, height: 52)
-                .clipShape(round ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: 8, style: .continuous)))
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.body.weight(.semibold)).lineLimit(1)
-                    Text(subtitle).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
-                }
                 Spacer(minLength: 0)
-                Image(systemName: "play.fill").font(.footnote).foregroundStyle(Color.brand)
+                if look.libPlayIcon {
+                    Image(systemName: "play.fill").font(.system(size: 13 * k)).foregroundStyle(Color.brand)
+                }
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 6)
+            .padding(.vertical, 6 + CGFloat(look.listSpacing) / 2)
             .contentShape(Rectangle())
         }
         .buttonStyle(BubbleButtonStyle())
+        .overlay(alignment: .bottom) {
+            if look.sepOn && look.sepLibrary && !last {
+                Divider_(inset: CGFloat(look.sepInset))
+            }
+        }
+    }
+
+    private func tile(_ item: LibraryItem, action: @escaping () -> Void) -> some View {
+        let look = Appearance.shared
+        let k = CGFloat(look.listScale)
+        return Button(action: action) {
+            VStack(alignment: .leading, spacing: 6) {
+                cover(image: item.image, round: section == .artists, heart: false, size: nil)
+                Text(item.name).font(.system(size: 14 * k, weight: .semibold)).lineLimit(1)
+                if look.libSubtitles {
+                    Text(item.subtitle).font(.system(size: 12 * k)).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(BubbleButtonStyle())
+    }
+}
+
+/// Divider line in the user's style (thickness, colour, opacity, dash, left inset).
+struct Divider_: View {
+    var inset: CGFloat = 0
+    var body: some View {
+        let look = Appearance.shared
+        let t = CGFloat(look.sepThickness)
+        Path { p in
+            p.move(to: CGPoint(x: 0, y: t / 2))
+            p.addLine(to: CGPoint(x: 4000, y: t / 2))
+        }
+        .stroke(look.sepSwiftColor, style: StrokeStyle(lineWidth: t, lineCap: look.sepStyle == .dotted ? .round : .butt, dash: look.sepStyle.dash))
+        .frame(height: max(t, 0.5))
+        .clipped()
+        .padding(.leading, 10 + inset)
+        .padding(.trailing, 10)
+        .allowsHitTesting(false)
     }
 }
 
@@ -167,7 +239,7 @@ private struct ConnectCard: View {
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .padding(12)
-                .glass(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .glass(RoundedRectangle(cornerRadius: 14, style: .continuous), surface: .library)
 
             Button {
                 Task { await account.connect() }
@@ -189,6 +261,6 @@ private struct ConnectCard: View {
             }
         }
         .padding(20)
-        .glass(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .glass(RoundedRectangle(cornerRadius: 28, style: .continuous), surface: .library)
     }
 }

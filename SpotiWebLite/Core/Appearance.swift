@@ -255,6 +255,107 @@ enum LibraryOpen: String, CaseIterable, Identifiable {
     }
 }
 
+/// Divider lines in lists.
+enum LineColor: String, CaseIterable, Identifiable {
+    case white, accent, custom
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .white: return L("White", "Weiß")
+        case .accent: return L("Accent", "Akzent")
+        case .custom: return L("Own", "Eigene")
+        }
+    }
+}
+
+enum LineStyle: String, CaseIterable, Identifiable {
+    case solid, dashed, dotted
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .solid: return L("Line", "Linie")
+        case .dashed: return L("Dashed", "Gestrichelt")
+        case .dotted: return L("Dotted", "Gepunktet")
+        }
+    }
+    var dash: [CGFloat] {
+        switch self { case .solid: return []; case .dashed: return [6, 4]; case .dotted: return [1.5, 3] }
+    }
+}
+
+enum LibraryLayout: String, CaseIterable, Identifiable {
+    case list, grid
+    var id: String { rawValue }
+    var title: String { self == .list ? L("List", "Liste") : L("Grid", "Raster") }
+}
+
+/// Where the glass tint comes from.
+enum GlassTintSource: String, CaseIterable, Identifiable {
+    case accent, custom, white, black
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .accent: return L("Accent", "Akzent")
+        case .custom: return L("Own", "Eigene")
+        case .white: return L("White", "Weiß")
+        case .black: return L("Black", "Schwarz")
+        }
+    }
+}
+
+/// Frosted material (older iOS, and the strength of the mini player's glass).
+enum GlassMaterial: String, CaseIterable, Identifiable {
+    case ultraThin, thin, regular, thick
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .ultraThin: return L("Airy", "Luftig")
+        case .thin: return L("Thin", "Dünn")
+        case .regular: return L("Normal", "Normal")
+        case .thick: return L("Thick", "Dick")
+        }
+    }
+    var material: Material {
+        switch self {
+        case .ultraThin: return .ultraThinMaterial
+        case .thin: return .thinMaterial
+        case .regular: return .regularMaterial
+        case .thick: return .thickMaterial
+        }
+    }
+    /// CSS blur radius for web glass (mini player).
+    var blur: Int {
+        switch self { case .ultraThin: return 14; case .thin: return 22; case .regular: return 30; case .thick: return 42 }
+    }
+}
+
+/// Places that can use glass or a solid surface.
+enum GlassSurface: String, CaseIterable, Identifiable {
+    case bar, buttons, library, player, banners, general
+    var id: String { rawValue }
+    static var configurable: [GlassSurface] { [.bar, .buttons, .library, .player, .banners] }
+    var title: String {
+        switch self {
+        case .bar: return L("Navigation bar", "Navigationsleiste")
+        case .buttons: return L("Round buttons", "Runde Knöpfe")
+        case .library: return L("Library", "Bibliothek")
+        case .player: return "Player"
+        case .banners: return L("Banners", "Hinweise")
+        case .general: return L("Other", "Sonstiges")
+        }
+    }
+    var icon: String {
+        switch self {
+        case .bar: return "dock.rectangle"
+        case .buttons: return "circle.circle"
+        case .library: return "books.vertical"
+        case .player: return "play.circle"
+        case .banners: return "bell"
+        case .general: return "square"
+        }
+    }
+}
+
 /// Background of Spotify's mini player (above our bar).
 enum MiniBackground: String, CaseIterable, Identifiable {
     case original, glass, dark, accent
@@ -373,6 +474,8 @@ final class Appearance {
     var startPage: StartPage = Store.pick("startpage", .home) { didSet { Store.set(startPage.rawValue, "startpage") } }
     var haptics: Bool = Store.bool("haptics", true) { didSet { Store.set(haptics, "haptics") } }
     var autoUpdate: Bool = Store.bool("autoupdate", true) { didSet { Store.set(autoUpdate, "autoupdate") } }
+    /// Download + install new builds in the background; only a restart is asked for.
+    var autoInstallUpdates: Bool = Store.bool("autoinstall", true) { didSet { Store.set(autoInstallUpdates, "autoinstall") } }
 
     // Page
     var desktopMode: Bool = Store.bool("desktop", true) { didSet { Store.set(desktopMode, "desktop") } }
@@ -447,6 +550,67 @@ final class Appearance {
     var artworkShadow: Bool = Store.bool("artshadow", true) { didSet { Store.set(artworkShadow, "artshadow") } }
     var playerVolume: Bool = Store.bool("playervolume", true) { didSet { Store.set(playerVolume, "playervolume") } }
 
+    // More glass
+    var glassTintSource: GlassTintSource = Store.pick("glasstintsrc", .accent) { didSet { Store.set(glassTintSource.rawValue, "glasstintsrc") } }
+    var glassTintHex: String = Store.string("glasstinthex") ?? "#FFFFFF" { didSet { Store.set(glassTintHex, "glasstinthex") } }
+    var glassRim: Double = Store.double("glassrim", 0) { didSet { Store.set(glassRim, "glassrim") } }
+    var glassRimWidth: Double = Store.double("glassrimw", 1) { didSet { Store.set(glassRimWidth, "glassrimw") } }
+    var glassSheen: Bool = Store.bool("glasssheen", false) { didSet { Store.set(glassSheen, "glasssheen") } }
+    var glassShadowStrength: Double = Store.double("glassshadowk", 0.28) { didSet { Store.set(glassShadowStrength, "glassshadowk") } }
+    var glassShadowRadius: Double = Store.double("glassshadowr", 14) { didSet { Store.set(glassShadowRadius, "glassshadowr") } }
+    var glassMaterial: GlassMaterial = Store.pick("glassmat", .thin) { didSet { Store.set(glassMaterial.rawValue, "glassmat") } }
+    var glassMorph: Double = Store.double("glassmorph", 14) { didSet { Store.set(glassMorph, "glassmorph") } }
+    var glassSolidOpacity: Double = Store.double("glasssolid", 0.92) { didSet { Store.set(glassSolidOpacity, "glasssolid") } }
+    var glassOff: [GlassSurface] = (Store.list("glassoff") ?? []).compactMap(GlassSurface.init(rawValue:)) {
+        didSet { Store.set(glassOff.map(\.rawValue), "glassoff") }
+    }
+    var barRounded: Bool = Store.bool("barrounded", false) { didSet { Store.set(barRounded, "barrounded") } }
+    var barRadius: Double = Store.double("barradius", 22) { didSet { Store.set(barRadius, "barradius") } }
+
+    func glassOn(_ s: GlassSurface) -> Bool { !glassOff.contains(s) }
+    func setGlass(_ s: GlassSurface, _ on: Bool) {
+        glassOff.removeAll { $0 == s }
+        if !on { glassOff.append(s) }
+    }
+    /// Colour the glass is tinted with (strength comes from glassTint).
+    var glassTintColor: Color {
+        switch glassTintSource {
+        case .accent: return brandColor
+        case .custom: return Color(cssHex: glassTintHex) ?? .white
+        case .white: return .white
+        case .black: return .black
+        }
+    }
+
+    // Lists: dividers, spacing, size (library + Spotify's lists)
+    var sepOn: Bool = Store.bool("sepon", false) { didSet { Store.set(sepOn, "sepon") } }
+    var sepThickness: Double = Store.double("septhick", 0.5) { didSet { Store.set(sepThickness, "septhick") } }
+    var sepColor: LineColor = Store.pick("sepcolor", .white) { didSet { Store.set(sepColor.rawValue, "sepcolor") } }
+    var sepHex: String = Store.string("sephex") ?? "#FFFFFF" { didSet { Store.set(sepHex, "sephex") } }
+    var sepOpacity: Double = Store.double("sepopacity", 0.16) { didSet { Store.set(sepOpacity, "sepopacity") } }
+    var sepInset: Double = Store.double("sepinset", 0) { didSet { Store.set(sepInset, "sepinset") } }
+    var sepStyle: LineStyle = Store.pick("sepstyle", .solid) { didSet { Store.set(sepStyle.rawValue, "sepstyle") } }
+    var sepLibrary: Bool = Store.bool("seplib", true) { didSet { Store.set(sepLibrary, "seplib") } }
+    var sepSpotify: Bool = Store.bool("sepspot", true) { didSet { Store.set(sepSpotify, "sepspot") } }
+    var listSpacing: Double = Store.double("listspacing", 0) { didSet { Store.set(listSpacing, "listspacing") } }
+    var listSpacingSpotify: Bool = Store.bool("listspacingweb", false) { didSet { Store.set(listSpacingSpotify, "listspacingweb") } }
+    var listScale: Double = Store.double("listscale", 1.0) { didSet { Store.set(listScale, "listscale") } }
+    var libCover: Double = Store.double("libcover", 52) { didSet { Store.set(libCover, "libcover") } }
+    var libCoverRadius: Double = Store.double("libcoverr", 8) { didSet { Store.set(libCoverRadius, "libcoverr") } }
+    var libLayout: LibraryLayout = Store.pick("liblayout", .list) { didSet { Store.set(libLayout.rawValue, "liblayout") } }
+    var libSubtitles: Bool = Store.bool("libsub", true) { didSet { Store.set(libSubtitles, "libsub") } }
+    var libPlayIcon: Bool = Store.bool("libplay", true) { didSet { Store.set(libPlayIcon, "libplay") } }
+
+    /// Divider colour as hex (for CSS) and as SwiftUI colour.
+    var sepColorHex: String {
+        switch sepColor {
+        case .white: return "#FFFFFF"
+        case .accent: return accentHex
+        case .custom: return sepHex
+        }
+    }
+    var sepSwiftColor: Color { (Color(cssHex: sepColorHex) ?? .white).opacity(sepOpacity) }
+
     // Mini player (Spotify's, above our bar)
     var miniCustom: Bool = Store.bool("minicustom", false) { didSet { Store.set(miniCustom, "minicustom") } }
     var miniRadius: Double = Store.double("miniradius", 14) { didSet { Store.set(miniRadius, "miniradius") } }
@@ -487,7 +651,8 @@ final class Appearance {
     /// Everything that changes the web page itself.
     var webSignature: String {
         "\(desktopMode)|\(desktopZoom)|\(mobileZoom)|\(webTheme.rawValue)|\(useAccent)|\(accentHex)|\(accent2Hex)|\(cleanPage)|\(nav.rawValue)|\(nativePlayer)|"
-            + "\(miniCustom)|\(miniRadius)|\(miniScale)|\(miniInset)|\(miniBackground.rawValue)|\(miniShadow)"
+            + "\(miniCustom)|\(miniRadius)|\(miniScale)|\(miniInset)|\(miniBackground.rawValue)|\(miniShadow)|\(glassMaterial.rawValue)|\(glassTint)|\(glassTintSource.rawValue)|\(glassTintHex)|"
+            + "\(sepOn)|\(sepSpotify)|\(sepThickness)|\(sepColorHex)|\(sepOpacity)|\(sepInset)|\(sepStyle.rawValue)|\(listSpacing)|\(listSpacingSpotify)"
     }
 
     /// One or two accent colours (for gradients).
@@ -527,6 +692,12 @@ final class Appearance {
         navOrder = NavKind.allCases; hiddenKinds = [.other, .player]
         glassStyle = .regular; glassTint = 0; glassInteractive = true; glassShadow = true; selection = .tint; bounce = 0.38
         panelOpacity = 0.96; lockScreen = true
+        glassTintSource = .accent; glassTintHex = "#FFFFFF"; glassRim = 0; glassRimWidth = 1; glassSheen = false
+        glassShadowStrength = 0.28; glassShadowRadius = 14; glassMaterial = .thin; glassMorph = 14; glassSolidOpacity = 0.92
+        glassOff = []; barRounded = false; barRadius = 22
+        sepOn = false; sepThickness = 0.5; sepColor = .white; sepHex = "#FFFFFF"; sepOpacity = 0.16; sepInset = 0; sepStyle = .solid
+        sepLibrary = true; sepSpotify = true; listSpacing = 0; listSpacingSpotify = false; listScale = 1.0
+        libCover = 52; libCoverRadius = 8; libLayout = .list; libSubtitles = true; libPlayIcon = true
         miniCustom = false; miniRadius = 14; miniScale = 1.0; miniGap = 8; miniInset = 8; miniBackground = .original; miniShadow = true
         autoTheme = false; libraryOpen = .bottom; libraryTabs = LibrarySection.allCases; libraryHiddenTabs = []
     }

@@ -284,7 +284,7 @@ final class WebPlayer {
 
     func buildCSS() -> String {
         let look = Appearance.shared
-        var css = Self.navCSS + Self.miniCSS(look) + Self.themeCSS(look.webTheme)
+        var css = Self.navCSS + Self.miniCSS(look) + Self.listCSS(look) + Self.themeCSS(look.webTheme)
         if look.useAccent { css += Self.accentCSS(look.accentHex) }
         let addons = AddonStore.shared.enabledCSS
         if !addons.isEmpty { css += "\n" + addons }
@@ -298,8 +298,11 @@ final class WebPlayer {
         applyOpacity()
         installScripts()
         if reload {
+            // A plain reload would bring back the old page scale (desktop zoom) and cut the
+            // mobile page off at the bottom – so load fresh at 100 %.
             navItems = []
-            webView.reload()
+            webView.scrollView.setZoomScale(1, animated: false)
+            webView.load(URLRequest(url: webView.url ?? startURL))
             return
         }
         webView.evaluateJavaScript("window.__lswSetNP && window.__lswSetNP(\(Appearance.shared.nativePlayer)); window.__lswSetCSS && window.__lswSetCSS(\(Self.js(buildCSS()))); window.__lswSetNav && window.__lswSetNav('\(navMode)'); window.__lswSetZoom && window.__lswSetZoom(\(zoom)); window.__lswSetClean && window.__lswSetClean(\(Appearance.shared.cleanPage)); 0", completionHandler: nil)
@@ -364,6 +367,10 @@ final class WebPlayer {
 
     fileprivate func didFinish() {
         if loading { loading = false }
+        // the mobile page always runs at 1:1 (left-over scale = cut-off page)
+        if !desktop, Appearance.shared.mobileZoom == 1, let sv = _webView?.scrollView, abs(sv.zoomScale - 1) > 0.01 {
+            sv.setZoomScale(1, animated: false)
+        }
     }
 
     fileprivate func handle(_ body: Any) {
@@ -438,6 +445,47 @@ final class WebPlayer {
 
     // MARK: CSS
 
+    /// Thin dividers between songs/albums in Spotify's lists. Drawn as a background line, so the
+    /// rows keep their height (Spotify positions long lists by fixed row height).
+    static func listCSS(_ look: Appearance) -> String {
+        let rows = ":is([data-testid*=\"tracklist-row\"],[data-testid*=\"track-row\"],[role=\"row\"][aria-rowindex],[role=\"list\"] > [role=\"listitem\"],[data-testid=\"rootlist\"] [role=\"listitem\"])"
+        var css = ""
+        if look.sepOn && look.sepSpotify {
+            let c = rgba(look.sepColorHex, look.sepOpacity)
+            let t = max(0.33, (look.sepThickness * 100).rounded() / 100)
+            let line: String
+            switch look.sepStyle {
+            case .solid: line = "linear-gradient(\(c), \(c))"
+            case .dashed: line = "repeating-linear-gradient(to right, \(c) 0 6px, transparent 6px 10px)"
+            case .dotted: line = "repeating-linear-gradient(to right, \(c) 0 2px, transparent 2px 5px)"
+            }
+            let inset = Int(look.sepInset)
+            css += "\(rows):not(:last-child) { background-image: \(line) !important; background-size: calc(100% - \(inset)px) \(t)px !important; background-position: right bottom !important; background-repeat: no-repeat !important; }\n"
+        }
+        // extra row spacing only on the mobile page (the desktop page positions rows by fixed height)
+        if look.listSpacingSpotify && look.listSpacing > 0 && !look.desktopMode {
+            let h = Int(look.listSpacing / 2)
+            css += "\(rows) { padding-top: \(h)px !important; padding-bottom: \(h)px !important; }\n"
+        }
+        return css
+    }
+
+    private static func rgba(_ hex: String, _ a: Double) -> String {
+        var h = hex.trimmingCharacters(in: .whitespaces)
+        if h.hasPrefix("#") { h.removeFirst() }
+        guard h.count == 6, let v = Int(h, radix: 16) else { return "rgba(255,255,255,\(a))" }
+        return "rgba(\((v >> 16) & 255),\((v >> 8) & 255),\(v & 255),\((a * 100).rounded() / 100))"
+    }
+
+    private static func tintHex(_ look: Appearance) -> String {
+        switch look.glassTintSource {
+        case .accent: return look.accentHex
+        case .custom: return look.glassTintHex
+        case .white: return "#FFFFFF"
+        case .black: return "#000000"
+        }
+    }
+
     /// Look of Spotify's mini player (it stays Spotify's – only shape, size and background change).
     static func miniCSS(_ look: Appearance) -> String {
         guard look.miniCustom else { return "" }
@@ -451,7 +499,11 @@ final class WebPlayer {
         switch look.miniBackground {
         case .original: break
         case .glass:
-            css += " background: rgba(34,34,40,.5) !important; -webkit-backdrop-filter: blur(26px) saturate(1.8) !important; backdrop-filter: blur(26px) saturate(1.8) !important;"
+            // follows the Liquid Glass settings: material thickness → blur, tint colour + strength
+            let blur = look.glassMaterial.blur
+            let tint = look.glassTint > 0.01 ? "color-mix(in srgb, \(Self.tintHex(look)) \(Int(look.glassTint * 100))%, rgba(34,34,40,.5))" : "rgba(34,34,40,.5)"
+            css += " background: \(tint) !important; -webkit-backdrop-filter: blur(\(blur)px) saturate(1.8) !important; backdrop-filter: blur(\(blur)px) saturate(1.8) !important;"
+            if look.glassRim > 0.01 { css += " outline: \(look.glassRimWidth)px solid rgba(255,255,255,\(look.glassRim * 0.6)) !important; outline-offset: -\(look.glassRimWidth)px !important;" }
         case .dark:
             css += " background: rgba(12,12,14,.94) !important;"
         case .accent:
@@ -467,6 +519,8 @@ final class WebPlayer {
     static let navCSS = """
     html, body { touch-action: manipulation; overscroll-behavior: none; }
     [data-lsw-hide] { display: none !important; }
+    [data-lsw-navwrap] { background: transparent !important; background-image: none !important; box-shadow: none !important; }
+    [data-lsw-navwrap]::before, [data-lsw-navwrap]::after { background: none !important; }
     [data-lsw-nav="hide"] { visibility: hidden !important; pointer-events: none !important;
       height: var(--lsw-band, auto) !important; min-height: var(--lsw-band, 0) !important; max-height: none !important; box-sizing: border-box !important; }
     [data-lsw-nav="remove"] { display: none !important; }
@@ -636,6 +690,9 @@ final class WebPlayer {
       if (navMode === 'off') { if (n) n.removeAttribute('data-lsw-nav'); return null; }
       if (!n) n = findNav();
       if (n && n.getAttribute('data-lsw-nav') !== navMode) n.setAttribute('data-lsw-nav', navMode);
+      // Spotify's dark backdrop around its bottom bar: transparent, so the page shows behind our glass bar
+      var w = n && n.parentElement;
+      if (w && !w.hasAttribute('data-lsw-navwrap') && w !== document.body && !w.querySelector('main')) w.setAttribute('data-lsw-navwrap', '');
       return n;
     }
     function navItems(n){
@@ -775,6 +832,37 @@ final class WebPlayer {
       return r.height < window.innerHeight * 0.7;
     }
     function hide(e){ if (safeToHide(e) && !e.hasAttribute('data-lsw-hide')) e.setAttribute('data-lsw-hide', ''); }
+
+    // Spotify's site footer (Company / Communities / Useful links / Plans / socials) on every page:
+    // a block whose links all lead to the Spotify website, its other sites or social networks.
+    // It can be taller than the screen, so no height limit here – but it may hold nothing else
+    // (no covers, lists, rows, players, inputs).
+    var SITE = /^(https?:)?\/\/(?!open\.)([a-z0-9-]+\.)*(spotify\.com|spotifyforbrands\.com|scdn\.co|instagram\.com|twitter\.com|x\.com|facebook\.com|tiktok\.com|youtube\.com|linkedin\.com)(\/|$|\?)/i;
+    var CONTENT = 'img:not([src$=".svg"]),video,input,textarea,[data-testid*="card"],[data-testid*="tracklist"],[role="grid"],[role="row"],[role="listitem"] img,[data-encore-id="card"]';
+    function siteLink(a){ return SITE.test(a.getAttribute('href') || ''); }
+    function blockSafe(e){
+      if (!e || e === document.body || e === document.documentElement) return false;
+      if (e.matches(PLAYER) || e.querySelector(PLAYER) || e.closest('[data-lsw-nav],[data-lsw-mini]') || e.matches('main > *:only-child')) return false;
+      var pos = getComputedStyle(e).position;
+      return pos !== 'fixed' && pos !== 'sticky';
+    }
+    function hideSiteBlocks(){
+      var as = document.querySelectorAll('a[href^="http"],a[href^="//"]');
+      for (var i = 0; i < as.length; i++) {
+        var a = as[i];
+        if (!siteLink(a) || a.closest('[data-lsw-hide]')) continue;
+        var n = a.parentElement, best = null;
+        while (n && n !== document.body) {
+          if (!blockSafe(n) || n.querySelector(CONTENT)) break;
+          var all = n.querySelectorAll('a'), site = 0;
+          for (var k = 0; k < all.length; k++) if (siteLink(all[k])) site++;
+          if (site < all.length * 0.8) break;
+          if (site >= 4) best = n;
+          n = n.parentElement;
+        }
+        if (best) best.setAttribute('data-lsw-hide', '');
+      }
+    }
     function cleanUp(){
       if (!clean) return;
       cleanPath = location.pathname;
@@ -787,7 +875,10 @@ final class WebPlayer {
         if (t.length < 30 && APP.test(t)) hide(bs[j]);
       }
       var footers = document.querySelectorAll('footer,[data-testid*="footer"]');
-      for (var k = 0; k < footers.length; k++) hide(footers[k]);
+      for (var k = 0; k < footers.length; k++) {
+        if (blockSafe(footers[k]) && !footers[k].querySelector(CONTENT)) footers[k].setAttribute('data-lsw-hide', '');
+      }
+      hideSiteBlocks();
       var legal = document.querySelectorAll('a[href*="/legal"]');
       for (var l = 0; l < legal.length; l++) {
         var n = legal[l].parentElement, best = null;
@@ -967,7 +1058,8 @@ final class WebPlayer {
     // Adaptive: fast right after load/navigation, 1 s while playing, slow when idle or in background.
     (function loop(){
       tick(false);
-      var next = fast > 0 ? (fast--, 400) : bg ? 5000 : (playing() ? 1000 : 4000);
+      // background: 5 s while music plays (lock screen stays right), otherwise nearly asleep
+      var next = fast > 0 ? (fast--, 400) : bg ? (playing() ? 5000 : 20000) : (playing() ? 1000 : 4000);
       setTimeout(loop, next);
     })();
     window.__lswBG = function(b){ bg = b; };

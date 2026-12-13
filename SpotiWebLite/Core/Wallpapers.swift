@@ -45,9 +45,18 @@ enum WallpaperError: LocalizedError {
 final class WallpaperStore {
     static let shared = WallpaperStore()
 
+    /// Public catalogs. Formats: Nugget list, Placard/Wallive `items`, CAPlayground `wallpapers` + `base_url`,
+    /// Camlo `packs`, 3105 `packages` – and plain GitHub repos (all .tendies files in them).
     static let defaultRepos = [
+        WallpaperRepo(name: "Apple (official)", url: "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers-apple.json"),
         WallpaperRepo(name: "Nugget / Cowabunga", url: "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers-custom.json"),
+        WallpaperRepo(name: "CAPlayground", url: "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/wallpapers.json"),
         WallpaperRepo(name: "Placard (kun)", url: "https://raw.githubusercontent.com/kun-5201/wallpapers/main/catalog.json"),
+        WallpaperRepo(name: "Camlo · Unlock morphs", url: "https://raw.githubusercontent.com/Kianuni/Camlo/main/wallpapers/catalog.json"),
+        WallpaperRepo(name: "Unlock collection", url: "https://github.com/xxzhil/unlock-tendies"),
+        WallpaperRepo(name: "LSNguyen (3105)", url: "https://raw.githubusercontent.com/nguyenls3005-cell/LSNguyen-repo/main/repo.json"),
+        WallpaperRepo(name: "Wallive", url: "https://raw.githubusercontent.com/zylovehh/wallive-catalog/main/catalog.json"),
+        WallpaperRepo(name: "iPhone Duo (Apple)", url: "https://github.com/jhao941/iPhone-Duo.tendies"),
     ]
 
     private(set) var repos: [WallpaperRepo] = []
@@ -68,6 +77,13 @@ final class WallpaperStore {
         }
         let saved = (UserDefaults.standard.data(forKey: "wp.repos")).flatMap { try? JSONDecoder().decode([WallpaperRepo].self, from: $0) }
         repos = saved ?? Self.defaultRepos
+        // new built-in repos also reach existing installs – except ones the user removed
+        let removed = Set(UserDefaults.standard.stringArray(forKey: "wp.removedDefaults") ?? [])
+        let missing = Self.defaultRepos.filter { d in !repos.contains { $0.url == d.url } && !removed.contains(d.url) }
+        if !missing.isEmpty {
+            repos.append(contentsOf: missing)
+            saveRepos()
+        }
     }
 
     func folder(_ w: InstalledWallpaper) -> URL { dir.appendingPathComponent(w.id, isDirectory: true) }
@@ -76,7 +92,9 @@ final class WallpaperStore {
     // MARK: Repos
 
     func addRepo(name: String, url: String) {
-        let u = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        var u = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        if u.hasSuffix("/") { u.removeLast() }
+        if u.hasSuffix(".git") { u.removeLast(4) }
         guard URL(string: u)?.scheme?.hasPrefix("http") == true, !repos.contains(where: { $0.url == u }) else { return }
         repos.append(WallpaperRepo(name: name.isEmpty ? (URL(string: u)?.host ?? "Repo") : name, url: u))
         saveRepos()
@@ -84,6 +102,11 @@ final class WallpaperStore {
 
     func removeRepo(_ r: WallpaperRepo) {
         repos.removeAll { $0.url == r.url }
+        if Self.defaultRepos.contains(where: { $0.url == r.url }) {
+            var removed = UserDefaults.standard.stringArray(forKey: "wp.removedDefaults") ?? []
+            if !removed.contains(r.url) { removed.append(r.url) }
+            UserDefaults.standard.set(removed, forKey: "wp.removedDefaults")
+        }
         catalogs[r.url] = nil
         saveRepos()
     }
@@ -95,6 +118,16 @@ final class WallpaperStore {
     func catalog(_ repo: WallpaperRepo, reload: Bool = false) async throws -> [WallpaperItem] {
         if !reload, let c = catalogs[repo.url] { return c }
         guard let url = URL(string: repo.url) else { return [] }
+        // a plain GitHub repo without catalog: list its .tendies files
+        if let gh = Self.githubRepo(url) {
+            var req = URLRequest(url: URL(string: "https://api.github.com/repos/\(gh)/git/trees/HEAD?recursive=1")!)
+            req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+            req.cachePolicy = reload ? .reloadIgnoringLocalCacheData : .useProtocolCachePolicy
+            let (data, _) = try await URLSession.shared.data(for: req)
+            let items = Self.parseGitHubTree(data, repo: gh)
+            catalogs[repo.url] = items
+            return items
+        }
         var req = URLRequest(url: url)
         req.cachePolicy = reload ? .reloadIgnoringLocalCacheData : .useProtocolCachePolicy
         let (data, _) = try await URLSession.shared.data(for: req)
@@ -103,30 +136,81 @@ final class WallpaperStore {
         return items
     }
 
-    /// Understands Nugget (`[{name, url, preview}]`) and Placard (`{items: [{title, package, thumbnail}]}`) catalogs.
+    /// "https://github.com/owner/repo" → "owner/repo".
+    nonisolated static func githubRepo(_ url: URL) -> String? {
+        guard url.host?.lowercased() == "github.com" || url.host?.lowercased() == "www.github.com" else { return nil }
+        let parts = url.path.split(separator: "/").map(String.init)
+        guard parts.count >= 2 else { return nil }
+        return parts[0] + "/" + parts[1]
+    }
+
+    /// All .tendies of a GitHub repo; a preview is an image whose name matches.
+    nonisolated static func parseGitHubTree(_ data: Data, repo: String) -> [WallpaperItem] {
+        guard let d = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let tree = d["tree"] as? [[String: Any]] else { return [] }
+        let paths = tree.filter { $0["type"] as? String == "blob" }.compactMap { $0["path"] as? String }
+        let images = paths.filter { ["png", "jpg", "jpeg", "gif", "webp"].contains(($0 as NSString).pathExtension.lowercased()) }
+        let packages = paths.filter { $0.lowercased().hasSuffix(".tendies") }
+        func key(_ s: String) -> String { ((s as NSString).lastPathComponent as NSString).deletingPathExtension.lowercased().filter { $0.isLetter || $0.isNumber } }
+        func raw(_ p: String) -> URL? {
+            let enc = p.split(separator: "/").map { String($0).addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? String($0) }.joined(separator: "/")
+            return URL(string: "https://raw.githubusercontent.com/\(repo)/HEAD/\(enc)")
+        }
+        return packages.compactMap { p in
+            guard let pkg = raw(p) else { return nil }
+            let k = key(p)
+            let img = images.first { let i = key($0); return !i.isEmpty && (k.contains(i) || i.contains(k)) }
+                ?? (packages.count == 1 ? images.first : nil)
+            let name = ((p as NSString).lastPathComponent as NSString).deletingPathExtension.replacingOccurrences(of: "-", with: " ")
+            return WallpaperItem(id: p, name: name, author: repo.split(separator: "/").first.map(String.init),
+                                 package: pkg, thumb: img.flatMap(raw))
+        }
+    }
+
+    /// Understands the common catalogs: Nugget (`[{name, url, preview}]`), Placard/Wallive (`{items: […]}`),
+    /// CAPlayground (`{base_url, wallpapers: [{file, preview}]}`), Camlo (`{repo, packs: [{packagePath, thumbPath}]}`)
+    /// and 3105 sources (`{packages: [{download, icon, screenshots}]}`).
     nonisolated static func parseCatalog(_ data: Data, base: URL) -> [WallpaperItem] {
         guard let obj = try? JSONSerialization.jsonObject(with: data) else { return [] }
         var arr: [[String: Any]] = []
+        var root = base
         if let a = obj as? [[String: Any]] { arr = a }
         else if let d = obj as? [String: Any] {
-            arr = (d["items"] ?? d["wallpapers"] ?? d["data"] ?? d["list"]) as? [[String: Any]] ?? []
+            arr = (d["items"] ?? d["wallpapers"] ?? d["packs"] ?? d["packages"] ?? d["data"] ?? d["list"]) as? [[String: Any]] ?? []
+            if let b = d["base_url"] as? String, let u = URL(string: b.hasSuffix("/") ? b : b + "/") {
+                root = u
+            } else if let r = d["repo"] as? String, r.split(separator: "/").count == 2,
+                      let u = URL(string: "https://raw.githubusercontent.com/\(r)/HEAD/") {
+                root = u
+            }
         }
+        let folder = base.deletingLastPathComponent().lastPathComponent
         func link(_ s: String?) -> URL? {
             guard let s, !s.isEmpty else { return nil }
-            if let u = URL(string: s, relativeTo: base)?.absoluteURL { return u }
-            return s.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed).flatMap { URL(string: $0, relativeTo: base)?.absoluteURL }
+            if s.hasPrefix("http://") || s.hasPrefix("https://") { return URL(string: s) ?? s.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed).flatMap(URL.init(string:)) }
+            // "wallpapers/x.tendies" listed inside "…/wallpapers/catalog.json" means the repo root
+            var b = root
+            if root == base, !folder.isEmpty, s.hasPrefix(folder + "/") { b = base.deletingLastPathComponent().deletingLastPathComponent() }
+            if let u = URL(string: s, relativeTo: b)?.absoluteURL { return u }
+            return s.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed).flatMap { URL(string: $0, relativeTo: b)?.absoluteURL }
         }
         var out: [WallpaperItem] = []
         for (i, o) in arr.enumerated() {
             if let dev = o["device"] as? String, dev.lowercased() == "ipad" { continue }
-            let pkg = link((o["package"] ?? o["url"] ?? o["download"] ?? o["file"]) as? String)
+            if let kind = o["kind"] as? String, ["app", "tweak", "theme", "font"].contains(kind.lowercased()) { continue }
+            let pkg = link((o["package"] ?? o["packagePath"] ?? o["url"] ?? o["download"] ?? o["file"]) as? String)
             guard let pkg, ["tendies", "zip"].contains(pkg.pathExtension.lowercased()) else { continue }
-            let name = (o["name"] ?? o["title"]) as? String ?? pkg.deletingPathExtension().lastPathComponent
-            var thumbStr = (o["thumbnail"] ?? o["thumb"] ?? o["image"]) as? String
-            if thumbStr == nil, let p = o["preview"] as? String, !p.lowercased().hasSuffix(".mp4"), !p.lowercased().hasSuffix(".mov") { thumbStr = p }
+            let name = (o["name"] ?? o["title"] ?? o["titleEn"]) as? String ?? pkg.deletingPathExtension().lastPathComponent
+            var thumbStr = (o["thumbnail"] ?? o["thumb"] ?? o["thumbPath"] ?? o["image"] ?? o["icon"]) as? String
+            if thumbStr == nil, let shots = o["screenshots"] as? [String] { thumbStr = shots.first }
+            if thumbStr == nil, let p = (o["preview"] ?? o["previewPath"]) as? String,
+               !["mp4", "mov", "webm"].contains((p as NSString).pathExtension.lowercased()) { thumbStr = p }
+            let author: String?
+            if let a = (o["authors"] ?? o["author"] ?? o["creator"]) as? String { author = a }
+            else if let a = o["authors"] as? [String] { author = a.joined(separator: ", ") }
+            else { author = nil }
             let idValue = o["id"].map { "\($0)" } ?? "\(i)"
-            out.append(WallpaperItem(id: idValue + "|" + pkg.lastPathComponent, name: name,
-                                     author: (o["authors"] ?? o["author"]) as? String, package: pkg, thumb: link(thumbStr)))
+            out.append(WallpaperItem(id: idValue + "|" + pkg.lastPathComponent, name: name, author: author, package: pkg, thumb: link(thumbStr)))
         }
         return out
     }

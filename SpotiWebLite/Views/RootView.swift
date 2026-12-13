@@ -15,7 +15,6 @@ struct RootView: View {
     @State private var capsuleWidth: CGFloat = 0
     @State private var lastDragSelect = Date.distantPast
     @State private var updateDismissed = false
-    @State private var confirmUpdate = false
     @State private var pressedKey: String?
     @Namespace private var glassNS
 
@@ -58,11 +57,11 @@ struct RootView: View {
                 if web.loading {
                     ProgressView()
                         .padding(14)
-                        .glass(Circle())
+                        .glass(Circle(), surface: .buttons)
                         .transition(.scale.combined(with: .opacity))
                 }
 
-                if Updater.shared.available && !updateDismissed { updateBanner }
+                if showUpdateBanner { updateBanner }
 
                 if web.showPlayer {
                     NowPlayingView { withAnimation(.lsHide) { web.showPlayer = false } }
@@ -90,18 +89,8 @@ struct RootView: View {
         .onChange(of: look.webSignature) { _, _ in web.applyLook() }
         .onChange(of: look.lockScreen) { _, _ in NowPlayingBridge.shared.update(web.state) }
         .onChange(of: AutoTheme.signature) { _, _ in AutoTheme.apply() }
-        .alert(L("Install update?", "Update installieren?"), isPresented: $confirmUpdate) {
-            Button(L("Install", "Installieren")) { Task { await Updater.shared.install() } }
-            Button(L("Later", "Später"), role: .cancel) {}
-        } message: {
-            Text(Updater.shared.viaLiveContainer
-                 ? L("LiveContainer restarts and installs build \(Updater.shared.latest ?? 0). Then open SpotiWebLite again – you stay logged in.",
-                     "LiveContainer startet neu und installiert Build \(Updater.shared.latest ?? 0). Danach SpotiWebLite wieder öffnen – du bleibst eingeloggt.")
-                 : L("The new build is downloaded – install it with your sideloading app.",
-                     "Der neue Build wird geladen – installiere ihn mit deiner Sideloading-App."))
-        }
         .onChange(of: phase) { _, p in web.setBackground(p != .active) }
-        .task { if look.autoUpdate { await Updater.shared.check() } }
+        .task { if look.autoUpdate { await Updater.shared.checkAndPrepare(autoInstall: look.autoInstallUpdates) } }
     }
 
     // MARK: Background & strip
@@ -284,7 +273,7 @@ struct RootView: View {
                 .background { barFill(Circle()) }
         }
         .buttonStyle(BubbleButtonStyle())
-        .glass(Circle(), interactive: true, id: e.key, in: glassNS, shadow: true)
+        .glass(Circle(), interactive: true, id: e.key, in: glassNS, shadow: true, surface: .buttons)
         .accessibilityLabel(e.label)
     }
 
@@ -298,13 +287,18 @@ struct RootView: View {
         case .glass:
             Capsule().fill(Color.brand.opacity(0.12))
                 .frame(width: width)
-                .glass(Capsule(), tint: Color.brand.opacity(0.15))
+                .glass(Capsule(), tint: Color.brand.opacity(0.15), surface: .bar)
         case .dot:
             Circle().fill(Color.brand)
                 .frame(width: 5, height: 5)
                 .frame(width: width, height: 46, alignment: .bottom)
                 .padding(.bottom, 1)
         }
+    }
+
+    /// Capsule, or rounded corners of the user's choice.
+    private var barShape: AnyShape {
+        look.barRounded ? AnyShape(RoundedRectangle(cornerRadius: CGFloat(look.barRadius), style: .continuous)) : AnyShape(Capsule())
     }
 
     /// Optional colour/gradient inside the bar's glass.
@@ -322,14 +316,14 @@ struct RootView: View {
             ForEach(items, id: \.key) { entryButton($0, lens: true) }
         }
         .padding(4)
-        .background { barFill(Capsule()) }
+        .background { barFill(barShape) }
         .background(alignment: .leading) { lens(count: items.count, activeIdx: activeIdx) }
         .background(GeometryReader { g in
             Color.clear
                 .onAppear { capsuleWidth = g.size.width }
                 .onChange(of: g.size.width) { _, w in capsuleWidth = w }
         })
-        .glass(Capsule(), id: "tabs", in: glassNS, shadow: true)
+        .glass(barShape, id: "tabs", in: glassNS, shadow: true, surface: .bar)
         .simultaneousGesture(
             DragGesture(minimumDistance: 8, coordinateSpace: .local)
                 .onChanged { v in
@@ -376,7 +370,7 @@ struct RootView: View {
     private func floatingBar(pad: CGFloat) -> some View {
         VStack {
             Spacer()
-            GlassContainer(spacing: 14) {
+            GlassContainer {
                 HStack(spacing: 10) {
                     if let c = customizeEntry {
                         circleButton(c)
@@ -411,7 +405,7 @@ struct RootView: View {
             .scaleEffect(look.barScale, anchor: .bottom)
             .padding(.bottom, pad)
             .background { barFill(Rectangle()) }
-            .background { Color.clear.glass(Rectangle()) }
+            .background { Color.clear.glass(Rectangle(), surface: .bar) }
             .simultaneousGesture(LongPressGesture(minimumDuration: 0.7).onEnded { _ in showSettings = true })
         }
         .ignoresSafeArea(edges: .bottom)
@@ -428,8 +422,8 @@ struct RootView: View {
                 ForEach(entries, id: \.key) { entryButton($0, compact: true) }
             }
             .padding(6)
-            .background { barFill(Capsule()) }
-            .glass(Capsule(), shadow: true)
+            .background { barFill(barShape) }
+            .glass(barShape, shadow: true, surface: .bar)
             .scaleEffect(look.barScale, anchor: left ? .leading : .trailing)
             .padding(.horizontal, 8)
             .simultaneousGesture(LongPressGesture(minimumDuration: 0.7).onEnded { _ in showSettings = true })
@@ -451,14 +445,14 @@ struct RootView: View {
             }
             HStack {
                 if !left { Spacer() }
-                GlassContainer(spacing: 30) {
+                GlassContainer(spacing: CGFloat(look.glassMorph) * 2) {
                     if drawerOpen {
                         drawer(left: left)
                     } else {
                         Capsule()
                             .fill(.clear)
                             .frame(width: 12, height: 80)
-                            .glass(Capsule(), interactive: true, id: "drawer", in: glassNS)
+                            .glass(Capsule(), interactive: true, id: "drawer", in: glassNS, surface: .buttons)
                             .padding(left ? .leading : .trailing, 3)
                             .frame(width: 30, height: 260, alignment: left ? .leading : .trailing)
                             .contentShape(Rectangle())
@@ -505,7 +499,7 @@ struct RootView: View {
         .padding(.top, 40)
         .frame(width: 250)
         .frame(maxHeight: .infinity)
-        .glass(RoundedRectangle(cornerRadius: 34, style: .continuous), id: "drawer", in: glassNS, shadow: true)
+        .glass(RoundedRectangle(cornerRadius: 34, style: .continuous), id: "drawer", in: glassNS, shadow: true, surface: .bar)
         .padding(.vertical, 8)
         .padding(left ? .leading : .trailing, 8)
         .gesture(DragGesture(minimumDistance: 10).onEnded { v in
@@ -526,30 +520,88 @@ struct RootView: View {
 
     // MARK: Update banner
 
+    private var showUpdateBanner: Bool {
+        let u = Updater.shared
+        if u.needsRestart || u.busy { return true }
+        if case .failed = u.phase { return !updateDismissed }
+        return u.available && !updateDismissed
+    }
+
+    /// Available → downloading → installing → "restart". Only the restart leaves the app.
     private var updateBanner: some View {
-        VStack {
+        let u = Updater.shared
+        return VStack {
             HStack(spacing: 12) {
-                Image(systemName: "arrow.down.circle.fill").font(.title2).foregroundStyle(Color.brand)
+                Group {
+                    switch u.phase {
+                    case .downloading(let p):
+                        ProgressView(value: p).progressViewStyle(.circular).tint(Color.brand)
+                    case .installing:
+                        ProgressView().tint(Color.brand)
+                    case .ready:
+                        Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(Color.brand)
+                    case .failed:
+                        Image(systemName: "exclamationmark.triangle.fill").font(.title2).foregroundStyle(.orange)
+                    case .idle:
+                        Image(systemName: "arrow.down.circle.fill").font(.title2).foregroundStyle(Color.brand)
+                    }
+                }
+                .frame(width: 28, height: 28)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(L("Update available", "Update verfügbar")).font(.subheadline.weight(.bold))
-                    Text("Build \(Updater.shared.latest ?? 0)").font(.caption).foregroundStyle(.secondary)
+                    Text(bannerTitle(u)).font(.subheadline.weight(.bold)).lineLimit(1)
+                    Text(bannerSubtitle(u)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
-                Spacer()
-                Button(L("Install", "Installieren")) { confirmUpdate = true }
-                    .font(.subheadline.weight(.bold))
+                Spacer(minLength: 4)
+                switch u.phase {
+                case .ready:
+                    Button(L("Restart", "Neustart")) { Task { await u.restart() } }
+                        .font(.subheadline.weight(.bold))
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .foregroundStyle(.black)
+                        .background(look.brandStyle, in: Capsule())
+                        .buttonStyle(BubbleButtonStyle())
+                case .idle, .failed:
+                    Button(u.phase == .idle ? L("Update", "Updaten") : L("Retry", "Nochmal")) { Task { await u.install() } }
+                        .font(.subheadline.weight(.bold))
+                        .buttonStyle(BubbleButtonStyle())
+                default:
+                    EmptyView()
+                }
+                if !u.busy && !u.needsRestart {
+                    Button { withAnimation(.lsHide) { updateDismissed = true } } label: {
+                        Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                    }
                     .buttonStyle(BubbleButtonStyle())
-                Button { withAnimation(look.spring) { updateDismissed = true } } label: {
-                    Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                 }
-                .buttonStyle(BubbleButtonStyle())
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
-            .glass(Capsule(), shadow: true)
+            .glass(Capsule(), shadow: true, surface: .banners)
             .padding(.horizontal, 14)
+            .animation(.smooth(duration: 0.25), value: u.phase)
             Spacer()
         }
         .transition(.move(edge: .top).combined(with: .opacity))
+    }
+
+    private func bannerTitle(_ u: Updater) -> String {
+        switch u.phase {
+        case .downloading: return L("Downloading update…", "Update wird geladen…")
+        case .installing: return L("Installing…", "Wird installiert…")
+        case .ready: return L("Update ready", "Update bereit")
+        case .failed: return L("Update failed", "Update fehlgeschlagen")
+        case .idle: return L("Update available", "Update verfügbar")
+        }
+    }
+
+    private func bannerSubtitle(_ u: Updater) -> String {
+        switch u.phase {
+        case .downloading(let p): return "Build \(u.latest ?? 0) · \(Int(p * 100)) %"
+        case .installing: return "Build \(u.latest ?? 0)"
+        case .ready: return L("Restart to finish – you stay logged in", "Neustart zum Abschließen – du bleibst eingeloggt")
+        case .failed(let m): return m
+        case .idle: return "Build \(u.latest ?? 0)" + (u.inPlace ? "" : L(" · opens in Safari", " · öffnet in Safari"))
+        }
     }
 }
 
@@ -562,7 +614,7 @@ private struct BackIndicator: View {
             .font(.system(size: 18, weight: .bold))
             .foregroundStyle(p >= 1 ? Color.brand : Color.primary)
             .frame(width: 46, height: 46)
-            .glass(Circle())
+            .glass(Circle(), surface: .buttons)
             .scaleEffect(0.6 + 0.4 * p)
             .opacity(d > 4 ? 1 : 0)
             .offset(x: -40 + min(d, 150) * 0.55)

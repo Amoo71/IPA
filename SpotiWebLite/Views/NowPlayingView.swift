@@ -64,7 +64,9 @@ struct NowPlayingView: View {
                 VStack(spacing: 0) {
                     header
                     Spacer(minLength: 8)
-                    artwork(s, width: geo.size.width - 48)
+                    // never pushes the controls off screen (small iPhones, large text, volume row)
+                    artwork(s, width: geo.size.width - 48,
+                            maxSide: geo.size.height - (look.playerVolume ? 380 : 330))
                     Spacer(minLength: 18)
                     titleRow(s)
                     progress(s).padding(.top, 18)
@@ -135,8 +137,8 @@ struct NowPlayingView: View {
         }
     }
 
-    private func artwork(_ s: WebPlayer.State?, width: CGFloat) -> some View {
-        let side = max(120, width * look.artworkScale)
+    private func artwork(_ s: WebPlayer.State?, width: CGFloat, maxSide: CGFloat) -> some View {
+        let side = max(120, min(width * look.artworkScale, maxSide))
         let radius = look.artworkRadius
         return Group {
             if let url = s?.artwork {
@@ -175,7 +177,8 @@ struct NowPlayingView: View {
     }
 
     private func progress(_ s: WebPlayer.State?) -> some View {
-        TimelineView(.periodic(from: .now, by: 0.5)) { ctx in
+        // ticks only while music plays (paused = no wake-ups)
+        TimelineView(.animation(minimumInterval: 0.5, paused: !(s?.playing ?? false) || scrub != nil)) { ctx in
             let dur = max(1, s?.durationMs ?? 1)
             let pos = s?.position(at: ctx.date) ?? 0
             let frac = scrub ?? min(1, Double(pos) / Double(dur))
@@ -261,7 +264,7 @@ struct NowPlayingView: View {
                     if filledPrimary {
                         Circle().fill(tintStyle)
                     } else if look.playerButtons == .glass && (primary || size >= 58) {
-                        Circle().fill(.clear).glass(Circle(), interactive: true)
+                        Circle().fill(.clear).glass(Circle(), interactive: true, surface: .player)
                     }
                 }
                 .overlay(alignment: .bottom) {

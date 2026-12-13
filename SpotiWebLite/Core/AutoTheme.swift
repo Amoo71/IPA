@@ -10,7 +10,7 @@ enum AutoTheme {
 
     /// Changes whenever the colours have to be worked out again.
     static var signature: String {
-        "\(look.autoTheme)|\(look.backgroundSource.rawValue)|\(look.wallpaperID ?? "")|\(look.theme.rawValue)|\(look.webTheme.rawValue)"
+        "\(look.autoTheme)|\(look.backgroundSource.rawValue)|\(look.wallpaperID ?? "")|\(look.theme.rawValue)"
     }
 
     /// Turning it on remembers the own colours; turning it off brings them back.
@@ -31,16 +31,21 @@ enum AutoTheme {
 
     static func apply() {
         guard look.autoTheme else { return }
-        let pair: (UIColor, UIColor)
-        if look.backgroundSource == .wallpaper, look.webTheme == .glass,
-           let w = WallpaperStore.shared.wallpaper(look.wallpaperID),
-           let img = WallpaperStore.shared.snapshot(w), let p = palette(img) {
-            pair = p
+        let a: String, b: String
+        if look.backgroundSource == .wallpaper, let w = WallpaperStore.shared.wallpaper(look.wallpaperID) {
+            // worked out once per wallpaper (rendering it costs a moment)
+            var cache = UserDefaults.standard.dictionary(forKey: "autotheme.cache") as? [String: [String]] ?? [:]
+            if let c = cache[w.id], c.count == 2 {
+                a = c[0]; b = c[1]
+            } else if let img = WallpaperStore.shared.snapshot(w), let p = palette(img) {
+                a = hex(p.0); b = hex(p.1)
+                cache[w.id] = [a, b]
+                UserDefaults.standard.set(cache, forKey: "autotheme.cache")
+            } else { return }
         } else {
             let sw = look.theme.swatch.map { UIColor($0) }
-            pair = (vivid(sw.first ?? .systemGreen), vivid(sw.dropFirst().first ?? sw.first ?? .systemBlue))
+            a = hex(vivid(sw.first ?? .systemGreen)); b = hex(vivid(sw.dropFirst().first ?? sw.first ?? .systemBlue))
         }
-        let a = hex(pair.0), b = hex(pair.1)
         if look.accentHex != a { look.accentHex = a }
         if look.accent2Hex != b { look.accent2Hex = b }
         if !look.accentGradient { look.accentGradient = true }

@@ -10,7 +10,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if updater.available {
+                if updater.available || updater.needsRestart || updater.busy {
                     Section {
                         UpdateInstallButton(title: L("Install update (build \(updater.latest ?? 0))", "Update installieren (Build \(updater.latest ?? 0))"))
                     }
@@ -34,6 +34,8 @@ struct SettingsView: View {
                     link(L("Add-ons & themes", "Add-ons & Themes"), "puzzlepiece.extension.fill", .orange,
                          value: "\(AddonStore.shared.enabledCount)") { AddonsView() }
                     link(L("Library", "Bibliothek"), "books.vertical.fill", .green) { LibrarySettings() }
+                    link(L("Lists & dividers", "Listen & Trennlinien"), "list.bullet.rectangle", .green,
+                         value: look.sepOn ? "✓" : nil) { ListSettings() }
                     link(L("Playback", "Wiedergabe"), "play.circle.fill", .red,
                          value: SleepTimer.shared.endDate == nil ? nil : "⏾") { PlaybackSettings() }
                 }
@@ -265,34 +267,91 @@ private struct GlassSettings: View {
         @Bindable var look = Appearance.shared
         Form {
             Section {
+                GlassPreview()
+            }
+
+            Section {
                 Picker(L("Glass", "Glas"), selection: $look.glassStyle) {
                     ForEach(GlassStyle.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                sliderRow(L("Tint", "Tönung"), value: $look.glassTint, range: 0...0.6, step: 0.05, percent: true)
+                Picker(L("Frost (older iOS & mini player)", "Mattierung (älteres iOS & Mini-Player)"), selection: $look.glassMaterial) {
+                    ForEach(GlassMaterial.allCases) { Text($0.title).tag($0) }
+                }
                 Toggle(L("Reacts to touch", "Reagiert auf Berührung"), isOn: $look.glassInteractive)
-                Toggle(L("Shadow", "Schatten"), isOn: $look.glassShadow)
             } header: {
                 Text(L("Material", "Material"))
             } footer: {
-                Text(L("Liquid Glass needs iOS 26 or newer; older systems use a frosted material.",
-                       "Liquid Glass braucht iOS 26 oder neuer; ältere Systeme nutzen mattes Glas."))
+                Text(L("Real Liquid Glass needs iOS 26 or newer; older systems use the frosted material.",
+                       "Echtes Liquid Glass braucht iOS 26 oder neuer; ältere Systeme nutzen das matte Material."))
             }
 
             Section {
+                Picker(L("Colour", "Farbe"), selection: $look.glassTintSource) {
+                    ForEach(GlassTintSource.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                if look.glassTintSource == .custom {
+                    ColorPicker(L("Tint colour", "Tönungsfarbe"), selection: Binding(
+                        get: { Color(cssHex: look.glassTintHex) ?? .white }, set: { look.glassTintHex = $0.cssHex }), supportsOpacity: false)
+                }
+                sliderRow(L("Strength", "Stärke"), value: $look.glassTint, range: 0...0.6, step: 0.02, percent: true)
+            } header: {
+                Text(L("Tint", "Tönung"))
+            }
+
+            Section {
+                sliderRow(L("Rim light", "Lichtkante"), value: $look.glassRim, range: 0...1, step: 0.05, percent: true)
+                if look.glassRim > 0.01 {
+                    sliderRow(L("Rim width", "Kantenbreite"), value: $look.glassRimWidth, range: 0.5...3, step: 0.25, unit: " pt")
+                }
+                Toggle(L("Gloss on top", "Glanz oben"), isOn: $look.glassSheen)
+            } header: {
+                Text(L("Edges & gloss", "Kanten & Glanz"))
+            }
+
+            Section {
+                Toggle(L("Shadow", "Schatten"), isOn: $look.glassShadow)
+                if look.glassShadow {
+                    sliderRow(L("Darkness", "Dunkelheit"), value: $look.glassShadowStrength, range: 0.05...0.7, step: 0.01, percent: true)
+                    sliderRow(L("Softness", "Weichheit"), value: $look.glassShadowRadius, range: 2...36, step: 1, unit: " pt")
+                }
+            } header: {
+                Text(L("Shadow", "Schatten"))
+            }
+
+            Section {
+                Toggle(L("Rounded bar instead of capsule", "Abgerundete Leiste statt Kapsel"), isOn: $look.barRounded)
+                if look.barRounded {
+                    sliderRow(L("Corner radius", "Eckenradius"), value: $look.barRadius, range: 4...32, step: 1, unit: " pt")
+                }
+                sliderRow(L("Melt together", "Verschmelzen"), value: $look.glassMorph, range: 0...40, step: 1, unit: " pt")
                 Picker(L("Selection", "Auswahl"), selection: $look.selection) {
                     ForEach(SelectionStyle.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 sliderRow(L("Bounciness", "Federung"), value: $look.bounce, range: 0...0.6, step: 0.02, percent: true)
             } header: {
-                Text(L("Motion", "Bewegung"))
+                Text(L("Shape & motion", "Form & Bewegung"))
+            } footer: {
+                Text(L("“Melt together”: how close glass shapes have to be to flow into each other (iOS 26).",
+                       "„Verschmelzen“: wie nah sich Glasformen kommen müssen, um ineinanderzufließen (iOS 26)."))
             }
 
             Section {
-                GlassPreview()
+                ForEach(GlassSurface.configurable) { place in
+                    Toggle(isOn: Binding(get: { look.glassOn(place) }, set: { look.setGlass(place, $0) })) {
+                        Label(place.title, systemImage: place.icon)
+                    }
+                }
+                if GlassSurface.configurable.contains(where: { !look.glassOn($0) }) {
+                    sliderRow(L("Solid surface opacity", "Deckkraft fester Flächen"), value: $look.glassSolidOpacity, range: 0.5...1, step: 0.02, percent: true)
+                }
             } header: {
-                Text(L("Preview", "Vorschau"))
+                Text(L("Glass on", "Glas bei"))
+            } footer: {
+                Text(L("Places switched off get a solid dark surface. The mini player's glass is set under Mini player and follows frost and tint from here.",
+                       "Ausgeschaltete Stellen bekommen eine feste dunkle Fläche. Das Glas des Mini-Players stellst du unter Mini-Player ein; es folgt Mattierung und Tönung von hier."))
             }
         }
         .navigationTitle("Liquid Glass")
@@ -303,25 +362,37 @@ private struct GlassPreview: View {
     @State private var on = 0
     var body: some View {
         let look = Appearance.shared
+        let shape = look.barRounded ? AnyShape(RoundedRectangle(cornerRadius: CGFloat(look.barRadius), style: .continuous)) : AnyShape(Capsule())
         ZStack {
             LinearGradient(colors: ThemeKind.aurora.swatch, startPoint: .topLeading, endPoint: .bottomTrailing)
-            HStack(spacing: 2) {
-                ForEach(0..<3) { i in
-                    Button { withAnimation(look.spring) { on = i } } label: {
-                        Image(systemName: ["house.fill", "books.vertical.fill", "magnifyingglass"][i])
-                            .foregroundStyle(on == i ? Color.brand : .white)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 42)
-                            .background { if on == i { Capsule().fill(Color.brand.opacity(look.selection == .dot ? 0 : 0.22)) } }
+            Circle().fill(.white.opacity(0.5)).frame(width: 70).offset(x: -70, y: -24).blur(radius: 2)
+            Image(systemName: "music.note").font(.system(size: 54, weight: .black)).foregroundStyle(.white.opacity(0.6)).offset(x: 80, y: -10)
+            GlassContainer {
+                HStack(spacing: 10) {
+                    HStack(spacing: 2) {
+                        ForEach(0..<3) { i in
+                            Button { withAnimation(look.spring) { on = i } } label: {
+                                Image(systemName: ["house.fill", "books.vertical.fill", "magnifyingglass"][i])
+                                    .foregroundStyle(on == i ? look.brandStyle : AnyShapeStyle(Color.white))
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 44)
+                                    .background { if on == i && look.selection != .dot { Capsule().fill(Color.brand.opacity(0.22)) } }
+                            }
+                            .buttonStyle(BubbleButtonStyle())
+                        }
                     }
-                    .buttonStyle(BubbleButtonStyle())
+                    .padding(4)
+                    .glass(shape, interactive: true, shadow: true, surface: .bar)
+                    Image(systemName: "paintpalette.fill")
+                        .frame(width: 52, height: 52)
+                        .glass(Circle(), interactive: true, shadow: true, surface: .buttons)
                 }
             }
-            .padding(4)
-            .glass(Capsule(), shadow: true)
-            .padding(.horizontal, 30)
+            .padding(.horizontal, 22)
+            .offset(y: 26)
         }
-        .frame(height: 110)
+        .foregroundStyle(.white)
+        .frame(height: 150)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .listRowInsets(EdgeInsets())
     }
@@ -366,6 +437,103 @@ private struct PageSettings: View {
     }
 }
 
+// MARK: - Lists
+
+private struct ListSettings: View {
+    var body: some View {
+        @Bindable var look = Appearance.shared
+        Form {
+            Section { ListPreview() }
+
+            Section {
+                Toggle(L("Divider lines", "Trennlinien"), isOn: $look.sepOn)
+                if look.sepOn {
+                    Picker(L("Style", "Stil"), selection: $look.sepStyle) {
+                        ForEach(LineStyle.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    sliderRow(L("Thickness", "Dicke"), value: $look.sepThickness, range: 0.33...3, step: 0.17, unit: " pt")
+                    Picker(L("Colour", "Farbe"), selection: $look.sepColor) {
+                        ForEach(LineColor.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    if look.sepColor == .custom {
+                        ColorPicker(L("Line colour", "Linienfarbe"), selection: Binding(
+                            get: { Color(cssHex: look.sepHex) ?? .white }, set: { look.sepHex = $0.cssHex }), supportsOpacity: false)
+                    }
+                    sliderRow(L("Visibility", "Sichtbarkeit"), value: $look.sepOpacity, range: 0.04...1, step: 0.02, percent: true)
+                    sliderRow(L("Indent from left", "Einzug von links"), value: $look.sepInset, range: 0...90, step: 2, unit: " pt")
+                    Toggle(L("In the library", "In der Bibliothek"), isOn: $look.sepLibrary)
+                    Toggle(L("In Spotify (albums, playlists, home, search)", "In Spotify (Alben, Playlists, Startseite, Suche)"), isOn: $look.sepSpotify)
+                }
+            } header: {
+                Text(L("Dividers", "Trennlinien"))
+            } footer: {
+                Text(L("Thin lines between songs, albums and playlists. Tip: an indent the size of the cover makes the line start at the title.",
+                       "Dünne Linien zwischen Songs, Alben und Playlists. Tipp: ein Einzug so groß wie das Cover lässt die Linie beim Titel beginnen."))
+            }
+
+            Section {
+                sliderRow(L("Row spacing", "Zeilenabstand"), value: $look.listSpacing, range: 0...24, step: 1, unit: " pt")
+                Toggle(L("Spacing also in Spotify (mobile page)", "Abstand auch in Spotify (mobile Seite)"), isOn: $look.listSpacingSpotify)
+                sliderRow(L("Size", "Größe"), value: $look.listScale, range: 0.8...1.3, step: 0.05, percent: true)
+            } header: {
+                Text(L("Spacing & scale", "Abstände & Skalierung"))
+            } footer: {
+                Text(L("Size scales text and covers in the library. Spotify's page itself is scaled under Page → zoom.",
+                       "Größe skaliert Text und Cover in der Bibliothek. Spotifys Seite selbst skalierst du unter Seite → Zoom."))
+            }
+
+            Section {
+                Picker(L("Layout", "Darstellung"), selection: $look.libLayout) {
+                    ForEach(LibraryLayout.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                sliderRow(L("Cover size", "Cover-Größe"), value: $look.libCover, range: 36...80, step: 2, unit: " pt")
+                sliderRow(L("Cover corners", "Cover-Ecken"), value: $look.libCoverRadius, range: 0...26, step: 1, unit: " pt")
+                Toggle(L("Second line (owner, artist…)", "Zweite Zeile (Ersteller, Künstler…)"), isOn: $look.libSubtitles)
+                Toggle(L("Play symbol", "Play-Symbol"), isOn: $look.libPlayIcon)
+            } header: {
+                Text(L("Library rows", "Bibliotheks-Zeilen"))
+            }
+        }
+        .navigationTitle(L("Lists", "Listen"))
+    }
+}
+
+private struct ListPreview: View {
+    var body: some View {
+        let look = Appearance.shared
+        let k = CGFloat(look.listScale)
+        let names = [("Night Drive", "Playlist · 42"), ("Blue Hour", L("Album · Various", "Album · Diverse")), ("Late Bloom", "Single · 2026")]
+        VStack(spacing: 0) {
+            ForEach(Array(names.enumerated()), id: \.offset) { i, n in
+                HStack(spacing: 12 * k) {
+                    RoundedRectangle(cornerRadius: CGFloat(look.libCoverRadius), style: .continuous)
+                        .fill(LinearGradient(colors: [ThemeKind.allCases[i % ThemeKind.allCases.count].swatch.first ?? .purple, .black],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .frame(width: CGFloat(look.libCover) * k * 0.8, height: CGFloat(look.libCover) * k * 0.8)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(n.0).font(.system(size: 16 * k, weight: .semibold))
+                        if look.libSubtitles { Text(n.1).font(.system(size: 12 * k)).foregroundStyle(.secondary) }
+                    }
+                    Spacer()
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5 + CGFloat(look.listSpacing) / 2)
+                .overlay(alignment: .bottom) {
+                    if look.sepOn && i < names.count - 1 { Divider_(inset: CGFloat(look.sepInset)) }
+                }
+            }
+        }
+        .padding(.vertical, 6)
+        .background(Color.black.opacity(0.85))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .listRowInsets(EdgeInsets())
+        .foregroundStyle(.white)
+    }
+}
+
 // MARK: - Mini player
 
 private struct MiniPlayerSettings: View {
@@ -398,24 +566,35 @@ private struct MiniPlayerSettings: View {
     }
 }
 
-/// Install with a confirmation (LiveContainer restarts for it).
+/// Download + install in the app; afterwards only "Restart".
 private struct UpdateInstallButton: View {
     let title: String
-    @State private var confirm = false
 
     var body: some View {
-        Button { confirm = true } label: {
-            Label(title, systemImage: "arrow.down.circle.fill").fontWeight(.semibold)
-        }
-        .alert(L("Install update?", "Update installieren?"), isPresented: $confirm) {
-            Button(L("Install", "Installieren")) { Task { await Updater.shared.install() } }
-            Button(L("Later", "Später"), role: .cancel) {}
-        } message: {
-            Text(Updater.shared.viaLiveContainer
-                 ? L("LiveContainer restarts and installs the new build. Then open SpotiWebLite again – you stay logged in.",
-                     "LiveContainer startet neu und installiert den neuen Build. Danach SpotiWebLite wieder öffnen – du bleibst eingeloggt.")
-                 : L("The new build is downloaded – install it with your sideloading app.",
-                     "Der neue Build wird geladen – installiere ihn mit deiner Sideloading-App."))
+        let u = Updater.shared
+        switch u.phase {
+        case .downloading(let p):
+            HStack {
+                Text(L("Downloading…", "Wird geladen…"))
+                Spacer()
+                ProgressView(value: p).frame(width: 120)
+            }
+        case .installing:
+            HStack { Text(L("Installing…", "Wird installiert…")); Spacer(); ProgressView() }
+        case .ready:
+            Button { Task { await u.restart() } } label: {
+                Label(L("Restart to finish (build \(u.pendingBuild ?? 0))", "Neustart zum Abschließen (Build \(u.pendingBuild ?? 0))"),
+                      systemImage: "arrow.clockwise.circle.fill").fontWeight(.semibold)
+            }
+        case .failed(let m):
+            VStack(alignment: .leading, spacing: 6) {
+                Text(m).font(.footnote).foregroundStyle(.red)
+                Button(L("Try again", "Nochmal versuchen")) { Task { await u.install() } }
+            }
+        case .idle:
+            Button { Task { await u.install() } } label: {
+                Label(title, systemImage: "arrow.down.circle.fill").fontWeight(.semibold)
+            }
         }
     }
 }
@@ -658,7 +837,7 @@ private struct UpdateSettings: View {
             Section {
                 LabeledContent(L("Installed", "Installiert"), value: "Build \(u.current)")
                 LabeledContent(L("Newest", "Neueste"), value: u.latest.map { "Build \($0)" } ?? "–")
-                if u.available {
+                if u.available || u.needsRestart || u.busy {
                     UpdateInstallButton(title: L("Install update", "Update installieren"))
                 }
                 Button {
@@ -671,11 +850,16 @@ private struct UpdateSettings: View {
                 }
                 if let e = u.error { Text(e).font(.footnote).foregroundStyle(.red) }
             } footer: {
-                Text(L("LiveContainer restarts once and installs the update by itself – then just open SpotiWebLite again. Your Spotify login carries over.",
-                       "LiveContainer startet einmal neu und installiert das Update selbst – danach SpotiWebLite einfach wieder öffnen. Dein Spotify-Login wird übernommen."))
+                Text(u.inPlace
+                     ? L("The update is downloaded and installed right here. Afterwards only a restart is needed – LiveContainer opens SpotiWebLite again by itself, your login stays.",
+                         "Das Update wird direkt hier geladen und installiert. Danach ist nur ein Neustart nötig – LiveContainer öffnet SpotiWebLite von selbst wieder, dein Login bleibt.")
+                     : L("Not running in LiveContainer: the new build opens in Safari.", "Läuft nicht in LiveContainer: der neue Build öffnet sich in Safari."))
             }
             Section {
                 Toggle(L("Check automatically", "Automatisch prüfen"), isOn: $look.autoUpdate)
+                if look.autoUpdate {
+                    Toggle(L("Install automatically", "Automatisch installieren"), isOn: $look.autoInstallUpdates)
+                }
             }
         }
         .navigationTitle("Updates")

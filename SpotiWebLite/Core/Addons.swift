@@ -589,7 +589,7 @@ enum AddonParser {
 // MARK: - Minimal ZIP / CRX reader (stored + deflate)
 
 struct ZipArchive {
-    private struct Entry { let method: Int; let compressed: Int; let size: Int; let local: Int }
+    private struct Entry { let method: Int; let compressed: Int; let size: Int; let local: Int; var attributes = 0 }
     private let b: [UInt8]
     private var entries: [String: Entry] = [:]
 
@@ -609,7 +609,8 @@ struct ZipArchive {
             let nameLen = u16(p + 28), extraLen = u16(p + 30), commentLen = u16(p + 32)
             guard p + 46 + nameLen <= b.count else { break }
             let name = String(decoding: b[(p + 46)..<(p + 46 + nameLen)], as: UTF8.self)
-            entries[name] = Entry(method: u16(p + 10), compressed: u32(p + 20), size: u32(p + 24), local: base + u32(p + 42))
+            entries[name] = Entry(method: u16(p + 10), compressed: u32(p + 20), size: u32(p + 24), local: base + u32(p + 42),
+                                  attributes: u32(p + 38))
             p += 46 + nameLen + extraLen + commentLen
         }
         guard !entries.isEmpty else { throw AddonError.badZip }
@@ -617,6 +618,13 @@ struct ZipArchive {
 
     /// All file paths in the archive.
     var paths: [String] { Array(entries.keys) }
+
+    /// Unix permissions stored by zip (nil when the archive has none).
+    func mode(_ path: String) -> Int? {
+        guard let e = entries[path] else { return nil }
+        let m = (e.attributes >> 16) & 0xFFFF
+        return m == 0 ? nil : m
+    }
 
     private func u16(_ o: Int) -> Int { Int(b[o]) | Int(b[o + 1]) << 8 }
     private func u32(_ o: Int) -> Int { u16(o) | u16(o + 2) << 16 }

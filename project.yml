@@ -45,3 +45,8 @@ targets:
         UIBackgroundModes:
           - audio
         CADisableMinimumFrameDurationOnPhone: true
+        # LiveContainer finds the app by this scheme after an update restart and opens it again
+        CFBundleURLTypes:
+          - CFBundleURLName: com.amoo71.spotiweblite
+            CFBundleURLSchemes:
+              - spotiweblite
