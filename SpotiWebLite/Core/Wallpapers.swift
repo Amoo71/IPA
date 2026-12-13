@@ -462,16 +462,43 @@ final class WallpaperUIView: UIView {
         }
     }
 
+    /// Union of the layers that show images (in root coordinates); falls back to everything drawn.
+    static func drawnRect(_ root: CALayer) -> CGRect {
+        var images = CGRect.null, drawn = CGRect.null
+        func visit(_ l: CALayer, _ depth: Int) {
+            guard depth < 6 else { return }
+            for sub in l.sublayers ?? [] where !sub.isHidden && sub.opacity > 0.01 {
+                let f = sub.convert(sub.bounds, to: root)
+                if f.width > 4, f.height > 4 {
+                    if sub.contents != nil { images = images.union(f) }
+                    else if sub.backgroundColor != nil || sub is CAShapeLayer || sub is CAGradientLayer { drawn = drawn.union(f) }
+                }
+                visit(sub, depth + 1)
+            }
+        }
+        visit(root, 0)
+        let r = images.isNull ? drawn : images
+        // ignore far-away helper layers: stay within a generous area around the frame
+        return r.isNull ? r : r.intersection(root.bounds.insetBy(dx: -root.bounds.width, dy: -root.bounds.height))
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        // Fill the screen with what the wallpaper actually draws (its images), not with its frame:
+        // some wallpapers have a frame bigger than the picture or the picture off-centre → black bars.
+        let content = scenes.first.map { Self.drawnRect($0.root) } ?? .null
         for s in scenes {
-            let size = s.root.bounds.size
-            guard size.width > 0, size.height > 0 else { continue }
-            let scale = max(bounds.width / size.width, bounds.height / size.height)
+            let rb = s.root.bounds
+            guard rb.width > 0, rb.height > 0 else { continue }
+            let c = content.isNull || content.width < 8 || content.height < 8 ? rb : content
+            let scale = max(bounds.width / c.width, bounds.height / c.height) * 1.01    // tiny overscan: no hairline edges
+            let dx = c.midX - rb.midX
+            var dy = c.midY - rb.midY
+            if s.root.isGeometryFlipped { dy = -dy }
             s.root.anchorPoint = CGPoint(x: 0.5, y: 0.5)
-            s.root.position = CGPoint(x: bounds.midX, y: bounds.midY)
+            s.root.position = CGPoint(x: bounds.midX - dx * scale, y: bounds.midY - dy * scale)
             s.root.setAffineTransform(CGAffineTransform(scaleX: scale, y: scale))
         }
         CATransaction.commit()

@@ -114,6 +114,7 @@ final class WebPlayer {
         wv.scrollView.bounces = false
         wv.scrollView.alwaysBounceVertical = false
         wv.scrollView.alwaysBounceHorizontal = false
+        wv.scrollView.pinchGestureRecognizer?.isEnabled = false      // no zooming
         wv.allowsBackForwardNavigationGestures = false     // own back swipe (WebKit's shows a white page in this app)
         let edge = UIScreenEdgePanGestureRecognizer(target: delegate, action: #selector(WebDelegate.edgePan(_:)))
         edge.edges = .left
@@ -371,6 +372,7 @@ final class WebPlayer {
         if !desktop, Appearance.shared.mobileZoom == 1, let sv = _webView?.scrollView, abs(sv.zoomScale - 1) > 0.01 {
             sv.setZoomScale(1, animated: false)
         }
+        _webView?.scrollView.pinchGestureRecognizer?.isEnabled = false   // WebKit can re-create it per page
     }
 
     fileprivate func handle(_ body: Any) {
@@ -622,8 +624,14 @@ final class WebPlayer {
 
     function applyViewport(){
       var ms = document.querySelectorAll('meta[name="viewport"]');
-      if (!desktop && zoom === 1) {           // mobile site at 100 %: Spotify's own viewport
-        if (origVP !== null) { for (var k = 0; k < ms.length; k++) ms[k].setAttribute('content', origVP); origVP = null; }
+      if (!desktop && zoom === 1) {           // mobile site at 100 %: Spotify's own viewport, but no zooming
+        var noZoom = 'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover';
+        if (!ms.length) {
+          var nm = document.createElement('meta'); nm.name = 'viewport'; nm.content = noZoom;
+          (document.head || document.documentElement).appendChild(nm);
+        }
+        for (var k = 0; k < ms.length; k++) if (ms[k].getAttribute('content') !== noZoom) ms[k].setAttribute('content', noZoom);
+        origVP = null;
         return;
       }
       if (origVP === null && ms.length) origVP = ms[0].getAttribute('content') || '';
@@ -637,6 +645,10 @@ final class WebPlayer {
       for (var i = 0; i < ms.length; i++) if (ms[i].getAttribute('content') !== c) ms[i].setAttribute('content', c);
     }
     applyViewport();
+    // pinch zoom off everywhere
+    ['gesturestart', 'gesturechange'].forEach(function(t){
+      document.addEventListener(t, function(e){ e.preventDefault(); }, {passive: false});
+    });
     document.addEventListener('DOMContentLoaded', applyViewport);
     window.addEventListener('load', applyViewport);
     window.__lswSetZoom = function(z){ zoom = z; fit = 1; applyViewport(); };
