@@ -367,7 +367,7 @@ final class LibraryStore {
     }
 
     /// Picks a small image (the list shows ~48 pt thumbnails).
-    private static func image(_ o: [String: Any]) -> String? {
+    private nonisolated static func image(_ o: [String: Any]) -> String? {
         let imgs = (o["images"] as? [[String: Any]]) ?? []
         let sorted = imgs.sorted { (($0["width"] as? Int) ?? 0) < (($1["width"] as? Int) ?? 0) }
         return (sorted.first { (($0["width"] as? Int) ?? 0) >= 120 } ?? sorted.last)?["url"] as? String
