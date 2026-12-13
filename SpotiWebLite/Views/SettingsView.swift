@@ -554,8 +554,11 @@ private struct MiniPlayerSettings: View {
                         ForEach(MiniBackground.allCases) { Text($0.title).tag($0) }
                     }
                     .pickerStyle(.segmented)
-                    sliderRow(L("Corners", "Ecken"), value: $look.miniRadius, range: 0...32, step: 1, unit: " pt")
-                    sliderRow(L("Size", "Größe"), value: $look.miniScale, range: 0.85...1.1, step: 0.01, percent: true)
+                    sliderRow(L("Player corners", "Player-Ecken"), value: $look.miniRadius, range: 0...32, step: 1, unit: " pt")
+                    sliderRow(L("Overall size", "Gesamtgröße"), value: $look.miniScale, range: 0.85...1.1, step: 0.01, percent: true)
+                    sliderRow(L("Cover corners (40 = round)", "Cover-Ecken (40 = rund)"), value: $look.miniCoverRadius, range: 0...40, step: 1, unit: " pt")
+                    sliderRow(L("Cover size", "Cover-Größe"), value: $look.miniCoverScale, range: 0.7...1.4, step: 0.05, percent: true)
+                    sliderRow(L("Text size", "Textgröße"), value: $look.miniTextScale, range: 0.8...1.3, step: 0.05, percent: true)
                     sliderRow(L("Side margin", "Seitenabstand"), value: $look.miniInset, range: 0...28, step: 1, unit: " pt")
                     Toggle(L("Shadow", "Schatten"), isOn: $look.miniShadow)
                 }

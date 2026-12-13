@@ -622,6 +622,10 @@ final class Appearance {
     var miniInset: Double = Store.double("miniinset", 8) { didSet { Store.set(miniInset, "miniinset") } }
     var miniBackground: MiniBackground = Store.pick("minibg", .original) { didSet { Store.set(miniBackground.rawValue, "minibg") } }
     var miniShadow: Bool = Store.bool("minishadow", true) { didSet { Store.set(miniShadow, "minishadow") } }
+    /// Separate from the player's own corners: the cover picture, its size, and the text size.
+    var miniCoverRadius: Double = Store.double("minicoverr", 4) { didSet { Store.set(miniCoverRadius, "minicoverr") } }
+    var miniCoverScale: Double = Store.double("minicovers", 1.0) { didSet { Store.set(miniCoverScale, "minicovers") } }
+    var miniTextScale: Double = Store.double("minitexts", 1.0) { didSet { Store.set(miniTextScale, "minitexts") } }
 
     // Auto theme: accents follow the background (wallpaper or animated theme)
     var autoTheme: Bool = Store.bool("autotheme", false) { didSet { Store.set(autoTheme, "autotheme") } }
@@ -654,7 +658,7 @@ final class Appearance {
     /// Everything that changes the web page itself.
     var webSignature: String {
         "\(desktopMode)|\(desktopZoom)|\(mobileZoom)|\(webTheme.rawValue)|\(useAccent)|\(accentHex)|\(accent2Hex)|\(cleanPage)|\(nav.rawValue)|\(nativePlayer)|"
-            + "\(miniCustom)|\(miniRadius)|\(miniScale)|\(miniInset)|\(miniBackground.rawValue)|\(miniShadow)|\(glassMaterial.rawValue)|\(glassTint)|\(glassTintSource.rawValue)|\(glassTintHex)|"
+            + "\(miniCustom)|\(miniRadius)|\(miniScale)|\(miniInset)|\(miniBackground.rawValue)|\(miniShadow)|\(miniCoverRadius)|\(miniCoverScale)|\(miniTextScale)|\(glassMaterial.rawValue)|\(glassTint)|\(glassTintSource.rawValue)|\(glassTintHex)|"
             + "\(sepOn)|\(sepSpotify)|\(sepThickness)|\(sepColorHex)|\(sepOpacity)|\(sepInset)|\(sepStyle.rawValue)|\(listSpacing)|\(listSpacingSpotify)"
     }
 
@@ -769,6 +773,9 @@ final class Appearance {
         miniInset = Store.double("miniinset", 8)
         miniBackground = Store.pick("minibg", .original)
         miniShadow = Store.bool("minishadow", true)
+        miniCoverRadius = Store.double("minicoverr", 4)
+        miniCoverScale = Store.double("minicovers", 1.0)
+        miniTextScale = Store.double("minitexts", 1.0)
         autoTheme = Store.bool("autotheme", false)
         libraryOpen = Store.pick("libopen", .bottom)
         libraryTabs = Appearance.completed((Store.list("libtabs") ?? []).compactMap(LibrarySection.init(rawValue:)))
@@ -804,6 +811,7 @@ final class Appearance {
         sepLibrary = true; sepSpotify = true; listSpacing = 0; listSpacingSpotify = false; listScale = 1.0
         libCover = 52; libCoverRadius = 8; libLayout = .list; libSubtitles = true; libPlayIcon = true
         miniCustom = false; miniRadius = 14; miniScale = 1.0; miniGap = 8; miniInset = 8; miniBackground = .original; miniShadow = true
+        miniCoverRadius = 4; miniCoverScale = 1.0; miniTextScale = 1.0
         autoTheme = false; libraryOpen = .bottom; libraryTabs = LibrarySection.allCases; libraryHiddenTabs = []
     }
 }

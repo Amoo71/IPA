@@ -309,7 +309,7 @@ final class WebPlayer {
             webView.load(URLRequest(url: webView.url ?? startURL))
             return
         }
-        webView.evaluateJavaScript("window.__lswSetNP && window.__lswSetNP(\(Appearance.shared.nativePlayer)); window.__lswSetCSS && window.__lswSetCSS(\(Self.js(buildCSS()))); window.__lswSetNav && window.__lswSetNav('\(navMode)'); window.__lswSetZoom && window.__lswSetZoom(\(zoom)); window.__lswSetClean && window.__lswSetClean(\(Appearance.shared.cleanPage)); 0", completionHandler: nil)
+        webView.evaluateJavaScript("window.__lswSetNP && window.__lswSetNP(\(Appearance.shared.nativePlayer)); window.__lswSetCSS && window.__lswSetCSS(\(Self.js(buildCSS()))); window.__lswSetNav && window.__lswSetNav('\(navMode)'); window.__lswSetZoom && window.__lswSetZoom(\(zoom)); window.__lswSetClean && window.__lswSetClean(\(Appearance.shared.cleanPage)); window.__lswSetMini && window.__lswSetMini(\(Self.miniSizes.text), \(Self.miniSizes.cover)); 0", completionHandler: nil)
     }
 
     /// Script add-ons only take effect on a fresh page load.
@@ -336,7 +336,7 @@ final class WebPlayer {
         guard let wv = _webView else { return }
         let ucc = wv.configuration.userContentController
         ucc.removeAllUserScripts()
-        let boot = "window.__lswBoot = {css: \(Self.js(buildCSS())), nav: '\(navMode)', desktop: \(desktop), zoom: \(zoom), clean: \(Appearance.shared.cleanPage), band: \(Int(band)), np: \(Appearance.shared.nativePlayer)};"
+        let boot = "window.__lswBoot = {css: \(Self.js(buildCSS())), nav: '\(navMode)', desktop: \(desktop), zoom: \(zoom), clean: \(Appearance.shared.cleanPage), band: \(Int(band)), np: \(Appearance.shared.nativePlayer), mts: \(Self.miniSizes.text), mcs: \(Self.miniSizes.cover)};"
         ucc.addUserScript(WKUserScript(source: boot + Self.bridgeJS, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         for s in AddonStore.shared.injectedScripts {
             ucc.addUserScript(WKUserScript(source: s.code, injectionTime: s.atStart ? .atDocumentStart : .atDocumentEnd, forMainFrameOnly: true))
@@ -504,6 +504,13 @@ final class WebPlayer {
         }
     }
 
+    /// Text and cover size of the mini player (1 = Spotify's own; only when "customize look" is on).
+    static var miniSizes: (text: Double, cover: Double) {
+        let l = Appearance.shared
+        guard l.miniCustom else { return (1, 1) }
+        return ((l.miniTextScale * 100).rounded() / 100, (l.miniCoverScale * 100).rounded() / 100)
+    }
+
     /// Look of Spotify's mini player (it stays Spotify's – only shape, size and background change).
     static func miniCSS(_ look: Appearance) -> String {
         guard look.miniCustom else { return "" }
@@ -528,6 +535,9 @@ final class WebPlayer {
             css += " background: linear-gradient(120deg, color-mix(in srgb, \(look.accentHex) 58%, #000), color-mix(in srgb, \(look.accentGradient ? look.accent2Hex : look.accentHex) 58%, #000)) !important;"
         }
         css += " }\n[data-lsw-mini] > * { border-radius: inherit !important; }\n"
+        // the cover picture has its own corners (40 = round)
+        let cr = look.miniCoverRadius >= 40 ? "50%" : "\(Int(look.miniCoverRadius))px"
+        css += "[data-lsw-mini] img, [data-lsw-mini] [data-lsw-cover] { border-radius: \(cr) !important; overflow: hidden !important; }\n"
         if look.miniBackground != .original {
             css += "[data-lsw-mini] > div, [data-lsw-mini] [style*=\"background\"]:not([role=\"progressbar\"]):not([data-testid*=\"progress\"]) { background: transparent !important; }\n"
         }
@@ -800,6 +810,7 @@ final class WebPlayer {
       var m = q('[data-lsw-mini]');
       if (!m) { m = findMini(n); if (m) m.setAttribute('data-lsw-mini', ''); }
       armMini(m);
+      styleMini(m);
       if (!m) return hadMini && !!lastTitle;     // mini player gone while a track is loaded → full player open
       hadMini = true;
       var r = m.getBoundingClientRect();
@@ -1070,6 +1081,43 @@ final class WebPlayer {
         if (need) m.style.setProperty('translate', '0 -' + need + 'px', 'important'); else m.style.removeProperty('translate');
         m.__lswShift = need;
       }
+    }
+    // Text and cover size inside the mini player. Original sizes are remembered per element,
+    // so repeated runs never add up; 1 = Spotify's own sizes back.
+    var miniTS = boot.mts || 1, miniCS = boot.mcs || 1, miniApplied = '1|1';
+    window.__lswSetMini = function(ts, cs){ miniTS = ts; miniCS = cs; styleMini(q('[data-lsw-mini]')); };
+    function styleMini(m){
+      if (!m) return;
+      var key = miniTS + '|' + miniCS;
+      if (key === '1|1' && miniApplied === '1|1') return;
+      var els = m.querySelectorAll('span,a,p,div,h1,h2,h3,h4');
+      for (var i = 0; i < els.length; i++) {
+        var el = els[i];
+        if (el.children.length || !(el.textContent || '').trim()) continue;
+        if (el.__lswFs == null) el.__lswFs = parseFloat(getComputedStyle(el).fontSize) || 0;
+        if (!el.__lswFs) continue;
+        if (miniTS === 1) el.style.removeProperty('font-size');
+        else el.style.setProperty('font-size', (el.__lswFs * miniTS).toFixed(1) + 'px', 'important');
+      }
+      var img = m.querySelector('img');
+      if (img) {
+        var box = img;                                   // the frame around the picture has the same size
+        for (var k = 0; k < 3; k++) {
+          var p = box.parentElement;
+          if (!p || p === m || Math.abs(p.offsetWidth - img.offsetWidth) > 2 || Math.abs(p.offsetHeight - img.offsetHeight) > 2) break;
+          box = p;
+        }
+        [box, img].forEach(function(e){
+          if (e.__lswW == null) { e.__lswW = e.offsetWidth; e.__lswH = e.offsetHeight; }
+          if (!e.__lswW) return;
+          ['width', 'height', 'min-width', 'min-height', 'max-width', 'max-height'].forEach(function(prop){
+            if (miniCS === 1) e.style.removeProperty(prop);
+            else e.style.setProperty(prop, Math.round((/height/.test(prop) ? e.__lswH : e.__lswW) * miniCS) + 'px', 'important');
+          });
+        });
+        if (box !== img) box.setAttribute('data-lsw-cover', '');
+      }
+      miniApplied = key;
     }
     // Swipe up on the mini player → our player (like the real app). Only this element listens
     // non-passively, so scrolling elsewhere stays smooth; sideways swipes (skip) still go to Spotify.
