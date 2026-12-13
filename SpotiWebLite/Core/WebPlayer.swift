@@ -882,15 +882,26 @@ final class WebPlayer {
       if (m) for (var i = 0; i < m.length; i++) if (!/,\s*0(\.0+)?\)$/.test(m[i])) return m[i];
       return '';
     }
+    // Colour behind the status bar = the page BACKGROUND: only layers spanning the full width count
+    // (search fields, buttons, cards with side margins are skipped). Measured near the screen edges.
+    var FG = 'input,textarea,select,button,a,img,svg,video,[role="search"],[role="button"],[role="textbox"],[contenteditable]';
     function topColor(){
-      var els = document.elementsFromPoint ? document.elementsFromPoint(window.innerWidth / 2, 2) : [];
-      var soft = '';
-      for (var i = 0; i < els.length; i++) {
-        var c = colorOf(els[i]);
-        if (!c) continue;
-        var a = c.match(/rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/);
-        if (!a || parseFloat(a[1]) > 0.9) return c;     // first (nearly) opaque layer wins
-        if (!soft) soft = c;
+      if (!document.elementsFromPoint) return '';
+      var W = window.innerWidth, xs = [3, W - 3, W / 2], soft = '';
+      for (var p = 0; p < xs.length; p++) {
+        var els = document.elementsFromPoint(xs[p], 2);
+        for (var i = 0; i < els.length; i++) {
+          var e = els[i];
+          if (e.matches(FG) || e.closest(FG)) continue;
+          var r = e.getBoundingClientRect();
+          if (r.left > 2 || r.right < W - 2) continue;     // not a full-width background layer
+          var c = colorOf(e);
+          if (!c) continue;
+          var a = c.match(/rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/);
+          if (!a || parseFloat(a[1]) > 0.9) return c;     // first (nearly) opaque background wins
+          if (!soft) soft = c;
+        }
+        if (soft) return soft;
       }
       return soft;
     }

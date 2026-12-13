@@ -32,9 +32,17 @@ struct InstalledWallpaper: Codable, Identifiable, Hashable {
 }
 
 enum WallpaperError: LocalizedError {
-    case noPackages
+    case noPackages, systemPoster, notZip
     var errorDescription: String? {
-        L("No Core Animation wallpaper found in this file.", "In dieser Datei ist kein Core-Animation-Wallpaper.")
+        switch self {
+        case .noPackages:
+            return L("No wallpaper found in this file.", "In dieser Datei ist kein Wallpaper.")
+        case .systemPoster:
+            return L("This is an Apple system poster without its own pictures – it only works as a real iOS wallpaper.",
+                     "Das ist ein Apple-System-Poster ohne eigene Bilder – es funktioniert nur als echtes iOS-Wallpaper.")
+        case .notZip:
+            return L("This file uses its own app format, not .tendies.", "Diese Datei nutzt ein eigenes App-Format, kein .tendies.")
+        }
     }
 }
 
@@ -55,7 +63,6 @@ final class WallpaperStore {
         WallpaperRepo(name: "Camlo · Unlock morphs", url: "https://raw.githubusercontent.com/Kianuni/Camlo/main/wallpapers/catalog.json"),
         WallpaperRepo(name: "Unlock collection", url: "https://github.com/xxzhil/unlock-tendies"),
         WallpaperRepo(name: "LSNguyen (3105)", url: "https://raw.githubusercontent.com/nguyenls3005-cell/LSNguyen-repo/main/repo.json"),
-        WallpaperRepo(name: "Wallive", url: "https://raw.githubusercontent.com/zylovehh/wallive-catalog/main/catalog.json"),
         WallpaperRepo(name: "iPhone Duo (Apple)", url: "https://github.com/jhao941/iPhone-Duo.tendies"),
     ]
 
@@ -77,6 +84,12 @@ final class WallpaperStore {
         }
         let saved = (UserDefaults.standard.data(forKey: "wp.repos")).flatMap { try? JSONDecoder().decode([WallpaperRepo].self, from: $0) }
         repos = saved ?? Self.defaultRepos
+        // Wallive's files use their own app format (not .tendies) → no longer a built-in repo
+        if !UserDefaults.standard.bool(forKey: "wp.migr.wallive") {
+            UserDefaults.standard.set(true, forKey: "wp.migr.wallive")
+            repos.removeAll { $0.url.contains("zylovehh/wallive-catalog") }
+            saveRepos()
+        }
         // new built-in repos also reach existing installs – except ones the user removed
         let removed = Set(UserDefaults.standard.stringArray(forKey: "wp.removedDefaults") ?? [])
         let missing = Self.defaultRepos.filter { d in !repos.contains { $0.url == d.url } && !removed.contains(d.url) }
@@ -276,7 +289,9 @@ final class WallpaperStore {
     /// Small picture of the wallpaper's lock state (for the auto theme colours).
     func snapshot(_ w: InstalledWallpaper, size: CGSize = CGSize(width: 36, height: 78)) -> UIImage? {
         let folder = folder(w)
-        let scenes = w.layers.compactMap { CAMLScene(bundle: folder.appendingPathComponent($0)) }
+        let scenes = WallpaperUIView.usable(w.layers, folder: folder)
+            .filter { $0.lowercased().hasSuffix(".ca") }
+            .compactMap { CAMLScene(bundle: folder.appendingPathComponent($0)) }
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
@@ -303,32 +318,74 @@ final class WallpaperStore {
     }
 
     /// Writes only the .ca bundles of a .tendies/.zip and returns them back-to-front.
+    /// Picks ONE complete wallpaper out of a .tendies: many files carry iPhone + iPad versions,
+    /// several revisions or even several wallpapers, plus half-empty .ca folders.
+    /// Returns the layer folders (background → foreground → floating) or, for picture-only
+    /// wallpapers ("Collections"), the image files (lock first, home second).
     nonisolated static func extract(_ data: Data, to target: URL) throws -> [String] {
+        guard data.count > 4, data[0] == 0x50, data[1] == 0x4B else { throw WallpaperError.notZip }
         let zip = try ZipArchive(data)
         let files = zip.paths.filter { p in
             !p.hasSuffix("/") && !p.hasPrefix("__MACOSX/") && !p.contains("/._") && !p.hasSuffix(".DS_Store")
                 && !p.split(separator: "/").contains("..") && !p.hasPrefix("/")
         }
-        var roots = Set<String>()
-        for p in files {
-            if let r = p.range(of: ".ca/", options: .caseInsensitive) { roots.insert(String(p[..<r.lowerBound]) + ".ca") }
-        }
-        guard !roots.isEmpty else { throw WallpaperError.noPackages }
         let fm = FileManager.default
-        for p in files where roots.contains(where: { p.hasPrefix($0 + "/") }) {
-            guard let d = zip.file(p) else { continue }
+        func write(_ p: String) throws {
+            guard let d = zip.file(p) else { return }
             let url = target.appendingPathComponent(p)
             try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try d.write(to: url)
         }
-        func rank(_ r: String) -> Int {
-            let n = r.lowercased()
-            if n.contains("background") || n.contains("/bg") { return 0 }
-            if n.contains("foreground") || n.contains("/fg") { return 2 }
-            if n.contains("floating") { return 3 }
-            return 1
+
+        // .ca folders that can actually be loaded
+        var contents: [String: [String]] = [:]
+        for p in files {
+            if let r = p.range(of: ".ca/", options: .caseInsensitive) {
+                contents[String(p[..<r.lowerBound]) + ".ca", default: []].append(p)
+            }
         }
-        return roots.sorted { rank($0) == rank($1) ? $0 < $1 : rank($0) < rank($1) }
+        var valid = contents.filter { root, list in
+            list.contains { $0 == root + "/index.xml" || $0.lowercased().hasSuffix(".caml") }
+        }.map(\.key)
+        let phones = valid.filter { !$0.lowercased().contains("~ipad") }
+        if !phones.isEmpty { valid = phones }
+
+        if !valid.isEmpty {
+            // one set = the layers sitting in the same folder (one wallpaper, one revision)
+            let groups = Dictionary(grouping: valid) { ($0 as NSString).deletingLastPathComponent }
+            func version(_ dir: String) -> Int {
+                guard let r = dir.range(of: "/versions/") else { return 0 }
+                return Int(dir[r.upperBound...].prefix { $0.isNumber }) ?? 0
+            }
+            let best = groups.max { a, b in
+                if a.value.count != b.value.count { return a.value.count < b.value.count }
+                if version(a.key) != version(b.key) { return version(a.key) < version(b.key) }
+                return a.key > b.key
+            }!.value
+            for root in best { for p in contents[root] ?? [] { try write(p) } }
+            func rank(_ r: String) -> Int {
+                let n = (r as NSString).lastPathComponent.lowercased()
+                if n.contains("background") || n.hasPrefix("bg") { return 0 }
+                if n.contains("foreground") || n.hasPrefix("fg") { return 2 }
+                if n.contains("floating") { return 3 }
+                return 1
+            }
+            return best.sorted { rank($0) == rank($1) ? $0 < $1 : rank($0) < rank($1) }
+        }
+
+        // picture-only wallpaper: the biggest pictures (thumbnails only if nothing else), dark first
+        let images = files.filter { ["heic", "png", "jpg", "jpeg"].contains(($0 as NSString).pathExtension.lowercased()) }
+        let full = images.filter { !$0.lowercased().contains("thumbnail") }
+        let pool = (full.isEmpty ? images : full).sorted { (zip.size($0) ?? 0) > (zip.size($1) ?? 0) }
+        if pool.isEmpty {
+            throw files.contains { $0.contains("PosterExtensionDataStore") || $0.contains("posterkit") }
+                ? WallpaperError.systemPoster : WallpaperError.noPackages
+        }
+        let dark = pool.first { let n = $0.lowercased(); return n.contains("dark") || n.contains("night") }
+        var chosen = [dark ?? pool[0]]
+        if let other = pool.first(where: { $0 != chosen[0] }) { chosen.append(other) }
+        for p in chosen { try write(p) }
+        return chosen
     }
 }
 
@@ -339,28 +396,53 @@ final class WallpaperStore {
 final class CAMLScene {
     let root: CALayer
     private let controller: AnyObject?
-    let lockState: String?
-    let unlockState: String?
+
+    /// Layers that carry states (usually the root, sometimes a layer deep inside) with their chosen names.
+    private var stateLayers: [(layer: CALayer, lock: String?, unlock: String?)] = []
+    var lockState: String? { stateLayers.first?.lock }
+    var unlockState: String? { stateLayers.first?.unlock }
 
     init?(bundle: URL) {
         guard let layer = Self.loadPackage(bundle) else { return nil }
         root = layer
         controller = Self.makeStateController(layer)
-        // Some layers have "Locked Light"/"Locked Dark" variants – the app is dark, so prefer those.
-        let all = Self.stateNames(layer)
-        let dark = all.filter { $0.lowercased().contains("dark") }
-        let names = dark.isEmpty ? all : dark
-        lockState = names.first { $0.lowercased().hasPrefix("lock") } ?? names.first { !$0.lowercased().hasPrefix("sleep") && !$0.lowercased().hasPrefix("unlock") }
-        unlockState = names.first { $0.lowercased().hasPrefix("unlock") || $0.lowercased().contains("home") }
+        var queue: [(CALayer, Int)] = [(layer, 0)], seen = 0
+        while !queue.isEmpty, seen < 400 {
+            let (l, depth) = queue.removeFirst()
+            seen += 1
+            let names = Self.stateNames(l)
+            if !names.isEmpty { stateLayers.append((l, Self.pick(names, lock: true), Self.pick(names, lock: false))) }
+            if depth < 40 { for sub in l.sublayers ?? [] { queue.append((sub, depth + 1)) } }
+        }
+    }
+
+    /// "Locked", "Lock PortraitUp Dark", "Unlock", "Home PortraitUp Light" … – portrait and dark preferred.
+    private static func pick(_ all: [String], lock: Bool) -> String? {
+        func score(_ n: String) -> Int {
+            let l = n.lowercased()
+            var s = 0
+            if l.contains("portraitup") || !l.contains("landscape") && !l.contains("portraitdown") { s += 2 }
+            if l.contains("dark") { s += 1 }
+            return s
+        }
+        let match = all.filter { n in
+            let l = n.lowercased()
+            return lock ? (l.hasPrefix("lock") || (!l.hasPrefix("sleep") && !l.hasPrefix("unlock") && !l.hasPrefix("home")))
+                        : (l.hasPrefix("unlock") || l.hasPrefix("home") || l.contains("home"))
+        }
+        return match.max { score($0) < score($1) }
     }
 
     func show(unlocked: Bool, animated: Bool) {
-        guard let name = unlocked ? (unlockState ?? lockState) : lockState,
-              let controller, let state = Self.state(named: name, in: root) else { return }
+        guard let controller else { return }
         let sel = NSSelectorFromString("setState:ofLayer:transitionSpeed:")
         guard let cls = object_getClass(controller), let m = class_getInstanceMethod(cls, sel) else { return }
         typealias Fn = @convention(c) (AnyObject, Selector, AnyObject, CALayer, Float) -> Void
-        unsafeBitCast(method_getImplementation(m), to: Fn.self)(controller, sel, state, root, animated ? 1 : 1000)
+        let fn = unsafeBitCast(method_getImplementation(m), to: Fn.self)
+        for s in stateLayers {
+            guard let name = unlocked ? (s.unlock ?? s.lock) : s.lock, let state = Self.state(named: name, in: s.layer) else { continue }
+            fn(controller, sel, state, s.layer, animated ? 1 : 1000)
+        }
     }
 
     func setPaused(_ paused: Bool) {
@@ -416,6 +498,8 @@ final class CAMLScene {
 final class WallpaperUIView: UIView {
     private var scenes: [CAMLScene] = []
     private var fallback: UIImageView?
+    /// Picture-only wallpapers: lock picture, home picture.
+    private var images: [UIImage] = []
     private(set) var loadedID: String?
     private var unlocked = false
     private var paused = false
@@ -430,7 +514,7 @@ final class WallpaperUIView: UIView {
         fallback = nil
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        for rel in w.layers {
+        for rel in Self.usable(w.layers, folder: folder) {
             if let s = CAMLScene(bundle: folder.appendingPathComponent(rel)) {
                 layer.addSublayer(s.root)
                 s.show(unlocked: unlocked, animated: false)
@@ -438,8 +522,10 @@ final class WallpaperUIView: UIView {
             }
         }
         CATransaction.commit()
-        if scenes.isEmpty, let img = Self.largestImage(in: folder) {
-            let iv = UIImageView(image: img)
+        images = w.layers.filter { ["heic", "png", "jpg", "jpeg"].contains(($0 as NSString).pathExtension.lowercased()) }
+            .compactMap { UIImage(contentsOfFile: folder.appendingPathComponent($0).path) }
+        if scenes.isEmpty, let img = images.first ?? Self.largestImage(in: folder) {
+            let iv = UIImageView(image: unlocked && images.count > 1 ? images[1] : img)
             iv.contentMode = .scaleAspectFill
             iv.clipsToBounds = true
             iv.frame = bounds
@@ -455,11 +541,34 @@ final class WallpaperUIView: UIView {
         if u != unlocked {
             unlocked = u
             scenes.forEach { $0.show(unlocked: u, animated: true) }
+            if let fallback, images.count > 1 {            // picture wallpaper: lock ↔ home picture
+                UIView.transition(with: fallback, duration: 0.45, options: .transitionCrossDissolve) {
+                    fallback.image = u ? self.images[1] : self.images[0]
+                }
+            }
         }
         if p != paused {
             paused = p
             scenes.forEach { $0.setPaused(p) }
         }
+    }
+
+    /// Wallpapers downloaded with older builds may list every .ca of the file (iPad, old revisions,
+    /// half-empty folders): keep only complete iPhone layers of one set – same rule as a new download.
+    static func usable(_ layers: [String], folder: URL) -> [String] {
+        let fm = FileManager.default
+        var ca = layers.filter { $0.lowercased().hasSuffix(".ca") }
+        ca = ca.filter { rel in
+            let dir = folder.appendingPathComponent(rel)
+            if fm.fileExists(atPath: dir.appendingPathComponent("index.xml").path) { return true }
+            return ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).contains { $0.lowercased().hasSuffix(".caml") }
+        }
+        let phones = ca.filter { !$0.lowercased().contains("~ipad") }
+        if !phones.isEmpty { ca = phones }
+        guard !ca.isEmpty else { return layers }
+        let groups = Dictionary(grouping: ca) { ($0 as NSString).deletingLastPathComponent }
+        let bestDir = groups.max { a, b in a.value.count == b.value.count ? a.key > b.key : a.value.count < b.value.count }!.key
+        return ca.filter { ($0 as NSString).deletingLastPathComponent == bestDir }
     }
 
     /// Union of the layers that show images (in root coordinates); falls back to everything drawn.

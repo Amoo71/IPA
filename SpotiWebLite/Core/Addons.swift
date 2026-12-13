@@ -619,6 +619,9 @@ struct ZipArchive {
     /// All file paths in the archive.
     var paths: [String] { Array(entries.keys) }
 
+    /// Unpacked size of a file.
+    func size(_ path: String) -> Int? { entries[path]?.size }
+
     /// Unix permissions stored by zip (nil when the archive has none).
     func mode(_ path: String) -> Int? {
         guard let e = entries[path] else { return nil }
