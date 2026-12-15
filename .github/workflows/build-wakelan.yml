@@ -1,0 +1,70 @@
+name: Build WakeLAN IPA
+
+on:
+  push:
+    branches: [wakelan]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: brew install xcodegen ldid
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Build unsigned archive
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project WakeLAN.xcodeproj \
+            -scheme WakeLAN \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$PWD/build/WakeLAN.xcarchive" \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            2>&1 | tee xcodebuild.log | grep -E "error:|ld: |Undefined|BUILD|ARCHIVE" || true
+          test -d "$PWD/build/WakeLAN.xcarchive/Products/Applications/WakeLAN.app"
+
+      - name: Package IPA (entitlements for app group + broadcast, fake-signed)
+        run: |
+          set -eux
+          APP=build/WakeLAN.xcarchive/Products/Applications/WakeLAN.app
+          ls "$APP/PlugIns"
+          ldid -SWidget/WakeLANWidget.entitlements "$APP/PlugIns/WakeLANWidget.appex/WakeLANWidget"
+          ldid -SApp/WakeLAN.entitlements "$APP/WakeLAN"
+          mkdir -p build/Payload
+          cp -R "$APP" build/Payload/
+          cd build && zip -qry WakeLAN.ipa Payload && ls -lh WakeLAN.ipa
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          TAG="wakelan-b${GITHUB_RUN_NUMBER}"
+          FILE="build/WakeLAN-b${GITHUB_RUN_NUMBER}.ipa"
+          cp build/WakeLAN.ipa "$FILE"
+          gh release create "$TAG" "$FILE" --title "WakeLAN Build ${GITHUB_RUN_NUMBER}" \
+            --notes "Unsigned WakeLAN IPA for sideloading. Commit ${GITHUB_SHA}" --target "$GITHUB_SHA" --latest=false
+          echo "Download: https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/WakeLAN-b${GITHUB_RUN_NUMBER}.ipa"
+
+      - name: Upload log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: xcodebuild.log
