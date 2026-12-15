@@ -82,20 +82,20 @@ struct WakeWidgetView: View {
             case .accessoryCircular: circular(entry.devices[0])
             case .accessoryRectangular: rectangular(entry.devices[0])
             case .accessoryInline: inline(entry.devices[0])
-            case .systemSmall: small(entry.devices[0])
+            case .systemSmall: cell(entry.devices[0], orb: 74)
             case .systemMedium:
-                HStack(spacing: 10) { ForEach(entry.devices) { tile($0) } }
+                HStack(spacing: 0) { ForEach(entry.devices) { cell($0, orb: 64).frame(maxWidth: .infinity) } }
             default:
-                Grid(horizontalSpacing: 10, verticalSpacing: 10) {
-                    GridRow { cell(0); cell(1) }
-                    GridRow { cell(2); cell(3) }
+                Grid(horizontalSpacing: 0, verticalSpacing: 18) {
+                    GridRow { slot(0); slot(1) }
+                    GridRow { slot(2); slot(3) }
                 }
             }
         }
     }
 
-    @ViewBuilder private func cell(_ i: Int) -> some View {
-        if entry.devices.indices.contains(i) { tile(entry.devices[i]) } else { Color.clear }
+    @ViewBuilder private func slot(_ i: Int) -> some View {
+        if entry.devices.indices.contains(i) { cell(entry.devices[i], orb: 70).frame(maxWidth: .infinity) } else { Color.clear }
     }
 
     private func color(_ d: Device) -> Color { Color(hex: Palette.hex[d.tint % Palette.hex.count]) }
@@ -106,40 +106,19 @@ struct WakeWidgetView: View {
         return "Sent " + t.formatted(date: .omitted, time: .shortened)
     }
 
-    private func small(_ d: Device) -> some View {
-        Button(intent: WakeDeviceIntent(DeviceEntity(d))) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Image(systemName: d.icon).font(.title3.weight(.semibold)).foregroundStyle(color(d))
-                    Spacer()
+    /// Just the glass button, with icon + name underneath.
+    private func cell(_ d: Device, orb: CGFloat) -> some View {
+        let failed = entry.errors[d.id] != nil
+        return Button(intent: WakeDeviceIntent(DeviceEntity(d))) {
+            VStack(spacing: 8) {
+                GlassPowerButton(color: color(d), size: orb)
+                HStack(spacing: 5) {
+                    Image(systemName: failed ? "exclamationmark.triangle.fill" : d.icon)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(failed ? .red : color(d))
+                    Text(d.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
                 }
-                Spacer(minLength: 4)
-                PowerOrb(color: color(d), size: 54)
-                    .frame(maxWidth: .infinity)
-                Spacer(minLength: 4)
-                Text(d.name).font(.headline).lineLimit(1)
-                Text(sent(d) ?? "Tap to wake").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             }
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func tile(_ d: Device) -> some View {
-        Button(intent: WakeDeviceIntent(DeviceEntity(d))) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .top) {
-                    Image(systemName: d.icon).font(.title3.weight(.semibold)).foregroundStyle(color(d))
-                    Spacer()
-                    PowerOrb(color: color(d), size: 34)
-                }
-                Spacer(minLength: 0)
-                Text(d.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Text(sent(d) ?? "Tap to wake").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.1), lineWidth: 0.6))
         }
         .buttonStyle(.plain)
     }
@@ -179,20 +158,37 @@ struct WakeWidgetView: View {
     }
 }
 
-/// Glassy power button.
-struct PowerOrb: View {
+/// Liquid Glass power button: real glass on iOS 26+, a hand-made glass look before.
+struct GlassPowerButton: View {
     let color: Color
     let size: CGFloat
+
     var body: some View {
-        ZStack {
-            Circle().fill(color.gradient.opacity(0.9))
-            Circle().fill(LinearGradient(colors: [.white.opacity(0.45), .clear], startPoint: .top, endPoint: .center)).padding(2)
-            Circle().strokeBorder(.white.opacity(0.35), lineWidth: 0.8)
-            Image(systemName: "power").font(.system(size: size * 0.42, weight: .bold)).foregroundStyle(.white)
+        let symbol = Image(systemName: "power")
+            .font(.system(size: size * 0.38, weight: .bold))
+            .foregroundStyle(color)
+            .frame(width: size, height: size)
+            .widgetAccentable()
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            symbol.glassEffect(.regular.tint(color.opacity(0.25)), in: Circle())
+        } else {
+            symbol.background(fallback)
         }
-        .frame(width: size, height: size)
-        .shadow(color: color.opacity(0.45), radius: 8, y: 3)
-        .widgetAccentable()
+        #else
+        symbol.background(fallback)
+        #endif
+    }
+
+    private var fallback: some View {
+        ZStack {
+            Circle().fill(LinearGradient(colors: [.white.opacity(0.16), color.opacity(0.12), .white.opacity(0.05)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+            Circle().fill(LinearGradient(colors: [.white.opacity(0.35), .clear], startPoint: .top, endPoint: .center)).padding(1.5)
+            Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.6), .white.opacity(0.08), .white.opacity(0.3)],
+                                                 startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(0.35), radius: 6, y: 3)
     }
 }
 
