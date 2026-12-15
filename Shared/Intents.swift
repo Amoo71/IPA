@@ -14,13 +14,12 @@ struct DeviceEntity: AppEntity {
         DisplayRepresentation(title: "\(name)", image: .init(systemName: icon))
     }
 
-    init(_ d: Device) { id = d.id; name = d.name; icon = d.icon }
+    init(_ d: Device) { id = d.token; name = d.name; icon = d.icon }
 }
 
 struct DeviceQuery: EntityQuery {
     func entities(for identifiers: [DeviceEntity.ID]) async throws -> [DeviceEntity] {
-        let all = DeviceStore.shared.load()
-        return identifiers.compactMap { id in all.first { $0.id == id }.map(DeviceEntity.init) }
+        identifiers.compactMap { Device.resolve($0).map(DeviceEntity.init) }
     }
     func suggestedEntities() async throws -> [DeviceEntity] { DeviceStore.shared.load().map(DeviceEntity.init) }
     func defaultResult() async -> DeviceEntity? { DeviceStore.shared.load().first.map(DeviceEntity.init) }
@@ -40,7 +39,7 @@ struct WakeDeviceIntent: AppIntent {
     static var parameterSummary: some ParameterSummary { Summary("Wake \(\.$device)") }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        guard let d = DeviceStore.shared.device(device.id) else {
+        guard let d = Device.resolve(device.id) else {
             return .result(dialog: "This computer no longer exists in WakeLAN.")
         }
         try WakeOnLAN.wake(d)

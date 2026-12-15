@@ -38,7 +38,7 @@ struct WakeProvider: AppIntentTimelineProvider {
         case .systemLarge, .systemExtraLarge: count = 4
         default: count = 1
         }
-        var picked = (c.devices ?? []).compactMap { e in all.first { $0.id == e.id } }
+        var picked = (c.devices ?? []).compactMap { Device.resolve($0.id) }
         if picked.isEmpty { picked = Array(all.prefix(count)) }
         let list = Array(picked.prefix(count))
         var wakes: [String: Date] = [:]
@@ -69,7 +69,7 @@ struct WakeWidgetView: View {
         if entry.devices.isEmpty {
             VStack(spacing: 6) {
                 Image(systemName: "power").font(.title2.weight(.bold))
-                Text("Add a computer in WakeLAN").font(.caption).multilineTextAlignment(.center).foregroundStyle(.secondary)
+                Text("Hold → Edit Widget → choose a computer").font(.caption).multilineTextAlignment(.center).foregroundStyle(.secondary)
             }
             .widgetURL(URL(string: "wakelan://add"))
         } else {

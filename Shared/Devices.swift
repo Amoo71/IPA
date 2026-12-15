@@ -13,6 +13,24 @@ struct Device: Codable, Identifiable, Hashable {
 
     var macBytes: [UInt8]? { Device.parseMAC(mac) }
 
+    /// The whole device in one string – widgets, controls and shortcuts keep it as their
+    /// identifier, so they work even when the shared app group isn't available.
+    var token: String {
+        let data = (try? JSONEncoder().encode(self)) ?? Data()
+        return "d1." + data.base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+    }
+
+    /// Token (or plain id from older builds) → device; the stored version wins when it exists.
+    static func resolve(_ id: String) -> Device? {
+        let stored = DeviceStore.shared.load()
+        guard id.hasPrefix("d1.") else { return stored.first { $0.id == id } }
+        var b = String(id.dropFirst(3)).replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        while b.count % 4 != 0 { b += "=" }
+        guard let data = Data(base64Encoded: b), let d = try? JSONDecoder().decode(Device.self, from: data) else { return nil }
+        return stored.first { $0.id == d.id } ?? d
+    }
+
     static func parseMAC(_ s: String) -> [UInt8]? {
         let hex = s.uppercased().filter { $0.isHexDigit }
         guard hex.count == 12 else { return nil }
@@ -47,7 +65,9 @@ final class DeviceStore {
     private let wakeKey = "lastWake.v1"
 
     private init() {
-        defaults = UserDefaults(suiteName: Self.group) ?? .standard
+        // SideStore/AltStore rename the app group (team ID appended) and list the real name here
+        let real = (Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String])?.first
+        defaults = UserDefaults(suiteName: real ?? Self.group) ?? .standard
     }
 
     func load() -> [Device] {
