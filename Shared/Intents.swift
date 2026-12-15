@@ -25,8 +25,10 @@ struct DeviceQuery: EntityQuery {
     func defaultResult() async -> DeviceEntity? { DeviceStore.shared.load().first.map(DeviceEntity.init) }
 }
 
-/// Wakes a computer – runs right where it is triggered (widget, control, shortcut), no app launch.
-struct WakeDeviceIntent: AppIntent {
+/// Wakes a computer. As a LiveActivityIntent iOS runs it in the APP's process (started invisibly
+/// in the background) even when tapped in a widget – the widget extension itself isn't allowed to
+/// send into the local network, the app is.
+struct WakeDeviceIntent: AppIntent, LiveActivityIntent {
     static var title: LocalizedStringResource = "Wake Computer"
     static var description = IntentDescription("Sends a Wake-on-LAN packet.")
     static var openAppWhenRun = false
@@ -42,9 +44,14 @@ struct WakeDeviceIntent: AppIntent {
         guard let d = Device.resolve(device.id) else {
             return .result(dialog: "This computer no longer exists in WakeLAN.")
         }
-        try WakeOnLAN.wake(d)
-        DeviceStore.shared.markWoken(d.id)
-        return .result(dialog: "Wake signal sent to \(d.name).")
+        do {
+            try WakeOnLAN.wake(d)
+            DeviceStore.shared.markResult(d.id, error: nil)
+            return .result(dialog: "Wake signal sent to \(d.name).")
+        } catch {
+            DeviceStore.shared.markResult(d.id, error: error.localizedDescription)
+            return .result(dialog: "\(error.localizedDescription)")
+        }
     }
 }
 

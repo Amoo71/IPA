@@ -37,7 +37,7 @@ final class Model {
     func wake(_ d: Device) {
         do {
             try WakeOnLAN.wake(d)
-            DeviceStore.shared.markWoken(d.id)
+            DeviceStore.shared.markResult(d.id, error: nil)
             status[d.id] = "Sent " + Date().formatted(date: .omitted, time: .shortened)
             UINotificationFeedbackGenerator().notificationOccurred(.success)
         } catch {
@@ -49,7 +49,7 @@ final class Model {
     /// wakelan://wake/<id> (home screen bookmark / Shortcuts "Open URL"), wakelan://add
     func handle(_ url: URL) {
         if url.host == "add" { addRequested = true; return }
-        if url.host == "wake", let id = url.pathComponents.dropFirst().first, let d = devices.first(where: { $0.id == id }) { wake(d) }
+        if url.host == "wake", let id = url.pathComponents.dropFirst().first, let d = Device.resolve(id) { wake(d) }
     }
 }
 

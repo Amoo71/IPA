@@ -16,6 +16,7 @@ struct WakeEntry: TimelineEntry {
     let date: Date
     let devices: [Device]
     let wakes: [String: Date]
+    var errors: [String: String] = [:]
 }
 
 struct WakeProvider: AppIntentTimelineProvider {
@@ -42,8 +43,12 @@ struct WakeProvider: AppIntentTimelineProvider {
         if picked.isEmpty { picked = Array(all.prefix(count)) }
         let list = Array(picked.prefix(count))
         var wakes: [String: Date] = [:]
-        for d in list { wakes[d.id] = DeviceStore.shared.lastWake(d.id) }
-        return WakeEntry(date: .now, devices: list, wakes: wakes)
+        var errors: [String: String] = [:]
+        for d in list {
+            wakes[d.id] = DeviceStore.shared.lastWake(d.id)
+            errors[d.id] = DeviceStore.shared.lastError(d.id)
+        }
+        return WakeEntry(date: .now, devices: list, wakes: wakes, errors: errors)
     }
 }
 
@@ -96,6 +101,7 @@ struct WakeWidgetView: View {
     private func color(_ d: Device) -> Color { Color(hex: Palette.hex[d.tint % Palette.hex.count]) }
 
     private func sent(_ d: Device) -> String? {
+        if entry.errors[d.id] != nil { return "Failed – open app" }
         guard let t = entry.wakes[d.id], Date().timeIntervalSince(t) < 6 * 3600 else { return nil }
         return "Sent " + t.formatted(date: .omitted, time: .shortened)
     }

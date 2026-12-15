@@ -86,6 +86,19 @@ final class DeviceStore {
         (defaults.dictionary(forKey: wakeKey) as? [String: Double])?[id].map { Date(timeIntervalSince1970: $0) }
     }
 
+    /// Outcome of the last wake (shown in widgets): nil error = sent.
+    func lastError(_ id: String) -> String? {
+        guard let r = defaults.dictionary(forKey: "lastError.v1") as? [String: String] else { return nil }
+        return r[id]
+    }
+
+    func markResult(_ id: String, error: String?) {
+        var r = (defaults.dictionary(forKey: "lastError.v1") as? [String: String]) ?? [:]
+        r[id] = error
+        defaults.set(r, forKey: "lastError.v1")
+        if error == nil { markWoken(id) } else { WidgetCenter.shared.reloadAllTimelines() }
+    }
+
     func markWoken(_ id: String) {
         var d = (defaults.dictionary(forKey: wakeKey) as? [String: Double]) ?? [:]
         d[id] = Date().timeIntervalSince1970
