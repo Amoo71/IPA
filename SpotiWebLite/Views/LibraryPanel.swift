@@ -379,7 +379,7 @@ private struct ConnectCard: View {
                 HStack(spacing: 8) { ProgressView(); Text(L("Waiting for Spotify Web…", "Warte auf Spotify Web…")).font(.footnote) }
             }
             Divider().overlay(.white.opacity(0.15))
-            Text(L("Optional backup: your own Spotify app", "Optional: eigene Spotify-App")).font(.headline)
+            Text(L("Your own Spotify app (recommended)", "Eigene Spotify-App (empfohlen)")).font(.headline)
             Text(L("To show your playlists, songs, albums and artists here, SpotiWebLite needs one-time read access through your own Spotify app (free). Playback stays in Spotify Web.", "Damit deine Playlists, Songs, Alben und Künstler hier erscheinen, braucht SpotiWebLite einmalig Lesezugriff über deine eigene Spotify-App (kostenlos). Abgespielt wird weiter über Spotify Web."))
                 .font(.subheadline).foregroundStyle(.secondary)
 

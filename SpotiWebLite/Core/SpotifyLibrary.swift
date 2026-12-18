@@ -54,7 +54,34 @@ final class SpotifyAccount {
     @ObservationIgnored private var session: ASWebAuthenticationSession?
     @ObservationIgnored private var usedWeb = false
 
+    /// Client ID + sign-in kept in a file in Documents too: it survives updates and reinstalls even where
+    /// the Keychain / UserDefaults of the sideload container are wiped.
+    private static var keyFile: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent(".spotiweblite-spotify.json")
+    }
+
+    private static func saveKeyFile() {
+        let id = UserDefaults.standard.string(forKey: "sp.clientID") ?? Keychain.get("sp.clientID") ?? ""
+        let refresh = Keychain.get("sp.refresh") ?? ""
+        if id.isEmpty && refresh.isEmpty { try? FileManager.default.removeItem(at: keyFile); return }
+        if let d = try? JSONSerialization.data(withJSONObject: ["clientID": id, "refresh": refresh]) { try? d.write(to: keyFile, options: .atomic) }
+    }
+
+    private static func restoreKeyFile() {
+        guard let d = try? Data(contentsOf: keyFile), let o = try? JSONSerialization.jsonObject(with: d) as? [String: String] else { return }
+        if let id = o["clientID"], !id.isEmpty, (UserDefaults.standard.string(forKey: "sp.clientID") ?? Keychain.get("sp.clientID") ?? "").isEmpty {
+            UserDefaults.standard.set(id, forKey: "sp.clientID")
+            Keychain.set(id, for: "sp.clientID")
+        }
+        if let r = o["refresh"], !r.isEmpty, Keychain.get("sp.refresh") == nil { Keychain.set(r, for: "sp.refresh") }
+    }
+
+    /// Saves the current key state (also after a settings import).
+    func backupKey() { Self.saveKeyFile() }
+
     private init() {
+        Self.restoreKeyFile()
+        clientID = UserDefaults.standard.string(forKey: "sp.clientID") ?? Keychain.get("sp.clientID") ?? ""
         if UserDefaults.standard.string(forKey: "sp.clientID") == nil, !clientID.isEmpty {
             UserDefaults.standard.set(clientID, forKey: "sp.clientID")      // restored from the Keychain
         }
@@ -63,6 +90,7 @@ final class SpotifyAccount {
 
     /// After importing settings.
     func reloadClientID() {
+        Self.restoreKeyFile()
         let id = UserDefaults.standard.string(forKey: "sp.clientID") ?? Keychain.get("sp.clientID") ?? ""
         if id != clientID { clientID = id }
         connected = Keychain.get("sp.refresh") != nil && !clientID.isEmpty
@@ -109,6 +137,7 @@ final class SpotifyAccount {
             Keychain.set(id, for: "sp.clientID")
             clientID = id
             connected = true
+            Self.saveKeyFile()
         } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {
             // user closed the sheet
         } catch {
@@ -121,6 +150,7 @@ final class SpotifyAccount {
 
     func disconnect() {
         Keychain.set(nil, for: "sp.refresh")
+        Self.saveKeyFile()
         accessToken = nil
         expiry = .distantPast
         connected = false
@@ -178,7 +208,7 @@ final class SpotifyAccount {
         }
         accessToken = access
         expiry = Date().addingTimeInterval(Double((json["expires_in"] as? Int) ?? 3600) - 60)
-        if let r = json["refresh_token"] as? String { Keychain.set(r, for: "sp.refresh") }
+        if let r = json["refresh_token"] as? String { Keychain.set(r, for: "sp.refresh"); Self.saveKeyFile() }
     }
 
     private static func randomVerifier() -> String {
@@ -396,27 +426,39 @@ final class LibraryStore {
     /// the user's own developer app only as a backup. Returns the status and body.
     private func call(_ method: String, _ url: URL, body: [String: Any]? = nil) async throws -> (Int, Data) {
         let bodyText = try body.map { String(decoding: try JSONSerialization.data(withJSONObject: $0), as: UTF8.self) }
-        var webStatus = 0
-        if let t = WebSession.shared.fresh {
-            if let (st, data) = await WebPlayer.shared.pageFetch(method, url.absoluteString, token: t, body: bodyText) {
-                webStatus = st
-                if (200..<300).contains(st) || st == 404 || st == 429 { return (st, data) }
-                if st == 401 { WebSession.shared.invalidate() }
-            }
-        }
+        var ownError: Error?
+        var ownStatus = 0
         if SpotifyAccount.shared.connected {
-            var req = URLRequest(url: url)
-            req.httpMethod = method
-            req.setValue("Bearer \(try await SpotifyAccount.shared.ownToken())", forHTTPHeaderField: "Authorization")
-            if let bodyText {
-                req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                req.httpBody = Data(bodyText.utf8)
-            }
-            let (data, resp) = try await URLSession.shared.data(for: req)
-            return ((resp as? HTTPURLResponse)?.statusCode ?? 0, data)
+            do {
+                var req = URLRequest(url: url)
+                req.httpMethod = method
+                req.setValue("Bearer \(try await SpotifyAccount.shared.ownToken())", forHTTPHeaderField: "Authorization")
+                if let bodyText {
+                    req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                    req.httpBody = Data(bodyText.utf8)
+                }
+                for attempt in 0..<4 {
+                    let (data, resp) = try await URLSession.shared.data(for: req)
+                    let http = resp as? HTTPURLResponse
+                    ownStatus = http?.statusCode ?? 0
+                    if ownStatus == 429, attempt < 3 {         // throttled: wait as long as Spotify says
+                        let wait = min(Double(http?.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 1.5, 6)
+                        try await Task.sleep(nanoseconds: UInt64((wait + 0.2) * 1_000_000_000))
+                        continue
+                    }
+                    if ownStatus != 401 && ownStatus != 403 { return (ownStatus, data) }
+                    break
+                }
+            } catch { ownError = error }
         }
-        if webStatus != 0 { return (webStatus, Data()) }
-        throw LibraryError.notConnected
+        // backup: the login of Spotify Web, called from inside the page
+        if let t = WebSession.shared.fresh,
+           let (st, data) = await WebPlayer.shared.pageFetch(method, url.absoluteString, token: t, body: bodyText) {
+            if st == 401 { WebSession.shared.invalidate() }
+            return (st, data)
+        }
+        if ownStatus != 0 { return (ownStatus, Data()) }
+        throw ownError ?? LibraryError.notConnected
     }
 
     private func send(_ method: String, _ path: String, body: [String: Any]? = nil) async throws -> Data {
