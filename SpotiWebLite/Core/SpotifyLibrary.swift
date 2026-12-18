@@ -97,7 +97,7 @@ final class SpotifyAccount {
     }
 
     /// Library can load: own developer app connected, or Spotify Web is logged in.
-    var canLoad: Bool { connected || WebSession.shared.token != nil || WebPlayer.shared.loggedIn }
+    var canLoad: Bool { connected || WebSession.shared.token != nil }
     var viaWeb: Bool { !connected && WebSession.shared.token != nil }
 
     func connect() async {
@@ -337,19 +337,7 @@ final class LibraryStore {
         loading = true
         error = nil
         defer { loading = false }
-        // 1) straight from Spotify's web page (what you see in Spotify Web)
-        var merged = items
-        let scraped = await WebLibraryScraper.shared.run { [weak self] partial in
-            guard let self else { return }
-            for (k, v) in partial where !v.isEmpty { merged[k] = v }
-            self.items = merged
-        }
-        if !(scraped[LibrarySection.playlists.rawValue]?.isEmpty ?? true) || !(scraped[LibrarySection.songs.rawValue]?.isEmpty ?? true) {
-            updated = Date()
-            saveCache()
-            return
-        }
-        // 2) fallback: Spotify's API (own app / web token)
+        // own Spotify app (dev key); the web login only if no key is set
         do {
             // one after another (Spotify throttles parallel bursts); each section shows up as soon as it is done
             var new = items
