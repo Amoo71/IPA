@@ -312,18 +312,23 @@ final class LibraryStore {
             var new = items
             var failure: Error?
             let jobs: [(LibrarySection, String, Int, String?, (([String: Any]) -> LibraryItem?))] = [
-                (.playlists, "me/playlists?limit=50", 6, nil, { o in
+                (.playlists, "me/playlists?limit=50", 40, nil, { o in
                     Self.item(o, subtitle: (o["owner"] as? [String: Any])?["display_name"] as? String ?? "Playlist") }),
-                (.songs, "me/tracks?limit=50", 8, nil, { o in
+                (.songs, "me/tracks?limit=50", 200, nil, { o in
                     (o["track"] as? [String: Any]).flatMap { t in Self.item(t, subtitle: Self.artists(t), imageFrom: t["album"] as? [String: Any]) } }),
-                (.albums, "me/albums?limit=50", 6, nil, { o in
+                (.albums, "me/albums?limit=50", 40, nil, { o in
                     (o["album"] as? [String: Any]).flatMap { a in Self.item(a, subtitle: Self.artists(a)) } }),
-                (.artists, "me/following?type=artist&limit=50", 6, "artists", { o in
+                (.artists, "me/following?type=artist&limit=50", 40, "artists", { o in
                     Self.item(o, subtitle: L("Artist", "Künstler")) }),
             ]
             for (section, path, maxPages, container, map) in jobs {
                 do {
-                    new[section.rawValue] = try await pages(path, maxPages: maxPages, container: container, map: map)
+                    new[section.rawValue] = try await pages(path, maxPages: maxPages, container: container, progress: { [weak self] part in
+                        guard let self else { return }
+                        var snapshot = self.items
+                        snapshot[section.rawValue] = part      // songs etc. appear page by page
+                        self.items = snapshot
+                    }, map: map)
                     items = new
                     updated = Date()
                     saveCache()
@@ -443,7 +448,7 @@ final class LibraryStore {
         return json
     }
 
-    private func pages(_ path: String, maxPages: Int, container: String? = nil,
+    private func pages(_ path: String, maxPages: Int, container: String? = nil, progress: (([LibraryItem]) -> Void)? = nil,
                        map: ([String: Any]) -> LibraryItem?) async throws -> [LibraryItem] {
         var next = URL(string: "https://api.spotify.com/v1/" + path)
         var out: [LibraryItem] = []
@@ -452,6 +457,7 @@ final class LibraryStore {
             var page = try await get(url)
             if let container, let inner = page[container] as? [String: Any] { page = inner }
             out += (page["items"] as? [[String: Any]] ?? []).compactMap(map)
+            progress?(out)
             next = (page["next"] as? String).flatMap(URL.init(string:))
             n += 1
         }
