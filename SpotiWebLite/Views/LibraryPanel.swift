@@ -42,7 +42,6 @@ struct LibraryPanel: View {
         .padding(.top, 8)
         .onAppear { if !Appearance.shared.visibleLibraryTabs.contains(section) { section = Appearance.shared.visibleLibraryTabs[0] } }
         .task {
-            if !account.canLoad { await WebPlayer.shared.requestToken() }
             if account.canLoad { await store.loadIfNeeded() }
         }
         .onChange(of: account.canLoad) { _, on in if on { Task { await store.loadIfNeeded() } } }
@@ -364,22 +363,13 @@ struct Divider_: View {
 }
 
 /// One-time setup: the user's own Spotify developer app (free) for reading the library.
-private struct ConnectCard: View {
+struct ConnectCard: View {
     @Bindable private var account = SpotifyAccount.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Image(systemName: "books.vertical.fill").font(.largeTitle).foregroundStyle(Color.brand)
             Text(L("Your library", "Deine Bibliothek")).font(.title2.weight(.bold))
-            Label(L("Logged in to Spotify Web? Then your library loads by itself as soon as Spotify's page has loaded – nothing else to do.",
-                    "In Spotify Web eingeloggt? Dann lädt deine Bibliothek von selbst, sobald Spotifys Seite geladen ist – sonst nichts zu tun."),
-                  systemImage: "checkmark.seal.fill")
-                .font(.subheadline.weight(.medium))
-            if WebPlayer.shared.loggedIn {
-                HStack(spacing: 8) { ProgressView(); Text(L("Waiting for Spotify Web…", "Warte auf Spotify Web…")).font(.footnote) }
-            }
-            Divider().overlay(.white.opacity(0.15))
-            Text(L("Your own Spotify app (recommended)", "Eigene Spotify-App (empfohlen)")).font(.headline)
             Text(L("To show your playlists, songs, albums and artists here, SpotiWebLite needs one-time read access through your own Spotify app (free). Playback stays in Spotify Web.", "Damit deine Playlists, Songs, Alben und Künstler hier erscheinen, braucht SpotiWebLite einmalig Lesezugriff über deine eigene Spotify-App (kostenlos). Abgespielt wird weiter über Spotify Web."))
                 .font(.subheadline).foregroundStyle(.secondary)
 

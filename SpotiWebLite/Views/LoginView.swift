@@ -4,7 +4,7 @@ import WebKit
 /// Decides on launch: straight into the app when a login exists (also right after an update –
 /// the saved session is restored first), otherwise our login screen.
 struct AppGate: View {
-    private enum Phase { case checking, login, app }
+    private enum Phase { case checking, login, key, app }
     @State private var phase: Phase = .checking
     private var flow: LoginFlow { .shared }
 
@@ -14,7 +14,10 @@ struct AppGate: View {
             case .checking:
                 ThemeBackground(paused: false).overlay(ProgressView().tint(.white))
             case .login:
-                LoginView { withAnimation(.smooth(duration: 0.45)) { phase = .app } }
+                LoginView { withAnimation(.smooth(duration: 0.45)) { phase = Self.needsKey ? .key : .app } }
+                    .transition(.opacity)
+            case .key:
+                KeySetupView { withAnimation(.smooth(duration: 0.45)) { phase = .app } }
                     .transition(.opacity)
             case .app:
                 RootView()
@@ -29,8 +32,40 @@ struct AppGate: View {
             await SessionBackup.restoreIfNeeded()
             let ok = await LoginFlow.hasSession() || UserDefaults.standard.bool(forKey: "login.skipped")
             if ok { WebPlayer.shared.prewarm() }     // Spotify starts loading while the UI comes in
-            withAnimation(.smooth(duration: 0.3)) { phase = ok ? .app : .login }
+            withAnimation(.smooth(duration: 0.3)) { phase = ok ? (Self.needsKey ? .key : .app) : .login }
         }
+    }
+}
+
+extension AppGate {
+    /// Right after logging in: the library needs the user's own Spotify app key.
+    static var needsKey: Bool { !SpotifyAccount.shared.connected && !UserDefaults.standard.bool(forKey: "key.skipped") }
+}
+
+/// Step after the login: enter the Spotify developer key for the library (can be done later in Library).
+struct KeySetupView: View {
+    var onDone: () -> Void
+    @Bindable private var account = SpotifyAccount.shared
+
+    var body: some View {
+        ZStack {
+            ThemeBackground(paused: false).ignoresSafeArea()
+            ScrollView {
+                VStack(spacing: 16) {
+                    ConnectCard()
+                    Button {
+                        UserDefaults.standard.set(true, forKey: "key.skipped")
+                        onDone()
+                    } label: {
+                        Text(L("Later (library stays empty)", "Später (Bibliothek bleibt leer)"))
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.horizontal, 18).padding(.vertical, 40)
+            }
+            .scrollDismissesKeyboard(.interactively)
+        }
+        .onChange(of: account.connected) { _, on in if on { onDone() } }
     }
 }
 
