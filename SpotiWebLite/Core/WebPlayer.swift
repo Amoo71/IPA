@@ -240,8 +240,14 @@ final class WebPlayer {
         guard webView.url?.host?.hasSuffix("spotify.com") == true else { return nil }
         let js = """
         try {
-          const r = await fetch(url, {method: method, headers: Object.assign({'Authorization': 'Bearer ' + token, 'Accept': 'application/json'},
-            body ? {'Content-Type': 'application/json'} : {}), body: body || undefined});
+          let r = null;
+          for (let n = 0; n < 4; n++) {
+            r = await fetch(url, {method: method, headers: Object.assign({'Authorization': 'Bearer ' + token, 'Accept': 'application/json'},
+              body ? {'Content-Type': 'application/json'} : {}), body: body || undefined});
+            if (r.status !== 429) break;
+            const wait = Math.min(parseFloat(r.headers.get('retry-after')) || 1.5, 6);
+            await new Promise(function(res){ setTimeout(res, wait * 1000 + 200); });
+          }
           return JSON.stringify({s: r.status, b: await r.text()});
         } catch (e) { return null; }
         """

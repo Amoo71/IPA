@@ -298,7 +298,7 @@ final class LibraryStore {
 
     /// Loads only if there is no cache yet or it is older than an hour.
     func loadIfNeeded() async {
-        if let updated, Date().timeIntervalSince(updated) < 3600, !items.isEmpty { return }
+        if let updated, error == nil, Date().timeIntervalSince(updated) < 3600, !items.isEmpty { return }
         await refresh()
     }
 
@@ -308,29 +308,30 @@ final class LibraryStore {
         error = nil
         defer { loading = false }
         do {
-            // the four sections load at the same time (was one after another)
-            async let playlists = pages("me/playlists?limit=50", maxPages: 6) { o in
-                Self.item(o, subtitle: (o["owner"] as? [String: Any])?["display_name"] as? String ?? "Playlist")
-            }
-            async let songs = pages("me/tracks?limit=50", maxPages: 8) { o in
-                (o["track"] as? [String: Any]).flatMap { t in
-                    Self.item(t, subtitle: Self.artists(t), imageFrom: t["album"] as? [String: Any])
+            // one after another (Spotify throttles parallel bursts); each section shows up as soon as it is done
+            var new = items
+            var failure: Error?
+            let jobs: [(LibrarySection, String, Int, String?, (([String: Any]) -> LibraryItem?))] = [
+                (.playlists, "me/playlists?limit=50", 6, nil, { o in
+                    Self.item(o, subtitle: (o["owner"] as? [String: Any])?["display_name"] as? String ?? "Playlist") }),
+                (.songs, "me/tracks?limit=50", 8, nil, { o in
+                    (o["track"] as? [String: Any]).flatMap { t in Self.item(t, subtitle: Self.artists(t), imageFrom: t["album"] as? [String: Any]) } }),
+                (.albums, "me/albums?limit=50", 6, nil, { o in
+                    (o["album"] as? [String: Any]).flatMap { a in Self.item(a, subtitle: Self.artists(a)) } }),
+                (.artists, "me/following?type=artist&limit=50", 6, "artists", { o in
+                    Self.item(o, subtitle: L("Artist", "Künstler")) }),
+            ]
+            for (section, path, maxPages, container, map) in jobs {
+                do {
+                    new[section.rawValue] = try await pages(path, maxPages: maxPages, container: container, map: map)
+                    items = new
+                    updated = Date()
+                    saveCache()
+                } catch {
+                    failure = failure ?? error          // keep what loaded; try the other sections
                 }
             }
-            async let albums = pages("me/albums?limit=50", maxPages: 6) { o in
-                (o["album"] as? [String: Any]).flatMap { a in Self.item(a, subtitle: Self.artists(a)) }
-            }
-            async let artists = pages("me/following?type=artist&limit=50", maxPages: 6, container: "artists") { o in
-                Self.item(o, subtitle: L("Artist", "Künstler"))
-            }
-            var new: [String: [LibraryItem]] = [:]
-            new[LibrarySection.playlists.rawValue] = try await playlists
-            new[LibrarySection.songs.rawValue] = try await songs
-            new[LibrarySection.albums.rawValue] = try await albums
-            new[LibrarySection.artists.rawValue] = try await artists
-            items = new
-            updated = Date()
-            if let d = try? JSONEncoder().encode(Cache(items: new, updated: Date())) { try? d.write(to: file, options: .atomic) }
+            if let failure { self.error = failure.localizedDescription }
         } catch {
             self.error = error.localizedDescription
         }
