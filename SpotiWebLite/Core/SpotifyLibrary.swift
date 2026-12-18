@@ -97,7 +97,7 @@ final class SpotifyAccount {
     }
 
     /// Library can load: own developer app connected, or Spotify Web is logged in.
-    var canLoad: Bool { connected || WebSession.shared.token != nil }
+    var canLoad: Bool { connected || WebSession.shared.token != nil || WebPlayer.shared.loggedIn }
     var viaWeb: Bool { !connected && WebSession.shared.token != nil }
 
     func connect() async {
@@ -456,7 +456,13 @@ final class LibraryStore {
                 }
             } catch { ownError = error }
         }
-        // backup: the login of Spotify Web, called from inside the page
+        // no key: the login of Spotify Web, called from inside the page
+        if WebSession.shared.fresh == nil {
+            await WebPlayer.shared.requestToken()
+            for _ in 0..<20 where WebSession.shared.fresh == nil {      // or wait for the page to use its token once
+                try? await Task.sleep(nanoseconds: 300_000_000)
+            }
+        }
         if let t = WebSession.shared.fresh,
            let (st, data) = await WebPlayer.shared.pageFetch(method, url.absoluteString, token: t, body: bodyText) {
             if st == 401 { WebSession.shared.invalidate() }
@@ -483,7 +489,7 @@ final class LibraryStore {
     private func get(_ url: URL) async throws -> [String: Any] {
         let (status, data) = try await call("GET", url)
         if status == 429 {
-            throw LibraryError.message(L("Spotify is busy right now. Try again in a moment.", "Spotify ist gerade ausgelastet. Gleich nochmal versuchen."))
+            throw LibraryError.message(L("Spotify is slowing down requests right now. Pull to refresh in a minute – or add your own Spotify app key below, that's never throttled like this.", "Spotify bremst gerade die Anfragen. In einer Minute neu laden – oder unten deinen eigenen Spotify-App-Key eintragen, der wird so nicht gebremst."))
         }
         if status == 401 || status == 403 {
             throw LibraryError.message(L("Spotify Web didn't hand over the library yet. Open Spotify once, wait a moment, then pull to refresh.",
@@ -507,6 +513,9 @@ final class LibraryStore {
             progress?(out)
             next = (page["next"] as? String).flatMap(URL.init(string:))
             n += 1
+            if next != nil, !SpotifyAccount.shared.connected {
+                try? await Task.sleep(nanoseconds: 350_000_000)      // gentle: Spotify throttles bursts on the web login
+            }
         }
         return out
     }

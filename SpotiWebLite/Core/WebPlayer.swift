@@ -282,11 +282,11 @@ final class WebPlayer {
         let js = """
         try {
           let r = null;
-          for (let n = 0; n < 4; n++) {
+          for (let n = 0; n < 7; n++) {
             r = await fetch(url, {method: method, headers: Object.assign({'Authorization': 'Bearer ' + token, 'Accept': 'application/json'},
               body ? {'Content-Type': 'application/json'} : {}), body: body || undefined});
             if (r.status !== 429) break;
-            const wait = Math.min(parseFloat(r.headers.get('retry-after')) || 1.5, 6);
+            const wait = Math.min(parseFloat(r.headers.get('retry-after')) || (2 + n * 2), 12);
             await new Promise(function(res){ setTimeout(res, wait * 1000 + 200); });
           }
           return JSON.stringify({s: r.status, b: await r.text()});
