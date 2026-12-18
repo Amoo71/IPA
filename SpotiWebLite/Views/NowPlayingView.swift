@@ -149,7 +149,7 @@ struct NowPlayingView: View {
         let radius = look.artworkRadius
         return Group {
             if let url = s?.artwork {
-                AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { Color.white.opacity(0.08) }
+                CachedImage(url: url, maxPixel: 900)
             } else {
                 Color.white.opacity(0.08).overlay(Image(systemName: "music.note").font(.largeTitle).foregroundStyle(.white.opacity(0.5)))
             }

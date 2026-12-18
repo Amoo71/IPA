@@ -151,6 +151,16 @@ final class SpotifyAccount {
         if usedWeb { WebSession.shared.invalidate() }
     }
 
+    /// Token of the user's own developer app only (the optional backup path).
+    func ownToken() async throws -> String {
+        guard connected else { throw LibraryError.notConnected }
+        if let t = accessToken, Date() < expiry { return t }
+        guard let refresh = Keychain.get("sp.refresh") else { connected = false; throw LibraryError.notConnected }
+        try await tokenRequest(["grant_type": "refresh_token", "refresh_token": refresh, "client_id": clientID])
+        if let t = accessToken { return t }
+        throw LibraryError.notConnected
+    }
+
     private func tokenRequest(_ form: [String: String]) async throws {
         var req = URLRequest(url: URL(string: "https://accounts.spotify.com/api/token")!)
         req.httpMethod = "POST"
@@ -376,24 +386,39 @@ final class LibraryStore {
         }
     }
 
-    private func send(_ method: String, _ path: String, body: [String: Any]? = nil, retried: Bool = false) async throws -> Data {
-        var req = URLRequest(url: URL(string: "https://api.spotify.com/v1/" + path)!)
-        req.httpMethod = method
-        req.setValue("Bearer \(try await SpotifyAccount.shared.token())", forHTTPHeaderField: "Authorization")
-        if let body {
-            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            req.httpBody = try JSONSerialization.data(withJSONObject: body)
+    /// Web login first (called from inside the Spotify page, exactly like the web player does it),
+    /// the user's own developer app only as a backup. Returns the status and body.
+    private func call(_ method: String, _ url: URL, body: [String: Any]? = nil) async throws -> (Int, Data) {
+        let bodyText = try body.map { String(decoding: try JSONSerialization.data(withJSONObject: $0), as: UTF8.self) }
+        var webStatus = 0
+        if let t = WebSession.shared.fresh {
+            if let (st, data) = await WebPlayer.shared.pageFetch(method, url.absoluteString, token: t, body: bodyText) {
+                webStatus = st
+                if (200..<300).contains(st) || st == 404 || st == 429 { return (st, data) }
+                if st == 401 { WebSession.shared.invalidate() }
+            }
         }
-        let (data, resp) = try await URLSession.shared.data(for: req)
-        let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
-        if status == 401 && !retried {
-            SpotifyAccount.shared.invalidate()
-            return try await send(method, path, body: body, retried: true)
+        if SpotifyAccount.shared.connected {
+            var req = URLRequest(url: url)
+            req.httpMethod = method
+            req.setValue("Bearer \(try await SpotifyAccount.shared.ownToken())", forHTTPHeaderField: "Authorization")
+            if let bodyText {
+                req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                req.httpBody = Data(bodyText.utf8)
+            }
+            let (data, resp) = try await URLSession.shared.data(for: req)
+            return ((resp as? HTTPURLResponse)?.statusCode ?? 0, data)
         }
+        if webStatus != 0 { return (webStatus, Data()) }
+        throw LibraryError.notConnected
+    }
+
+    private func send(_ method: String, _ path: String, body: [String: Any]? = nil) async throws -> Data {
+        let (status, data) = try await call(method, URL(string: "https://api.spotify.com/v1/" + path)!, body: body)
         guard (200..<300).contains(status) else {
-            if status == 403 {
-                throw LibraryError.message(L("Spotify didn't allow this (403) – e.g. you can only rename your own playlists.",
-                                             "Spotify hat das nicht erlaubt (403) – z. B. kannst du nur eigene Playlists umbenennen."))
+            if status == 403 || status == 401 {
+                throw LibraryError.message(L("Spotify didn't allow this – e.g. you can only change your own playlists.",
+                                             "Spotify hat das nicht erlaubt – z. B. kannst du nur eigene Playlists ändern."))
             }
             throw LibraryError.message(L("Spotify error \(status).", "Spotify-Fehler \(status)."))
         }
@@ -402,25 +427,14 @@ final class LibraryStore {
 
     // MARK: Web API helpers
 
-    private func get(_ url: URL, retried: Bool = false) async throws -> [String: Any] {
-        var req = URLRequest(url: url)
-        req.setValue("Bearer \(try await SpotifyAccount.shared.token())", forHTTPHeaderField: "Authorization")
-        let (data, resp) = try await URLSession.shared.data(for: req)
-        let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
-        if status == 401 && !retried {
-            SpotifyAccount.shared.invalidate()
-            return try await get(url, retried: true)
-        }
+    private func get(_ url: URL) async throws -> [String: Any] {
+        let (status, data) = try await call("GET", url)
         if status == 429 {
-            let wait = (resp as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After") ?? "?"
-            throw LibraryError.message(L("Spotify is rate-limiting (429). Try again in \(wait) s.", "Spotify drosselt gerade (429). In \(wait) s nochmal versuchen."))
+            throw LibraryError.message(L("Spotify is busy right now. Try again in a moment.", "Spotify ist gerade ausgelastet. Gleich nochmal versuchen."))
         }
-        if status == 403 && SpotifyAccount.shared.viaWeb {
-            throw LibraryError.message(L("Spotify refused the web session (403). Connect your own Spotify app below as a fallback.",
-                                         "Spotify hat die Web-Sitzung abgelehnt (403). Verbinde unten als Ersatz deine eigene Spotify-App."))
-        }
-        if status == 403 {
-            throw LibraryError.message(L("No access (403). Is your Spotify account added under “User Management” in the dashboard?", "Kein Zugriff (403). Ist dein Spotify-Account im Dashboard unter „User Management“ eingetragen?"))
+        if status == 401 || status == 403 {
+            throw LibraryError.message(L("Spotify Web didn't hand over the library yet. Open Spotify once, wait a moment, then pull to refresh.",
+                                         "Spotify Web hat die Bibliothek noch nicht freigegeben. Öffne Spotify kurz, warte einen Moment und lade dann neu."))
         }
         guard status == 200, let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             throw LibraryError.message(L("Spotify error \(status).", "Spotify-Fehler \(status)."))

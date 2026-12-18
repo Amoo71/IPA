@@ -172,7 +172,10 @@ final class WebPlayer {
         let items = navItems
             .filter { !Self.isAppPromo($0) && seen.insert("\($0.href)|\($0.label)").inserted }
             .map { Self.isLibrary($0) ? NavItem(key: "lib", href: $0.href, label: $0.label) : $0 }  // → our native library
-        return items.isEmpty ? Self.fallbackItems : items
+        if items.isEmpty { return Self.fallbackItems }
+        // Home must always be there, even if Spotify's bar doesn't expose it as a link
+        if !items.contains(where: { Self.kind(of: $0) == .home }) { return [Self.fallbackItems[0]] + items }
+        return items
     }
 
     var activeKey: String? {
@@ -209,7 +212,7 @@ final class WebPlayer {
     static func kind(of i: NavItem) -> NavKind {
         if i.key == "lib" || isLibrary(i) { return .library }
         if isSearch(i) { return .search }
-        if i.href == "/" { return .home }
+        if i.href == "/" || isHome(i) { return .home }
         return .other
     }
 
@@ -220,9 +223,43 @@ final class WebPlayer {
 
     func reloadPage() { webView.reload() }
 
+    /// Asks the page for its own access token when none has been seen yet (the library opened first).
+    func requestToken() async {
+        guard WebSession.shared.fresh == nil, webView.url?.host?.hasSuffix("spotify.com") == true else { return }
+        let js = """
+        try { const r = await fetch('/get_access_token?reason=transport&productType=web_player', {credentials: 'include'});
+          if (!r.ok) return null; const j = await r.json(); return j.accessToken || null; } catch (e) { return null; }
+        """
+        let out = try? await webView.callAsyncJavaScript(js, arguments: [:], in: nil, contentWorld: .page)
+        if let t = out as? String, !t.isEmpty { WebSession.shared.set(t) }
+    }
+
+    /// Runs one API request inside the Spotify page (its origin, its cookies) – the same way the web
+    /// player itself talks to api.spotify.com. nil if the page isn't there to do it.
+    func pageFetch(_ method: String, _ url: String, token: String, body: String?) async -> (Int, Data)? {
+        guard webView.url?.host?.hasSuffix("spotify.com") == true else { return nil }
+        let js = """
+        try {
+          const r = await fetch(url, {method: method, headers: Object.assign({'Authorization': 'Bearer ' + token, 'Accept': 'application/json'},
+            body ? {'Content-Type': 'application/json'} : {}), body: body || undefined});
+          return JSON.stringify({s: r.status, b: await r.text()});
+        } catch (e) { return null; }
+        """
+        let args: [String: Any] = ["url": url, "method": method, "token": token, "body": body ?? NSNull()]
+        guard let out = try? await webView.callAsyncJavaScript(js, arguments: args, in: nil, contentWorld: .page),
+              let text = out as? String, let d = text.data(using: .utf8),
+              let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let st = o["s"] as? Int else { return nil }
+        return (st, Data(((o["b"] as? String) ?? "").utf8))
+    }
+
     static func isAppPromo(_ i: NavItem) -> Bool {
         i.href.hasPrefix("ext:") || i.href.lowercased().contains("download")
             || i.label.range(of: #"\bapp\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    static func isHome(_ i: NavItem) -> Bool {
+        let l = i.label.lowercased().trimmingCharacters(in: .whitespaces)
+        return ["home", "start", "startseite", "inicio", "accueil"].contains(l) || i.href == "/home"
     }
 
     static func isSearch(_ i: NavItem) -> Bool {
@@ -546,7 +583,7 @@ final class WebPlayer {
 
     static let navCSS = """
     html, body { touch-action: manipulation; overscroll-behavior: none; }
-    [data-lsw-hide] { display: none !important; }
+    [data-lsw-hide], footer, [data-testid*="footer" i] { display: none !important; }
     [data-lsw-navwrap] { background: transparent !important; background-image: none !important; box-shadow: none !important;
       -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-color: transparent !important; }
     [data-lsw-nav="hide"] * { visibility: hidden !important; }
@@ -1032,6 +1069,16 @@ final class WebPlayer {
         try { cleanUp(); } catch(e){}
       }, delay);
     }
+    // Footer blocks mount lazily (when scrolling down / after a page change): react to the DOM change itself
+    // instead of waiting for the next poll, so they are gone before they are ever seen.
+    try {
+      var cleanMO = new MutationObserver(function(){
+        if (!clean || cleanTimer) return;
+        scheduleClean(Date.now() - cleanAt > 600 ? 90 : 350);
+      });
+      var armClean = function(){ if (document.body) cleanMO.observe(document.body, {childList: true, subtree: true}); else setTimeout(armClean, 50); };
+      armClean();
+    } catch(e){}
     window.__lswSetClean = function(on){
       clean = !!on;
       if (!clean) { var h = document.querySelectorAll('[data-lsw-hide]'); for (var i = 0; i < h.length; i++) h[i].removeAttribute('data-lsw-hide'); }
@@ -1200,7 +1247,7 @@ final class WebPlayer {
         applyViewport();
         if (fast > 0) autoFit();
         var n = markNav();
-        if (clean && Date.now() - cleanAt > 1200 && (fast > 0 || cleanPath !== location.pathname || cleanDue)) scheduleClean(fast > 0 ? 500 : 250);
+        if (clean && Date.now() - cleanAt > 700 && (fast > 0 || cleanPath !== location.pathname || cleanDue)) scheduleClean(fast > 0 ? 200 : 120);
         fixMini(n);
         var items = navItems(n), ah = '';
         for (var i = 0; i < items.length; i++) if (items[i].on) { ah = items[i].k; break; }
