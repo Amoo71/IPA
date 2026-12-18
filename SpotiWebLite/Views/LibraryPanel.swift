@@ -214,7 +214,7 @@ struct LibraryPanel: View {
                     row(title: item.name, subtitle: item.subtitle, image: item.image, round: section == .artists,
                         pinned: section == .playlists && store.pinned.contains(item.id),
                         last: item.id == items.last?.id) {
-                        WebPlayer.shared.open(item.uri)
+                        if section == .songs { WebPlayer.shared.play(track: item.uri) } else { WebPlayer.shared.open(item.uri) }
                         onPlay()
                     }
                     .contextMenu { menu(item) }
@@ -231,7 +231,7 @@ struct LibraryPanel: View {
 
     @ViewBuilder
     private func menu(_ item: LibraryItem) -> some View {
-        Button { WebPlayer.shared.open(item.uri); onPlay() } label: { Label(L("Play", "Abspielen"), systemImage: "play.fill") }
+        Button { if section == .songs { WebPlayer.shared.play(track: item.uri) } else { WebPlayer.shared.open(item.uri) }; onPlay() } label: { Label(L("Play", "Abspielen"), systemImage: "play.fill") }
         if section == .playlists {
             Button { withAnimation(.smooth) { store.togglePin(item) } } label: {
                 store.pinned.contains(item.id)

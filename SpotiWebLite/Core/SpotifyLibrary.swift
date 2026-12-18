@@ -353,9 +353,13 @@ final class LibraryStore {
                     Self.item(o, subtitle: L("Artist", "Künstler")) }),
             ]
             for (section, path, maxPages, container, map) in jobs {
+                var shown = 0
                 do {
                     new[section.rawValue] = try await pages(path, maxPages: maxPages, container: container, progress: { [weak self] part in
                         guard let self else { return }
+                        // big lists: redraw every ~200 rows only (a redraw per page made taps laggy while loading)
+                        if section != .playlists, part.count - shown < 200 { return }
+                        shown = part.count
                         var snapshot = self.items
                         snapshot[section.rawValue] = part      // songs etc. appear page by page
                         self.items = snapshot

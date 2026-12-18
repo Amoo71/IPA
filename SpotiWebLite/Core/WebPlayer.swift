@@ -223,6 +223,47 @@ final class WebPlayer {
 
     func reloadPage() { webView.reload() }
 
+    // MARK: Instant play of a liked song (no page change)
+
+    @ObservationIgnored private var userID: String?
+    @ObservationIgnored private var deviceID: String?
+
+    /// Starts a song right away on this web player (inside Liked Songs, so it carries on with the next one).
+    /// Falls back to opening the track page if Spotify refuses.
+    func play(track uri: String) {
+        guard uri.hasPrefix("spotify:track:") else { open(uri); return }
+        Task {
+            if await playViaAPI(uri) { return }
+            open(uri)
+        }
+    }
+
+    private func playViaAPI(_ uri: String) async -> Bool {
+        if WebSession.shared.fresh == nil { await requestToken() }
+        guard let t = WebSession.shared.fresh else { return false }
+        func call(_ m: String, _ path: String, _ body: String? = nil) async -> (Int, Data)? {
+            await pageFetch(m, "https://api.spotify.com/v1/" + path, token: t, body: body)
+        }
+        if deviceID == nil {
+            guard let (st, d) = await call("GET", "me/player/devices"), st == 200,
+                  let list = (try? JSONSerialization.jsonObject(with: d) as? [String: Any])?["devices"] as? [[String: Any]] else { return false }
+            let web = list.filter { ($0["name"] as? String ?? "").lowercased().contains("web player") }
+            deviceID = (web.first { $0["is_active"] as? Bool == true } ?? web.first)?["id"] as? String
+        }
+        guard let device = deviceID else { return false }
+        if userID == nil, let (st, d) = await call("GET", "me"), st == 200 {
+            userID = (try? JSONSerialization.jsonObject(with: d) as? [String: Any])?["id"] as? String
+        }
+        var bodies: [String] = []
+        if let u = userID { bodies.append(#"{"context_uri":"spotify:user:\#(u):collection","offset":{"uri":"\#(uri)"}}"#) }
+        bodies.append(#"{"uris":["\#(uri)"]}"#)
+        for b in bodies {
+            if let (st, _) = await call("PUT", "me/player/play?device_id=\(device)", b), st == 204 || st == 200 { return true }
+        }
+        deviceID = nil          // device may have changed (page reloaded): look again next time
+        return false
+    }
+
     /// Asks the page for its own access token when none has been seen yet (the library opened first).
     func requestToken() async {
         guard WebSession.shared.fresh == nil, webView.url?.host?.hasSuffix("spotify.com") == true else { return }
