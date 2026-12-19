@@ -475,7 +475,9 @@ final class WebPlayer {
             return
         }
         if d["open"] as? String == "player" {
-            if Appearance.shared.nativePlayer { showPlayer = true }
+            if Appearance.shared.nativePlayer, !showPlayer {
+                withAnimation(.smooth(duration: 0.3)) { showPlayer = true }
+            }
             return
         }
         if let li = d["li"] as? Bool, li != loggedIn {
@@ -618,12 +620,16 @@ final class WebPlayer {
         case .accent:
             css += " background: linear-gradient(120deg, color-mix(in srgb, \(look.accentHex) 58%, #000), color-mix(in srgb, \(look.accentGradient ? look.accent2Hex : look.accentHex) 58%, #000)) !important;"
         }
-        css += " }\n[data-lsw-mini] > * { border-radius: inherit !important; }\n"
+        css += " }\n"
         // the cover picture has its own corners (40 = round)
         let cr = look.miniCoverRadius >= 40 ? "50%" : "\(Int(look.miniCoverRadius))px"
         css += "[data-lsw-mini] img, [data-lsw-mini] [data-lsw-cover] { border-radius: \(cr) !important; overflow: hidden !important; }\n"
         if look.miniBackground != .original {
-            css += "[data-lsw-mini] > div, [data-lsw-mini] [style*=\"background\"]:not([role=\"progressbar\"]):not([data-testid*=\"progress\"]) { background: transparent !important; }\n"
+            css += "[data-lsw-mini] *:not(button):not(button *):not([role=\"progressbar\"]):not([role=\"progressbar\"] *):not([data-testid*=\"progress\"]):not([data-testid*=\"progress\"] *):not(img):not([data-lsw-cover]) { background-color: transparent !important; background-image: none !important; box-shadow: none !important; }\n"
+        }
+        if look.miniBackground == .glass {
+            css += "[data-lsw-mini] { position: relative; isolation: isolate; }\n"
+            css += "[data-lsw-mini]::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1; background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.03) 45%, rgba(255,255,255,0) 70%); box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -1px 0 rgba(255,255,255,.06); }\n"
         }
         return css
     }
@@ -1191,8 +1197,21 @@ final class WebPlayer {
     // so repeated runs never add up; 1 = Spotify's own sizes back.
     var miniTS = boot.mts || 1, miniCS = boot.mcs || 1, miniApplied = '1|1';
     window.__lswSetMini = function(ts, cs){ miniTS = ts; miniCS = cs; styleMini(q('[data-lsw-mini]')); };
+    function markCover(m){
+      var img = m.querySelector('img');
+      if (!img || img.__lswMarked) return;
+      var box = img;
+      for (var k = 0; k < 3; k++) {
+        var p = box.parentElement;
+        if (!p || p === m || Math.abs(p.offsetWidth - img.offsetWidth) > 2 || Math.abs(p.offsetHeight - img.offsetHeight) > 2) break;
+        box = p;
+      }
+      if (box !== img) box.setAttribute('data-lsw-cover', '');
+      img.__lswMarked = true;
+    }
     function styleMini(m){
       if (!m) return;
+      markCover(m);
       var key = miniTS + '|' + miniCS;
       if (key === '1|1' && miniApplied === '1|1') return;
       var els = m.querySelectorAll('span,a,p,div,h1,h2,h3,h4');
@@ -1234,6 +1253,16 @@ final class WebPlayer {
         if (!np || desktop || e.touches.length !== 1) { sy = null; return; }
         sy = e.touches[0].clientY; sx = e.touches[0].clientX; done = false;
       }, {passive: true});
+      m.addEventListener('touchend', function(e){
+        if (sy === null || done) return;
+        var t = e.changedTouches[0];
+        if (Math.abs(t.clientX - sx) > 10 || Math.abs(t.clientY - sy) > 10) return;
+        var b = e.target.closest && e.target.closest('button,[role="button"],a,input');
+        if (b && b !== m && m.contains(b) && b.getBoundingClientRect().width < m.getBoundingClientRect().width * 0.5) return;
+        m.__lswTapAt = Date.now();
+        if (e.cancelable) e.preventDefault();
+        window.webkit.messageHandlers.lsw.postMessage({open: 'player'});
+      }, {passive: false});
       m.addEventListener('touchmove', function(e){
         if (sy === null) return;
         var t = e.touches[0], dy = t.clientY - sy, dx = t.clientX - sx;
@@ -1285,6 +1314,7 @@ final class WebPlayer {
       var b = ev.target.closest('button,[role="button"],a,input');
       if (b && b !== m && m.contains(b) && b.getBoundingClientRect().width < m.getBoundingClientRect().width * 0.5) return;
       ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+      if (Date.now() - (m.__lswTapAt || 0) < 700) return;      // already opened on touchend
       window.webkit.messageHandlers.lsw.postMessage({open: 'player'});
     }, true);
 
