@@ -225,8 +225,6 @@ final class WebPlayer {
 
     // MARK: Instant play of a liked song (no page change)
 
-    @ObservationIgnored private var userID: String?
-    @ObservationIgnored private var deviceID: String?
 
     /// Starts a song right away on this web player (inside Liked Songs, so it carries on with the next one).
     /// Falls back to opening the track page if Spotify refuses.
@@ -1053,6 +1051,7 @@ final class WebPlayer {
         if (best) best.setAttribute('data-lsw-hide', '');
       }
     }
+    var checked = new WeakSet();
     function cleanUp(){
       if (!clean) return;
       cleanPath = location.pathname;
@@ -1060,6 +1059,8 @@ final class WebPlayer {
       for (var i = 0; i < links.length; i++) hide(links[i]);
       var bs = document.querySelectorAll('button,a,[role="button"]');
       for (var j = 0; j < bs.length; j++) {
+        if (checked.has(bs[j])) continue;            // each button is looked at once, not on every run
+        checked.add(bs[j]);
         if (bs[j].childElementCount > 4) continue;
         var t = (bs[j].textContent || '').trim();
         if (t.length < 30 && APP.test(t)) hide(bs[j]);
@@ -1097,9 +1098,21 @@ final class WebPlayer {
     // Footer blocks mount lazily (when scrolling down / after a page change): react to the DOM change itself
     // instead of waiting for the next poll, so they are gone before they are ever seen.
     try {
-      var cleanMO = new MutationObserver(function(){
+      // only real new blocks count: the ticking time label, the mini player and song rows changing are ignored
+      var SKIP = '[data-lsw-mini],[data-testid*="now-playing"],[data-testid="tracklist-row"],[role="progressbar"],[data-lsw-nav]';
+      var cleanMO = new MutationObserver(function(list){
         if (!clean || cleanTimer) return;
-        scheduleClean(Date.now() - cleanAt > 600 ? 90 : 350);
+        var real = false;
+        for (var i = 0; i < list.length && !real; i++) {
+          var add = list[i].addedNodes;
+          for (var k = 0; k < add.length; k++) {
+            var nd = add[k];
+            if (nd.nodeType === 1 && !(nd.closest && nd.closest(SKIP))) { real = true; break; }
+          }
+        }
+        if (!real) return;
+        var since = Date.now() - cleanAt;
+        scheduleClean(since > 1500 ? 120 : 1500 - since);
       });
       var armClean = function(){ if (document.body) cleanMO.observe(document.body, {childList: true, subtree: true}); else setTimeout(armClean, 50); };
       armClean();
