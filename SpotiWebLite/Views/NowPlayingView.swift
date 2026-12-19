@@ -6,44 +6,47 @@ import AVKit
 /// Colours and a tiny pre-blurred copy of the current cover (computed once per track).
 @MainActor
 enum Artwork {
-    struct Info { let colors: [Color]; let backdrop: UIImage }
+    struct Info: @unchecked Sendable { let colors: [Color]; let backdrop: UIImage }
     private static var cache: [URL: Info] = [:]
     static func clearCache() { cache.removeAll() }
 
     static func info(_ url: URL?) async -> Info? {
         guard let url else { return nil }
         if let c = cache[url] { return c }
-        guard let data = try? await URLSession.shared.data(from: url).0, let img = UIImage(data: data),
-              let cg = img.cgImage else { return nil }
-        // 16×16 is plenty: stretched up it is a smooth blur for free, and it gives the colours.
-        let w = 16, h = 16
-        var px = [UInt8](repeating: 0, count: w * h * 4)
-        let ok = px.withUnsafeMutableBytes { buf -> Bool in
-            guard let ctx = CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
-                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
-            ctx.interpolationQuality = .medium
-            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
-            return true
-        }
-        guard ok else { return nil }
-        func avg(rows: Range<Int>) -> Color {
-            var r = 0, g = 0, b = 0, n = 0
-            for y in rows { for x in 0..<w { let i = (y * w + x) * 4; r += Int(px[i]); g += Int(px[i + 1]); b += Int(px[i + 2]); n += 1 } }
-            let c = UIColor(red: CGFloat(r) / CGFloat(255 * n), green: CGFloat(g) / CGFloat(255 * n), blue: CGFloat(b) / CGFloat(255 * n), alpha: 1)
-            var hh: CGFloat = 0, ss: CGFloat = 0, bb: CGFloat = 0, aa: CGFloat = 0
-            c.getHue(&hh, saturation: &ss, brightness: &bb, alpha: &aa)
-            // a bit richer and darker so white text stays readable
-            return Color(hue: hh, saturation: min(1, ss * 1.15), brightness: min(0.62, bb * 0.85))
-        }
-        let top = avg(rows: 0..<(h / 2)), bottom = avg(rows: (h / 2)..<h)
-        let small = UIGraphicsImageRenderer(size: CGSize(width: 12, height: 12)).image { _ in
-            img.draw(in: CGRect(x: 0, y: 0, width: 12, height: 12))
-        }
-        let info = Info(colors: [top, bottom], backdrop: small)
-        if cache.count > 30 { cache.removeAll() }
+        // download + decode + colour maths off the main thread (opening the player used to stutter here)
+        let made: Info? = await Task.detached(priority: .userInitiated) { () -> Info? in
+            guard let data = try? await URLSession.shared.data(from: url).0, let img = UIImage(data: data),
+                  let cg = img.cgImage else { return nil }
+            // 16×16 is plenty: stretched up it is a smooth blur for free, and it gives the colours.
+            let w = 16, h = 16
+            var px = [UInt8](repeating: 0, count: w * h * 4)
+            let ok = px.withUnsafeMutableBytes { buf -> Bool in
+                guard let ctx = CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+                ctx.interpolationQuality = .medium
+                ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+                return true
+            }
+            guard ok else { return nil }
+            func avg(rows: Range<Int>) -> Color {
+                var r = 0, g = 0, b = 0, n = 0
+                for y in rows { for x in 0..<w { let i = (y * w + x) * 4; r += Int(px[i]); g += Int(px[i + 1]); b += Int(px[i + 2]); n += 1 } }
+                let c = UIColor(red: CGFloat(r) / CGFloat(255 * n), green: CGFloat(g) / CGFloat(255 * n), blue: CGFloat(b) / CGFloat(255 * n), alpha: 1)
+                var hh: CGFloat = 0, ss: CGFloat = 0, bb: CGFloat = 0, aa: CGFloat = 0
+                c.getHue(&hh, saturation: &ss, brightness: &bb, alpha: &aa)
+                // a bit richer and darker so white text stays readable
+                return Color(hue: hh, saturation: min(1, ss * 1.15), brightness: min(0.62, bb * 0.85))
+            }
+            let top = avg(rows: 0..<(h / 2)), bottom = avg(rows: (h / 2)..<h)
+            let small = UIGraphicsImageRenderer(size: CGSize(width: 12, height: 12)).image { _ in
+                img.draw(in: CGRect(x: 0, y: 0, width: 12, height: 12))
+            }
+            return Info(colors: [top, bottom], backdrop: small)
+        }.value
+        guard let made else { return nil }
         if cache.count >= 40 { cache.removeAll(keepingCapacity: true) }   // bounded: long sessions don't pile up
-        cache[url] = info
-        return info
+        cache[url] = made
+        return made
     }
 }
 

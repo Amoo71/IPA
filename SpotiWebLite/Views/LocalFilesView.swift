@@ -46,14 +46,17 @@ struct LocalFilesView: View {
             if let message { Text(message).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 10) }
 
             if mode == .songs {
+                let songs = self.songs
                 if songs.isEmpty {
                     empty(L("No own songs yet – tap + to add audio files (MP3, M4A, AAC, WAV, AIFF, FLAC, ALAC …).",
                             "Noch keine eigenen Songs – tippe auf +, um Audiodateien hinzuzufügen (MP3, M4A, AAC, WAV, AIFF, FLAC, ALAC …)."))
                 } else {
-                    ForEach(Array(songs.enumerated()), id: \.element.id) { i, t in
-                        trackRow(t, last: i == songs.count - 1) {
-                            LocalPlayer.shared.play(songs, start: i)
-                            onPlay()
+                    LazyVStack(spacing: 0) {
+                        ForEach(Array(songs.enumerated()), id: \.element.id) { i, t in
+                            trackRow(t, last: i == songs.count - 1) {
+                                LocalPlayer.shared.play(songs, start: i)
+                                onPlay()
+                            }
                         }
                     }
                 }
@@ -61,8 +64,10 @@ struct LocalFilesView: View {
                 if lib.playlists.isEmpty {
                     empty(L("No own playlists yet – tap + to create one.", "Noch keine eigenen Playlists – tippe auf +, um eine zu erstellen."))
                 } else {
-                    ForEach(Array(lib.playlists.enumerated()), id: \.element.id) { i, p in
-                        playlistRow(p, last: i == lib.playlists.count - 1)
+                    LazyVStack(spacing: 0) {
+                        ForEach(Array(lib.playlists.enumerated()), id: \.element.id) { i, p in
+                            playlistRow(p, last: i == lib.playlists.count - 1)
+                        }
                     }
                 }
             }
@@ -164,10 +169,11 @@ struct LocalRow: View {
 
 struct LocalCover: View {
     let url: URL?
+    var maxPixel: CGFloat = 240
     var body: some View {
         Group {
-            if let url, let img = UIImage(contentsOfFile: url.path) {
-                Image(uiImage: img).resizable().scaledToFill()
+            if let url, FileManager.default.fileExists(atPath: url.path) {
+                CachedImage(url: url, maxPixel: maxPixel)
             } else {
                 LinearGradient(colors: [Color.brand.opacity(0.55), .black], startPoint: .topLeading, endPoint: .bottomTrailing)
                     .overlay(Image(systemName: "music.note").foregroundStyle(.white.opacity(0.85)))
@@ -195,7 +201,7 @@ struct TrackEditor: View {
                         Spacer()
                         Group {
                             if let cover { Image(uiImage: cover).resizable().scaledToFill() }
-                            else { LocalCover(url: LocalLibrary.shared.artworkURL(track.artwork)) }
+                            else { LocalCover(url: LocalLibrary.shared.artworkURL(track.artwork), maxPixel: 600) }
                         }
                         .frame(width: 160, height: 160)
                         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))

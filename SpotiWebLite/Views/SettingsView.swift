@@ -765,20 +765,20 @@ private struct LibrarySettings: View {
                        "Mit einem Repo-Wallpaper zeigt die Bibliothek dessen Home-Teil; das Abdunkeln stellst du unter Wallpaper ein."))
             }
             Section {
-                LabeledContent(L("Spotify Web session", "Spotify-Web-Sitzung"),
-                               value: WebSession.shared.token != nil ? L("Active – no extra login", "Aktiv – kein extra Login") : L("Waiting for Spotify Web", "Wartet auf Spotify Web"))
-                LabeledContent(L("Own Spotify app", "Eigene Spotify-App"), value: account.connected ? L("Connected", "Verbunden") : L("Not needed", "Nicht nötig"))
+                LabeledContent(L("Own Spotify app", "Eigene Spotify-App"), value: account.connected ? L("Connected", "Verbunden") : L("Not connected", "Nicht verbunden"))
                 if account.canLoad {
                     Button(L("Refresh library", "Bibliothek neu laden")) { Task { await LibraryStore.shared.refresh() } }
                 }
                 if account.connected {
                     Button(L("Disconnect own app", "Eigene App trennen"), role: .destructive) { account.disconnect() }
+                } else {
+                    ConnectCard().listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 }
             } header: {
                 Text(L("Account", "Konto"))
             } footer: {
-                Text(L("The library uses your Spotify Web login – nothing else to set up. Your own developer app is only an optional fallback; its client ID stays saved.",
-                       "Die Bibliothek nutzt deinen Spotify-Web-Login – sonst nichts einzurichten. Eine eigene Entwickler-App ist nur optionaler Ersatz; deren Client-ID bleibt gespeichert."))
+                Text(L("The library loads with your own Spotify developer app (free). Its client ID and sign-in stay saved, also through updates. Spotify asks for a new sign-in every 6 months.",
+                       "Die Bibliothek lädt über deine eigene Spotify-Entwickler-App (kostenlos). Client-ID und Anmeldung bleiben gespeichert, auch über Updates. Spotify verlangt alle 6 Monate eine neue Anmeldung."))
             }
         }
         .navigationTitle(L("Library", "Bibliothek"))

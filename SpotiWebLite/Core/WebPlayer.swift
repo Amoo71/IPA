@@ -223,48 +223,9 @@ final class WebPlayer {
 
     func reloadPage() { webView.reload() }
 
-    // MARK: Instant play of a liked song (no page change)
-
-
-    /// Starts a song right away on this web player (inside Liked Songs, so it carries on with the next one).
-    /// Falls back to opening the track page if Spotify refuses.
+    /// Songs play the same way as everything else: open their page, press its play button.
     func play(track uri: String) { open(uri) }
 
-
-    /// Asks the page for its own access token when none has been seen yet (the library opened first).
-    func requestToken() async {
-        guard WebSession.shared.fresh == nil, webView.url?.host?.hasSuffix("spotify.com") == true else { return }
-        let js = """
-        try { const r = await fetch('/get_access_token?reason=transport&productType=web_player', {credentials: 'include'});
-          if (!r.ok) return null; const j = await r.json(); return j.accessToken || null; } catch (e) { return null; }
-        """
-        let out = try? await webView.callAsyncJavaScript(js, arguments: [:], in: nil, contentWorld: .page)
-        if let t = out as? String, !t.isEmpty { WebSession.shared.set(t) }
-    }
-
-    /// Runs one API request inside the Spotify page (its origin, its cookies) – the same way the web
-    /// player itself talks to api.spotify.com. nil if the page isn't there to do it.
-    func pageFetch(_ method: String, _ url: String, token: String, body: String?) async -> (Int, Data)? {
-        guard webView.url?.host?.hasSuffix("spotify.com") == true else { return nil }
-        let js = """
-        try {
-          let r = null;
-          for (let n = 0; n < 7; n++) {
-            r = await fetch(url, {method: method, headers: Object.assign({'Authorization': 'Bearer ' + token, 'Accept': 'application/json'},
-              body ? {'Content-Type': 'application/json'} : {}), body: body || undefined});
-            if (r.status !== 429) break;
-            const wait = Math.min(parseFloat(r.headers.get('retry-after')) || (2 + n * 2), 12);
-            await new Promise(function(res){ setTimeout(res, wait * 1000 + 200); });
-          }
-          return JSON.stringify({s: r.status, b: await r.text()});
-        } catch (e) { return null; }
-        """
-        let args: [String: Any] = ["url": url, "method": method, "token": token, "body": body ?? NSNull()]
-        guard let out = try? await webView.callAsyncJavaScript(js, arguments: args, in: nil, contentWorld: .page),
-              let text = out as? String, let d = text.data(using: .utf8),
-              let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let st = o["s"] as? Int else { return nil }
-        return (st, Data(((o["b"] as? String) ?? "").utf8))
-    }
 
     static func isAppPromo(_ i: NavItem) -> Bool {
         i.href.hasPrefix("ext:") || i.href.lowercased().contains("download")
@@ -788,6 +749,7 @@ final class WebPlayer {
     function hrefOf(e, i){
       var h = e.getAttribute('href') || '';
       if (/^https?:/i.test(h)) { try { var u = new URL(h); h = u.hostname === location.hostname ? u.pathname : 'ext:' + h; } catch(x){} }
+      if (h.charAt(0) === '/') h = normPath(h);
       return h || ('#' + i);
     }
     function isBottomBar(n){
@@ -881,6 +843,8 @@ final class WebPlayer {
     // Play as soon as the NEW page is there: its heading changes (or new play buttons appear).
     // Reacts to page changes directly instead of waiting a fixed time.
     function heading(){ var h = q('main h1') || q('h1'); return h ? (h.textContent || '').trim() : ''; }
+    function normPath(p){ return (p || '').replace(/^\/intl-[a-z]{2}(-[a-z]{2,4})?(?=\/)/i, '').replace(/\/+$/, '') || '/'; }
+    function atPath(p){ return normPath(location.pathname) === normPath(p); }
     var autoplayCancel = null;                    // only the newest tap may play (older ones stop at once)
     function tryAutoplay(path, oldHead, oldButtons){
       if (autoplayCancel) autoplayCancel();
@@ -892,21 +856,23 @@ final class WebPlayer {
         var age = Date.now() - started;
         if (age > 7000) {                           // router didn't react → real page load, then play
           finish();
-          if (location.pathname !== path) {
-            try { sessionStorage.setItem('lsw.autoplay', path); } catch(e){}
+          if (!atPath(path)) {
+            try { sessionStorage.setItem('lsw.autoplay', normPath(path)); } catch(e){}
             location.assign(path);
           }
           return;
         }
-        if (location.pathname !== path) return;
+        if (!atPath(path)) return;
         var fresh = heading() !== oldHead;
-        var scope = q('main') || document, cands = scope.querySelectorAll('[data-testid="play-button"],button[aria-label]');
+        // the page's big play button first; only without it the (many) labelled buttons
+        var scope = q('main') || document, cands = scope.querySelectorAll('[data-testid="play-button"]');
+        if (!cands.length) cands = scope.querySelectorAll('button[aria-label]');
         for (var i = 0; i < cands.length; i++) {
           var b = cands[i], lab = (b.getAttribute('aria-label') || '').toLowerCase(), tid = b.getAttribute('data-testid') || '';
           if (b.closest('[data-lsw-nav],[data-lsw-mini],[data-testid*="now-playing"],footer,aside')) continue;
           if (tid !== 'play-button' && !/^(play|abspielen|wiedergabe|wiedergeben)\b/.test(lab)) continue;
           // old page's button: only once the new page is clearly there (heading changed or a moment passed)
-          if (oldButtons.indexOf(b) >= 0 && !fresh && age < 1200) continue;
+          if (oldButtons.has(b) && !fresh && age < 1200) continue;
           var r = b.getBoundingClientRect();
           if (r.width < 20 || r.height < 20 || r.bottom < 0 || r.top > window.innerHeight) continue;
           finish();
@@ -922,15 +888,17 @@ final class WebPlayer {
       (function poll(){ if (done) return; attempt(); if (!done) setTimeout(poll, 250); })();
     }
     window.__lswOpen = function(path, autoplay){
-      var oldHead = heading(), oldButtons = Array.prototype.slice.call(document.querySelectorAll('[data-testid="play-button"],button[aria-label]'));
-      if (location.pathname !== path) { history.pushState({}, '', path); window.dispatchEvent(new PopStateEvent('popstate', {state: {}})); }
+      var oldHead = heading(), oldButtons = new Set(document.querySelectorAll('[data-testid="play-button"]'));
+      var same = atPath(path);
+      if (!same) { history.pushState({}, '', path); window.dispatchEvent(new PopStateEvent('popstate', {state: {}})); }
       fast = 8;
-      if (autoplay) tryAutoplay(path, location.pathname === path && oldHead ? oldHead + ' ' : oldHead, oldButtons);
+      if (autoplay) tryAutoplay(path, same && oldHead ? oldHead + ' ' : oldHead, oldButtons);
     };
     try {
-      if (sessionStorage.getItem('lsw.autoplay') === location.pathname) {
+      var want = sessionStorage.getItem('lsw.autoplay');
+      if (want && atPath(want)) {
         sessionStorage.removeItem('lsw.autoplay');
-        window.addEventListener('load', function(){ tryAutoplay(location.pathname, '', []); });
+        window.addEventListener('load', function(){ tryAutoplay(location.pathname, '', new Set()); });
       }
     } catch(e){}
 
@@ -1147,7 +1115,7 @@ final class WebPlayer {
       else if (media && isFinite(media.duration) && media.duration > 0) { d = media.duration*1000; p = media.currentTime*1000; }
       else { d = t2ms(tx('[data-testid="playback-duration"]')); p = t2ms(tx('[data-testid="playback-position"]')); }
       return {t: title, a: artist, al: (m && m.album) || '', art: art, pl: pl, p: Math.round(p), d: Math.round(d),
-              li: !q('[data-testid="login-button"]'), path: location.pathname};
+              li: !q('[data-testid="login-button"]'), path: normPath(location.pathname)};
     }
     // --- Our bar needs a bit more room than Spotify's bar: grow that (invisible) bar, lift the mini player if needed ---
     function applyBand(){

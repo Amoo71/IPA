@@ -19,12 +19,15 @@ final class ImageCache {
 
     init() { mem.totalCostLimit = 60 << 20 }
 
-    func cached(_ url: URL) -> UIImage? { mem.object(forKey: url.absoluteString as NSString) }
+    /// Same picture at different sizes (list row vs. big player) is cached per size.
+    private func key(_ url: URL, _ maxPixel: CGFloat) -> String { url.absoluteString + "@" + String(Int(maxPixel)) }
+
+    func cached(_ url: URL, maxPixel: CGFloat = 360) -> UIImage? { mem.object(forKey: key(url, maxPixel) as NSString) }
 
     func load(_ url: URL, maxPixel: CGFloat = 360) async -> UIImage? {
-        let key = url.absoluteString
-        if let i = mem.object(forKey: key as NSString) { return i }
-        if let t = inflight[key] { return await t.value }
+        let k = key(url, maxPixel)
+        if let i = mem.object(forKey: k as NSString) { return i }
+        if let t = inflight[k] { return await t.value }
         let s = session
         let t = Task.detached(priority: .userInitiated) { () -> UIImage? in
             guard let (data, _) = try? await s.data(from: url) else { return nil }
@@ -34,10 +37,10 @@ final class ImageCache {
                   let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else { return nil }
             return UIImage(cgImage: cg)
         }
-        inflight[key] = t
+        inflight[k] = t
         let img = await t.value
-        inflight[key] = nil
-        if let img { mem.setObject(img, forKey: key as NSString, cost: Int(img.size.width * img.size.height * 4)) }
+        inflight[k] = nil
+        if let img { mem.setObject(img, forKey: k as NSString, cost: Int(img.size.width * img.size.height * 4)) }
         return img
     }
 }
@@ -48,6 +51,13 @@ struct CachedImage: View {
     var maxPixel: CGFloat = 360
     @State private var image: UIImage?
 
+    init(url: URL, maxPixel: CGFloat = 360) {
+        self.url = url
+        self.maxPixel = maxPixel
+        // already loaded once → shown in the very first frame (no grey flash while scrolling back)
+        _image = State(initialValue: MainActor.assumeIsolated { ImageCache.shared.cached(url, maxPixel: maxPixel) })
+    }
+
     var body: some View {
         Group {
             if let image {
@@ -57,8 +67,9 @@ struct CachedImage: View {
             }
         }
         .task(id: url) {
-            if let c = ImageCache.shared.cached(url) { image = c; return }
-            image = await ImageCache.shared.load(url, maxPixel: maxPixel)
+            if let c = ImageCache.shared.cached(url, maxPixel: maxPixel) { if image !== c { image = c }; return }
+            let loaded = await ImageCache.shared.load(url, maxPixel: maxPixel)
+            if !Task.isCancelled { image = loaded }
         }
     }
 }

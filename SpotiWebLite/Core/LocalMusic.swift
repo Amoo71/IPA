@@ -68,7 +68,10 @@ final class LocalLibrary {
             let ext = src.pathExtension.isEmpty ? "m4a" : src.pathExtension.lowercased()
             let file = "\(id).\(ext)"
             let dest = dir.appendingPathComponent(file)
-            do { try FileManager.default.copyItem(at: src, to: dest) } catch { failed.append(src.lastPathComponent); continue }
+            let copied = await Task.detached(priority: .userInitiated) { () -> Bool in
+                (try? FileManager.default.copyItem(at: src, to: dest)) != nil
+            }.value
+            guard copied else { failed.append(src.lastPathComponent); continue }
 
             let asset = AVURLAsset(url: dest)
             let playable = (try? await asset.load(.isPlayable)) ?? false
@@ -206,6 +209,7 @@ final class LocalPlayer {
     @ObservationIgnored private let player = AVPlayer()
     @ObservationIgnored private var timeObserver: Any?
     @ObservationIgnored private var endObserver: NSObjectProtocol?
+    @ObservationIgnored private var startedAt = Date.distantPast
 
     private init() {
         player.automaticallyWaitsToMinimizeStalling = false
@@ -229,6 +233,7 @@ final class LocalPlayer {
         index = max(0, min(start, tracks.count - 1))
         if shuffle { shuffleQueue(keepCurrent: true) }
         active = true
+        startedAt = Date()
         WebPlayer.shared.command("pause")
         try? AVAudioSession.sharedInstance().setActive(true)
         load()
@@ -236,7 +241,7 @@ final class LocalPlayer {
 
     /// Spotify started playing again → step aside.
     func yield() {
-        guard active else { return }
+        guard active, Date().timeIntervalSince(startedAt) > 2.5 else { return }
         player.pause()
         active = false
         state = nil
@@ -244,10 +249,10 @@ final class LocalPlayer {
 
     func command(_ c: String, _ arg: Int = 0) {
         switch c {
-        case "play": WebPlayer.shared.command("pause"); player.play()
+        case "play": startedAt = Date(); WebPlayer.shared.command("pause"); player.play()
         case "pause": player.pause()
         case "toggle":
-            if player.timeControlStatus == .paused { WebPlayer.shared.command("pause"); player.play() } else { player.pause() }
+            if player.timeControlStatus == .paused { startedAt = Date(); WebPlayer.shared.command("pause"); player.play() } else { player.pause() }
         case "next": step(+1, user: true)
         case "prev":
             if CMTimeGetSeconds(player.currentTime()) > 3 { player.seek(to: .zero) } else { step(-1, user: true) }

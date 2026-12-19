@@ -52,7 +52,6 @@ final class SpotifyAccount {
     @ObservationIgnored private var expiry = Date.distantPast
     @ObservationIgnored private let anchor = AnchorProvider()
     @ObservationIgnored private var session: ASWebAuthenticationSession?
-    @ObservationIgnored private var usedWeb = false
     @ObservationIgnored private var refreshing: Task<Void, Error>?
 
     /// Client ID + sign-in kept in a file in Documents too: it survives updates and reinstalls even where
@@ -97,9 +96,8 @@ final class SpotifyAccount {
         connected = Keychain.get("sp.refresh") != nil && !clientID.isEmpty
     }
 
-    /// Library can load: own developer app connected, or Spotify Web is logged in.
+    /// Library loads only with the user's own developer app.
     var canLoad: Bool { connected }
-    var viaWeb: Bool { false }
 
     func connect() async {
         let id = clientID.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -158,12 +156,9 @@ final class SpotifyAccount {
     }
 
 
-    func invalidate() {
-        accessToken = nil
-        if usedWeb { WebSession.shared.invalidate() }
-    }
+    func invalidate() { accessToken = nil }
 
-    /// Token of the user's own developer app only (the optional backup path).
+    /// Access token of the user's own developer app (refreshed once at a time).
     func ownToken() async throws -> String {
         guard connected else { throw LibraryError.notConnected }
         if let t = accessToken, Date() < expiry { return t }
@@ -216,9 +211,10 @@ extension LibrarySection {
 }
 
 enum LibraryError: LocalizedError {
-    case notConnected, message(String)
+    case notConnected, quota, message(String)
     var errorDescription: String? {
         switch self {
+        case .quota: return L("Spotify's request limit for your developer app is used up for now. Your saved library stays – try again later.", "Das Anfrage-Limit deiner Spotify-Entwickler-App ist gerade aufgebraucht. Die gespeicherte Bibliothek bleibt – später nochmal versuchen.")
         case .notConnected: return L("Not connected to Spotify.", "Nicht mit Spotify verbunden.")
         case .message(let m): return m
         }
@@ -296,6 +292,7 @@ final class LibraryStore {
     private(set) var loading = false
     private(set) var updated: Date?
     var error: String?
+    @ObservationIgnored private var totals: [String: Int] = [:]
 
     @ObservationIgnored private let file: URL = {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("library.json")
@@ -304,12 +301,14 @@ final class LibraryStore {
     private struct Cache: Codable {
         var items: [String: [LibraryItem]]
         var updated: Date
+        var totals: [String: Int]?
     }
 
     private init() {
         if let d = try? Data(contentsOf: file), let c = try? JSONDecoder().decode(Cache.self, from: d) {
             items = c.items
             updated = c.updated
+            totals = c.totals ?? [:]
         }
     }
 
@@ -321,10 +320,9 @@ final class LibraryStore {
     }
 
     private func saveCache() {
-        if let d = try? JSONEncoder().encode(Cache(items: items, updated: updated ?? Date())) { try? d.write(to: file, options: .atomic) }
+        if let d = try? JSONEncoder().encode(Cache(items: items, updated: updated ?? Date(), totals: totals)) { try? d.write(to: file, options: .atomic) }
     }
 
-    /// Loads only if there is no cache yet or it is older than an hour.
     @ObservationIgnored private var job: Task<Void, Never>?
     /// Starts loading if needed; runs on its own, so switching tabs never cancels it.
     func kick() {
@@ -349,7 +347,6 @@ final class LibraryStore {
         // own Spotify app (dev key); the web login only if no key is set
         do {
             // one after another (Spotify throttles parallel bursts); each section shows up as soon as it is done
-            var new = items
             var failure: Error?
             let jobs: [(LibrarySection, String, Int, String?, (([String: Any]) -> LibraryItem?))] = [
                 (.playlists, "me/playlists?limit=50", 40, nil, { o in
@@ -364,7 +361,9 @@ final class LibraryStore {
             for (section, path, maxPages, container, map) in jobs {
                 var shown = 0
                 do {
-                    new[section.rawValue] = try await pages(path, maxPages: maxPages, container: container, progress: { [weak self] part in
+                    let (list, total) = try await pages(path, maxPages: maxPages, container: container,
+                                                        cached: self.items[section.rawValue] ?? [], cachedTotal: totals[section.rawValue],
+                                                        progress: { [weak self] part in
                         guard let self else { return }
                         // already shown from the cache: keep it, swap in the fresh list only when complete
                         if !(self.items[section.rawValue]?.isEmpty ?? true) { return }
@@ -375,7 +374,8 @@ final class LibraryStore {
                         snapshot[section.rawValue] = part      // songs etc. appear page by page
                         self.items = snapshot
                     }, map: map)
-                    items = new
+                    items[section.rawValue] = list
+                    if let total { totals[section.rawValue] = total }
                     updated = Date()
                     saveCache()
                 } catch {
@@ -435,32 +435,41 @@ final class LibraryStore {
         }
     }
 
-    /// Web login first (called from inside the Spotify page, exactly like the web player does it),
-    /// the user's own developer app only as a backup. Returns the status and body.
+    /// One request with the user's own developer app. Returns the status and body.
     private func call(_ method: String, _ url: URL, body: [String: Any]? = nil) async throws -> (Int, Data) {
         let bodyText = try body.map { String(decoding: try JSONSerialization.data(withJSONObject: $0), as: UTF8.self) }
         var ownError: Error?
         var ownStatus = 0
         if SpotifyAccount.shared.connected {
             do {
-                var req = URLRequest(url: url)
-                req.httpMethod = method
-                req.setValue("Bearer \(try await SpotifyAccount.shared.ownToken())", forHTTPHeaderField: "Authorization")
-                if let bodyText {
-                    req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                    req.httpBody = Data(bodyText.utf8)
-                }
+                var renewed = false
                 for attempt in 0..<4 {
+                    var req = URLRequest(url: url)
+                    req.httpMethod = method
+                    req.timeoutInterval = 20
+                    req.setValue("Bearer \(try await SpotifyAccount.shared.ownToken())", forHTTPHeaderField: "Authorization")
+                    if let bodyText {
+                        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                        req.httpBody = Data(bodyText.utf8)
+                    }
                     let (data, resp) = try await URLSession.shared.data(for: req)
                     let http = resp as? HTTPURLResponse
                     ownStatus = http?.statusCode ?? 0
-                    if ownStatus == 429, attempt < 3 {         // throttled: wait as long as Spotify says
-                        let wait = min(Double(http?.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 1.5, 6)
-                        try await Task.sleep(nanoseconds: UInt64((wait + 0.2) * 1_000_000_000))
+                    if ownStatus == 429 {
+                        // quota used up (since 07/2026 Spotify says so in the body): retrying only burns more
+                        if String(decoding: data, as: UTF8.self).contains("QUOTA_EXCEEDED") { throw LibraryError.quota }
+                        if attempt < 3 {                        // short throttle: wait as long as Spotify says
+                            let wait = min(Double(http?.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 1.5, 6)
+                            try await Task.sleep(nanoseconds: UInt64((wait + 0.2) * 1_000_000_000))
+                            continue
+                        }
+                    }
+                    if ownStatus == 401, !renewed {             // access token died early: fetch a new one once
+                        renewed = true
+                        SpotifyAccount.shared.invalidate()
                         continue
                     }
-                    if ownStatus != 401 && ownStatus != 403 { return (ownStatus, data) }
-                    break
+                    return (ownStatus, data)
                 }
             } catch { ownError = error }
         }
@@ -487,9 +496,13 @@ final class LibraryStore {
         if status == 429 {
             throw LibraryError.message(L("Spotify is slowing down requests right now. Pull to refresh in a minute.", "Spotify bremst gerade die Anfragen. In einer Minute neu laden."))
         }
-        if status == 401 || status == 403 {
-            throw LibraryError.message(L("Spotify Web didn't hand over the library yet. Open Spotify once, wait a moment, then pull to refresh.",
-                                         "Spotify Web hat die Bibliothek noch nicht freigegeben. Öffne Spotify kurz, warte einen Moment und lade dann neu."))
+        if status == 401 {
+            throw LibraryError.message(L("Spotify didn't accept the sign-in. Connect your Spotify app again.",
+                                         "Spotify hat die Anmeldung nicht akzeptiert. Verbinde deine Spotify-App neu."))
+        }
+        if status == 403 {
+            throw LibraryError.message(L("Spotify blocked your developer app: add your account under “User Management” in the Spotify dashboard.",
+                                         "Spotify blockt deine Entwickler-App: trag deinen Account im Spotify-Dashboard unter „User Management“ ein."))
         }
         guard status == 200, let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             throw LibraryError.message(L("Spotify error \(status).", "Spotify-Fehler \(status)."))
@@ -497,21 +510,29 @@ final class LibraryStore {
         return json
     }
 
-    private func pages(_ path: String, maxPages: Int, container: String? = nil, progress: (([LibraryItem]) -> Void)? = nil,
-                       map: ([String: Any]) -> LibraryItem?) async throws -> [LibraryItem] {
+    private func pages(_ path: String, maxPages: Int, container: String? = nil, cached: [LibraryItem] = [], cachedTotal: Int? = nil,
+                       progress: (([LibraryItem]) -> Void)? = nil,
+                       map: ([String: Any]) -> LibraryItem?) async throws -> ([LibraryItem], Int?) {
         var next = URL(string: "https://api.spotify.com/v1/" + path)
         var out: [LibraryItem] = []
+        var total: Int?
         var n = 0
         while let url = next, n < maxPages {
             var page = try await get(url)
             if let container, let inner = page[container] as? [String: Any] { page = inner }
             out += (page["items"] as? [[String: Any]] ?? []).compactMap(map)
+            // same count and same newest entries as the saved copy → nothing changed, skip the other pages
+            if n == 0 { total = (page["total"] as? NSNumber)?.intValue }
+            if n == 0, !cached.isEmpty, let total, total == (cachedTotal ?? cached.count),
+               out.count <= cached.count,
+               zip(out, cached).allSatisfy({ $0.id == $1.id && $0.name == $1.name && $0.image == $1.image }) {
+                return (cached, total)
+            }
             progress?(out)
             next = (page["next"] as? String).flatMap(URL.init(string:))
             n += 1
-
         }
-        return out
+        return (out, total)
     }
 
     private nonisolated static func item(_ o: [String: Any], subtitle: String, imageFrom: [String: Any]? = nil) -> LibraryItem? {

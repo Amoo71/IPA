@@ -659,7 +659,8 @@ final class Appearance {
     var webSignature: String {
         "\(desktopMode)|\(desktopZoom)|\(mobileZoom)|\(webTheme.rawValue)|\(useAccent)|\(accentHex)|\(accent2Hex)|\(cleanPage)|\(nav.rawValue)|\(nativePlayer)|"
             + "\(miniCustom)|\(miniRadius)|\(miniScale)|\(miniInset)|\(miniBackground.rawValue)|\(miniShadow)|\(miniCoverRadius)|\(miniCoverScale)|\(miniTextScale)|\(glassMaterial.rawValue)|\(glassTint)|\(glassTintSource.rawValue)|\(glassTintHex)|"
-            + "\(sepOn)|\(sepSpotify)|\(sepThickness)|\(sepColorHex)|\(sepOpacity)|\(sepInset)|\(sepStyle.rawValue)|\(listSpacing)|\(listSpacingSpotify)"
+            + "\(sepOn)|\(sepSpotify)|\(sepThickness)|\(sepColorHex)|\(sepOpacity)|\(sepInset)|\(sepStyle.rawValue)|\(listSpacing)|\(listSpacingSpotify)|"
+            + "\(glassRim)|\(glassRimWidth)|\(accentGradient)"     // used by the mini player's glass/accent look too
     }
 
     /// One or two accent colours (for gradients).

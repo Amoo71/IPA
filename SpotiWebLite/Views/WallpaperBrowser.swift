@@ -267,7 +267,7 @@ private struct WallpaperDetail: View {
 @ViewBuilder
 private func thumb(_ url: URL?) -> some View {
     if let url {
-        AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { Color.white.opacity(0.08) }
+        CachedImage(url: url, maxPixel: 300)
     } else {
         Color.white.opacity(0.08).overlay(Image(systemName: "photo").foregroundStyle(.secondary))
     }

@@ -109,23 +109,29 @@ final class Updater {
                           "Schließe LiveContainer komplett und öffne SpotiWebLite wieder."))
     }
 
+    /// Reads the download off the main thread (byte by byte on the main actor froze the UI),
+    /// progress is reported every 256 KB.
     private func download(_ url: URL) async throws -> Data {
-        let (bytes, resp) = try await URLSession.shared.bytes(from: url)
-        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-        let total = max(resp.expectedContentLength, 1)
-        var data = Data()
-        data.reserveCapacity(Int(max(resp.expectedContentLength, 0)))
-        var chunk = [UInt8]()
-        chunk.reserveCapacity(64 * 1024)
-        for try await b in bytes {
-            chunk.append(b)
-            if chunk.count == 64 * 1024 {
-                data.append(contentsOf: chunk)
-                chunk.removeAll(keepingCapacity: true)
-                phase = .downloading(min(0.99, Double(data.count) / Double(total)))
+        let report: @Sendable (Double) -> Void = { p in Task { @MainActor in Updater.shared.phase = .downloading(p) } }
+        let data = try await Task.detached(priority: .userInitiated) { () -> Data in
+            let (bytes, resp) = try await URLSession.shared.bytes(from: url)
+            guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+            let total = max(resp.expectedContentLength, 1)
+            var data = Data()
+            data.reserveCapacity(Int(max(resp.expectedContentLength, 0)))
+            var chunk = [UInt8]()
+            chunk.reserveCapacity(256 * 1024)
+            for try await b in bytes {
+                chunk.append(b)
+                if chunk.count == 256 * 1024 {
+                    data.append(contentsOf: chunk)
+                    chunk.removeAll(keepingCapacity: true)
+                    report(min(0.99, Double(data.count) / Double(total)))
+                }
             }
-        }
-        data.append(contentsOf: chunk)
+            data.append(contentsOf: chunk)
+            return data
+        }.value
         phase = .downloading(1)
         return data
     }
@@ -320,7 +326,7 @@ final class SleepTimer {
         task = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(minutes) * 60 * 1_000_000_000)
             guard !Task.isCancelled else { return }
-            WebPlayer.shared.command("pause")
+            Playback.command("pause")              // Spotify or an own file, whichever plays
             self?.endDate = nil
         }
     }
