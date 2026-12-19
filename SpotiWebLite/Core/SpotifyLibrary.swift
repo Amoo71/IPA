@@ -53,6 +53,7 @@ final class SpotifyAccount {
     @ObservationIgnored private let anchor = AnchorProvider()
     @ObservationIgnored private var session: ASWebAuthenticationSession?
     @ObservationIgnored private var usedWeb = false
+    @ObservationIgnored private var refreshing: Task<Void, Error>?
 
     /// Client ID + sign-in kept in a file in Documents too: it survives updates and reinstalls even where
     /// the Keychain / UserDefaults of the sideload container are wiped.
@@ -156,25 +157,6 @@ final class SpotifyAccount {
         connected = false
     }
 
-    func token() async throws -> String {
-        usedWeb = false
-        if connected {
-            if let t = accessToken, Date() < expiry { return t }
-            if let refresh = Keychain.get("sp.refresh") {
-                do {
-                    try await tokenRequest(["grant_type": "refresh_token", "refresh_token": refresh, "client_id": clientID])
-                    if let t = accessToken { return t }
-                } catch {
-                    if WebSession.shared.fresh == nil { throw error }
-                }
-            } else {
-                connected = false
-            }
-        }
-        // no own app (or it failed): the login of Spotify Web
-        if let t = WebSession.shared.fresh { usedWeb = true; return t }
-        throw LibraryError.notConnected
-    }
 
     func invalidate() {
         accessToken = nil
@@ -185,8 +167,14 @@ final class SpotifyAccount {
     func ownToken() async throws -> String {
         guard connected else { throw LibraryError.notConnected }
         if let t = accessToken, Date() < expiry { return t }
-        guard let refresh = Keychain.get("sp.refresh") else { connected = false; throw LibraryError.notConnected }
-        try await tokenRequest(["grant_type": "refresh_token", "refresh_token": refresh, "client_id": clientID])
+        if let running = refreshing { try await running.value }
+        else {
+            guard let refresh = Keychain.get("sp.refresh") else { connected = false; throw LibraryError.notConnected }
+            let job = Task { try await self.tokenRequest(["grant_type": "refresh_token", "refresh_token": refresh, "client_id": self.clientID]) }
+            refreshing = job
+            defer { refreshing = nil }
+            try await job.value
+        }
         if let t = accessToken { return t }
         throw LibraryError.notConnected
     }
@@ -202,7 +190,11 @@ final class SpotifyAccount {
         let (data, resp) = try await URLSession.shared.data(for: req)
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         guard (resp as? HTTPURLResponse)?.statusCode == 200, let access = json["access_token"] as? String else {
-            if form["grant_type"] == "refresh_token" { disconnect() }
+            let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            if form["grant_type"] == "refresh_token", status == 400 || status == 401, (json["error"] as? String) == "invalid_grant" {
+                disconnect()        // expired/revoked → the key screen shows again for a new sign-in
+                throw LibraryError.message(L("Spotify sign-in expired – connect again (takes a second).", "Spotify-Anmeldung abgelaufen – bitte kurz neu verbinden."))
+            }
             let msg = (json["error_description"] as? String) ?? (json["error"] as? String) ?? L("Sign-in failed.", "Anmeldung fehlgeschlagen.")
             throw LibraryError.message(msg)
         }
@@ -214,6 +206,12 @@ final class SpotifyAccount {
     private static func randomVerifier() -> String {
         let chars = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
         return String((0..<64).map { _ in chars.randomElement()! })
+    }
+}
+
+extension LibrarySection {
+    var uriType: String {
+        switch self { case .playlists: return "playlist"; case .songs: return "track"; case .albums: return "album"; case .artists: return "artist"; case .files: return "" }
     }
 }
 
@@ -421,14 +419,10 @@ final class LibraryStore {
 
     /// Playlists: unfollow (Spotify's "delete"). Songs/albums: remove from library. Artists: unfollow.
     func remove(_ item: LibraryItem, from section: LibrarySection) async throws {
-        let id = Self.spotifyID(item)
-        switch section {
-        case .playlists: _ = try await send("DELETE", "playlists/\(id)/followers")
-        case .songs: _ = try await send("DELETE", "me/tracks?ids=\(id)")
-        case .albums: _ = try await send("DELETE", "me/albums?ids=\(id)")
-        case .artists: _ = try await send("DELETE", "me/following?type=artist&ids=\(id)")
-        case .files: return
-        }
+        guard section != .files else { return }
+        // Spotify removed the per-type endpoints in 2026: one generic library endpoint takes the URI
+        let uri = item.uri.hasPrefix("spotify:") ? item.uri : "spotify:\(section.uriType):\(Self.spotifyID(item))"
+        _ = try await send("DELETE", "me/library?uris=\(uri)")
         replace(item, in: section) { _ in nil }
     }
 
