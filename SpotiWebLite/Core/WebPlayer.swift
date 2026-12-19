@@ -10,12 +10,6 @@ import SwiftUI
 /// navigation with a native glass bar, runs the user's add-ons, and mirrors now-playing
 /// to the lock screen.
 @MainActor
-/// First one to settle wins (API start vs. timeout).
-@MainActor final class PlayGate {
-    private var done = false
-    func settle() -> Bool { if done { return false }; done = true; return true }
-}
-
 @Observable
 final class WebPlayer {
     static let shared = WebPlayer()
@@ -1498,3 +1492,10 @@ private final class WebDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, W
         return nil
     }
 }
+
+/// First one to settle wins (API start vs. timeout).
+@MainActor final class PlayGate {
+    private var done = false
+    func settle() -> Bool { if done { return false }; done = true; return true }
+}
+

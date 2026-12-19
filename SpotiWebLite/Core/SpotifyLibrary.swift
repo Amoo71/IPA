@@ -328,7 +328,8 @@ final class LibraryStore {
 
     /// Loads only if there is no cache yet or it is older than an hour.
     func loadIfNeeded() async {
-        if let updated, error == nil, Date().timeIntervalSince(updated) < 3600, !items.isEmpty { return }
+        // cached library shows right away; a fresh copy loads quietly in the background (at most every 10 min)
+        if let updated, error == nil, Date().timeIntervalSince(updated) < 600, !items.isEmpty { return }
         await refresh()
     }
 
@@ -357,6 +358,8 @@ final class LibraryStore {
                 do {
                     new[section.rawValue] = try await pages(path, maxPages: maxPages, container: container, progress: { [weak self] part in
                         guard let self else { return }
+                        // already shown from the cache: keep it, swap in the fresh list only when complete
+                        if !(self.items[section.rawValue]?.isEmpty ?? true) { return }
                         // big lists: redraw every ~200 rows only (a redraw per page made taps laggy while loading)
                         if section != .playlists, part.count - shown < 200 { return }
                         shown = part.count
