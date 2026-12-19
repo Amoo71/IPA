@@ -13,7 +13,7 @@ struct LibraryPanel: View {
     // header (title, tabs, search) slides away while scrolling down and comes back on the first scroll up
     @State private var headerShown = true
     @State private var headerHeight: CGFloat = 170
-    @State private var lastOffset: CGFloat = 0
+    @State private var scroll = ScrollTrack()          // not observed: scrolling alone never redraws the list
     // long-press actions
     @State private var renaming: LibraryItem?
     @State private var renameText = ""
@@ -149,16 +149,16 @@ struct LibraryPanel: View {
 
     private func scrolled(_ minY: CGFloat) {
         let offset = -minY
-        let delta = offset - lastOffset
+        let delta = offset - scroll.last
         if offset < 30 {
             if !headerShown { headerShown = true }
-            lastOffset = offset
+            scroll.last = offset
         } else if delta > 8 {
             if headerShown && offset > headerHeight { headerShown = false }
-            lastOffset = offset
+            scroll.last = offset
         } else if delta < -8 {
             if !headerShown { headerShown = true }       // first scroll up: search is back
-            lastOffset = offset
+            scroll.last = offset
         }
     }
 
@@ -192,6 +192,9 @@ struct LibraryPanel: View {
     @ViewBuilder
     private var spotifyList: some View {
         let look = Appearance.shared
+        let items = self.items
+        let lastID = items.last?.id
+        let pins = Set(section == .playlists ? store.pinned : [])
         if look.libLayout == .grid && section != .songs {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 104 * look.listScale), spacing: 12 + look.listSpacing)],
                       spacing: 14 + look.listSpacing) {
@@ -211,8 +214,8 @@ struct LibraryPanel: View {
                 }
                 ForEach(items) { item in
                     row(title: item.name, subtitle: item.subtitle, image: item.image, round: section == .artists,
-                        pinned: section == .playlists && store.pinned.contains(item.id),
-                        last: item.id == items.last?.id) {
+                        pinned: pins.contains(item.id),
+                        last: item.id == lastID) {
                         if section == .songs { WebPlayer.shared.play(track: item.uri) } else { WebPlayer.shared.open(item.uri) }
                         onPlay()
                     }
@@ -414,6 +417,8 @@ struct ConnectCard: View {
         .glass(RoundedRectangle(cornerRadius: 28, style: .continuous), surface: .library)
     }
 }
+
+private final class ScrollTrack { var last: CGFloat = 0 }
 
 private struct HeaderHeightKey: PreferenceKey {
     static var defaultValue: CGFloat = 170

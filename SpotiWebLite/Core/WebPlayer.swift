@@ -10,6 +10,12 @@ import SwiftUI
 /// navigation with a native glass bar, runs the user's add-ons, and mirrors now-playing
 /// to the lock screen.
 @MainActor
+/// First one to settle wins (API start vs. timeout).
+@MainActor final class PlayGate {
+    private var done = false
+    func settle() -> Bool { if done { return false }; done = true; return true }
+}
+
 @Observable
 final class WebPlayer {
     static let shared = WebPlayer()
@@ -232,14 +238,19 @@ final class WebPlayer {
     /// Falls back to opening the track page if Spotify refuses.
     func play(track uri: String) {
         guard uri.hasPrefix("spotify:track:") else { open(uri); return }
-        Task {
-            if await playViaAPI(uri) { return }
-            open(uri)
+        // instant start via the API; if that takes too long or fails, open the track page instead
+        let gate = PlayGate()
+        Task { @MainActor in
+            let ok = await playViaAPI(uri)
+            if gate.settle(), !ok { open(uri) }
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_800_000_000)
+            if gate.settle() { open(uri) }
         }
     }
 
     private func playViaAPI(_ uri: String) async -> Bool {
-        if WebSession.shared.fresh == nil { await requestToken() }
         guard let t = WebSession.shared.fresh else { return false }
         func call(_ m: String, _ path: String, _ body: String? = nil) async -> (Int, Data)? {
             await pageFetch(m, "https://api.spotify.com/v1/" + path, token: t, body: body)
