@@ -230,44 +230,8 @@ final class WebPlayer {
 
     /// Starts a song right away on this web player (inside Liked Songs, so it carries on with the next one).
     /// Falls back to opening the track page if Spotify refuses.
-    func play(track uri: String) {
-        guard uri.hasPrefix("spotify:track:") else { open(uri); return }
-        // instant start via the API; if that takes too long or fails, open the track page instead
-        let gate = PlayGate()
-        Task { @MainActor in
-            let ok = await playViaAPI(uri)
-            if gate.settle(), !ok { open(uri) }
-        }
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 1_800_000_000)
-            if gate.settle() { open(uri) }
-        }
-    }
+    func play(track uri: String) { open(uri) }
 
-    private func playViaAPI(_ uri: String) async -> Bool {
-        guard let t = WebSession.shared.fresh else { return false }
-        func call(_ m: String, _ path: String, _ body: String? = nil) async -> (Int, Data)? {
-            await pageFetch(m, "https://api.spotify.com/v1/" + path, token: t, body: body)
-        }
-        if deviceID == nil {
-            guard let (st, d) = await call("GET", "me/player/devices"), st == 200,
-                  let list = (try? JSONSerialization.jsonObject(with: d) as? [String: Any])?["devices"] as? [[String: Any]] else { return false }
-            let web = list.filter { ($0["name"] as? String ?? "").lowercased().contains("web player") }
-            deviceID = (web.first { $0["is_active"] as? Bool == true } ?? web.first)?["id"] as? String
-        }
-        guard let device = deviceID else { return false }
-        if userID == nil, let (st, d) = await call("GET", "me"), st == 200 {
-            userID = (try? JSONSerialization.jsonObject(with: d) as? [String: Any])?["id"] as? String
-        }
-        var bodies: [String] = []
-        if let u = userID { bodies.append(#"{"context_uri":"spotify:user:\#(u):collection","offset":{"uri":"\#(uri)"}}"#) }
-        bodies.append(#"{"uris":["\#(uri)"]}"#)
-        for b in bodies {
-            if let (st, _) = await call("PUT", "me/player/play?device_id=\(device)", b), st == 204 || st == 200 { return true }
-        }
-        deviceID = nil          // device may have changed (page reloaded): look again next time
-        return false
-    }
 
     /// Asks the page for its own access token when none has been seen yet (the library opened first).
     func requestToken() async {
@@ -919,15 +883,18 @@ final class WebPlayer {
     // Play as soon as the NEW page is there: its heading changes (or new play buttons appear).
     // Reacts to page changes directly instead of waiting a fixed time.
     function heading(){ var h = q('main h1') || q('h1'); return h ? (h.textContent || '').trim() : ''; }
+    var autoplayCancel = null;                    // only the newest tap may play (older ones stop at once)
     function tryAutoplay(path, oldHead, oldButtons){
+      if (autoplayCancel) autoplayCancel();
       var started = Date.now(), done = false, mo = null, pending = null;
-      function finish(){ done = true; if (mo) mo.disconnect(); if (pending) clearTimeout(pending); }
+      function finish(){ done = true; if (mo) mo.disconnect(); if (pending) clearTimeout(pending); if (autoplayCancel === finish) autoplayCancel = null; }
+      autoplayCancel = finish;
       function attempt(){
         if (done) return;
         var age = Date.now() - started;
-        if (age > 9000) {                           // router didn't react → real page load, then play
+        if (age > 7000) {                           // router didn't react → real page load, then play
           finish();
-          if (location.pathname !== path || !document.querySelector('main')) {
+          if (location.pathname !== path) {
             try { sessionStorage.setItem('lsw.autoplay', path); } catch(e){}
             location.assign(path);
           }
@@ -951,10 +918,10 @@ final class WebPlayer {
         }
       }
       try {
-        mo = new MutationObserver(function(){ if (!pending) pending = setTimeout(function(){ pending = null; attempt(); }, 30); });
-        mo.observe(document.body, {childList: true, subtree: true, characterData: true});
+        mo = new MutationObserver(function(){ if (!pending) pending = setTimeout(function(){ pending = null; attempt(); }, 60); });
+        mo.observe(document.body, {childList: true, subtree: true});
       } catch(e){}
-      (function poll(){ if (done) return; attempt(); if (!done) setTimeout(poll, 150); })();
+      (function poll(){ if (done) return; attempt(); if (!done) setTimeout(poll, 250); })();
     }
     window.__lswOpen = function(path, autoplay){
       var oldHead = heading(), oldButtons = Array.prototype.slice.call(document.querySelectorAll('[data-testid="play-button"],button[aria-label]'));
@@ -1492,10 +1459,3 @@ private final class WebDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, W
         return nil
     }
 }
-
-/// First one to settle wins (API start vs. timeout).
-@MainActor final class PlayGate {
-    private var done = false
-    func settle() -> Bool { if done { return false }; done = true; return true }
-}
-

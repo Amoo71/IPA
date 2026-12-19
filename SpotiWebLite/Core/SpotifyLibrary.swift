@@ -327,6 +327,16 @@ final class LibraryStore {
     }
 
     /// Loads only if there is no cache yet or it is older than an hour.
+    @ObservationIgnored private var job: Task<Void, Never>?
+    /// Starts loading if needed; runs on its own, so switching tabs never cancels it.
+    func kick() {
+        guard job == nil else { return }
+        job = Task { [weak self] in
+            await self?.loadIfNeeded()
+            self?.job = nil
+        }
+    }
+
     func loadIfNeeded() async {
         // cached library shows right away; a fresh copy loads quietly in the background (at most every 10 min)
         if let updated, error == nil, Date().timeIntervalSince(updated) < 600, !items.isEmpty { return }
@@ -371,6 +381,7 @@ final class LibraryStore {
                     updated = Date()
                     saveCache()
                 } catch {
+                    if error is CancellationError || (error as? URLError)?.code == .cancelled { continue }
                     failure = failure ?? error          // keep what loaded; try the other sections
                 }
             }

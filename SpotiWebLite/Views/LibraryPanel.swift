@@ -3,6 +3,7 @@ import SwiftUI
 /// Native "Your Library" (playlists, liked songs, albums, artists) from the Web API.
 /// Tapping an entry opens it in the Spotify web player and starts playback there.
 struct LibraryPanel: View {
+    var visible: Bool = true
     var onPlay: () -> Void
 
     @State private var section: LibrarySection = Appearance.shared.visibleLibraryTabs.first ?? .playlists
@@ -41,10 +42,9 @@ struct LibraryPanel: View {
         }
         .padding(.top, 8)
         .onAppear { if !Appearance.shared.visibleLibraryTabs.contains(section) { section = Appearance.shared.visibleLibraryTabs[0] } }
-        .task {
-            if account.canLoad { await store.loadIfNeeded() }
-        }
-        .onChange(of: account.canLoad) { _, on in if on { Task { await store.loadIfNeeded() } } }
+        .onAppear { if account.canLoad { store.kick() } }
+        .onChange(of: visible) { _, on in if on && account.canLoad { store.kick() } }
+        .onChange(of: account.canLoad) { _, on in if on { store.kick() } }
         .onChange(of: section) { _, _ in withAnimation(.smooth(duration: 0.25)) { headerShown = true } }
         .alert(L("Rename playlist", "Playlist umbenennen"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField(L("Name", "Name"), text: $renameText)

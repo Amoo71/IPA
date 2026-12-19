@@ -10,6 +10,7 @@ struct RootView: View {
     @State private var showSettings = false
     @State private var drawerOpen = false
     @State private var showLibrary = Appearance.shared.startPage == .library
+    @State private var libMounted = false     // once built, the library stays (fast, keeps its scroll spot)
     @State private var dragIndex: Int?
     @State private var dragX: CGFloat?
     @State private var capsuleWidth: CGFloat = 0
@@ -46,12 +47,13 @@ struct RootView: View {
 
                 BackIndicator()
 
-                if showLibrary {
-                    LibraryPanel { withAnimation(look.spring) { showLibrary = false } }
+                if showLibrary || libMounted {
+                    LibraryPanel(visible: showLibrary) { withAnimation(look.spring) { showLibrary = false } }
                         .padding(.leading, look.nav == .sideLeft ? 76 : 0)
                         .padding(.trailing, look.nav == .sideRight ? 76 : 0)
                         .background { libraryBackground.ignoresSafeArea() }
-                        .transition(look.libraryOpen.transition)
+                        .modifier(LibraryShown(shown: showLibrary, style: look.libraryOpen))
+                        .onAppear { libMounted = true }
                 }
 
                 if web.loading {
@@ -713,5 +715,24 @@ private struct LocalMiniBar: View {
         .gesture(DragGesture(minimumDistance: 12).onEnded { v in if v.translation.height < -10 { open() } })
         .glass(RoundedRectangle(cornerRadius: CGFloat(look.miniCustom ? look.miniRadius : 14), style: .continuous),
                interactive: true, shadow: true, surface: .player)
+    }
+}
+
+
+/// Shows/hides the always-mounted library the way the chosen opening style looks.
+private struct LibraryShown: ViewModifier {
+    var shown: Bool
+    var style: LibraryOpen
+
+    func body(content: Content) -> some View {
+        let b = UIScreen.main.bounds
+        let x: CGFloat = shown ? 0 : (style == .left ? -b.width : style == .right ? b.width : 0)
+        let y: CGFloat = shown ? 0 : (style == .bottom ? b.height : style == .top ? -b.height : 0)
+        content
+            .scaleEffect(shown || style != .zoom ? 1 : 0.9)
+            .offset(x: x, y: y)
+            .opacity(shown ? 1 : 0)
+            .allowsHitTesting(shown)
+            .accessibilityHidden(!shown)
     }
 }
