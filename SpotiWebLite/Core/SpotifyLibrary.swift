@@ -523,10 +523,18 @@ final class LibraryStore {
             out += (page["items"] as? [[String: Any]] ?? []).compactMap(map)
             // same count and same newest entries as the saved copy → nothing changed, skip the other pages
             if n == 0 { total = (page["total"] as? NSNumber)?.intValue }
-            if n == 0, !cached.isEmpty, let total, total == (cachedTotal ?? cached.count),
-               out.count <= cached.count,
-               zip(out, cached).allSatisfy({ $0.id == $1.id && $0.name == $1.name && $0.image == $1.image }) {
-                return (cached, total)
+            if !cached.isEmpty, let total {
+                let before = cachedTotal ?? cached.count
+                // nothing changed: same count, same newest entries → one request was enough
+                if n == 0, total == before, out.count <= cached.count,
+                   zip(out, cached).allSatisfy({ $0.id == $1.id && $0.name == $1.name && $0.image == $1.image }) {
+                    return (cached, total)
+                }
+                // only new entries on top (newest first): load just those, keep the saved rest
+                if let idx = out.firstIndex(where: { o in cached.first?.id == o.id }), total - before == idx,
+                   zip(out[idx...], cached).allSatisfy({ $0.id == $1.id }) {
+                    return (Array(out[..<idx]) + cached, total)
+                }
             }
             progress?(out)
             next = (page["next"] as? String).flatMap(URL.init(string:))
