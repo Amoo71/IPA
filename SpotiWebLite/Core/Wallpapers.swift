@@ -152,16 +152,18 @@ final class WallpaperStore {
             var req = URLRequest(url: URL(string: "https://api.github.com/repos/\(gh)/git/trees/HEAD?recursive=1")!)
             req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
             req.cachePolicy = reload ? .reloadIgnoringLocalCacheData : .useProtocolCachePolicy
-            let (data, _) = try await URLSession.shared.data(for: req)
+            let (data, resp) = try await URLSession.shared.data(for: req)
+            guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
             let items = Self.parseGitHubTree(data, repo: gh)
-            catalogs[repo.url] = items
+            if !items.isEmpty { catalogs[repo.url] = items }
             return items
         }
         var req = URLRequest(url: url)
         req.cachePolicy = reload ? .reloadIgnoringLocalCacheData : .useProtocolCachePolicy
-        let (data, _) = try await URLSession.shared.data(for: req)
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         let items = Self.parseCatalog(data, base: url)
-        catalogs[repo.url] = items
+        if !items.isEmpty { catalogs[repo.url] = items }
         return items
     }
 
@@ -252,16 +254,16 @@ final class WallpaperStore {
         busy = item.id
         defer { busy = nil }
         let (data, _) = try await URLSession.shared.data(from: item.package)
-        return try add(data, name: item.name, source: item.package.absoluteString, thumb: item.thumb?.absoluteString)
+        return try await add(data, name: item.name, source: item.package.absoluteString, thumb: item.thumb?.absoluteString)
     }
 
     @discardableResult
-    func add(_ data: Data, name: String, source: String?, thumb: String?) throws -> InstalledWallpaper {
+    func add(_ data: Data, name: String, source: String?, thumb: String?) async throws -> InstalledWallpaper {
         let id = UUID().uuidString.lowercased()
         let target = dir.appendingPathComponent(id, isDirectory: true)
         let result: (variants: [WallpaperVariant], best: Int)
         do {
-            result = try Self.extract(data, to: target)
+            result = try await Task.detached(priority: .userInitiated) { try Self.extract(data, to: target) }.value   // big files froze the app here
         } catch {
             try? FileManager.default.removeItem(at: target)
             throw error

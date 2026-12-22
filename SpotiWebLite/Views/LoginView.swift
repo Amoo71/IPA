@@ -22,11 +22,14 @@ struct AppGate: View {
             case .app:
                 RootView()
                     .transition(.opacity)
-                    .fullScreenCover(isPresented: Binding(get: { flow.requested }, set: { flow.requested = $0 })) {
-                        LoginView { flow.requested = false }
-                    }
+                if flow.requested {
+                    LoginView { withAnimation(.smooth(duration: 0.35)) { flow.requested = false } }
+                        .transition(.opacity)
+                        .zIndex(20)
+                }
             }
         }
+        .animation(.smooth(duration: 0.35), value: flow.requested)
         .preferredColorScheme(.dark)
         .task {
             await SessionBackup.restoreIfNeeded()

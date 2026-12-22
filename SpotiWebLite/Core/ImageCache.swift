@@ -13,7 +13,8 @@ final class ImageCache {
         let c = URLSessionConfiguration.default
         c.urlCache = URLCache(memoryCapacity: 16 << 20, diskCapacity: 200 << 20)
         c.requestCachePolicy = .returnCacheDataElseLoad
-        c.httpMaximumConnectionsPerHost = 8
+        c.httpMaximumConnectionsPerHost = 6
+        c.timeoutIntervalForRequest = 15
         return URLSession(configuration: c)
     }()
 
@@ -58,6 +59,9 @@ struct CachedImage: View {
         _image = State(initialValue: MainActor.assumeIsolated { ImageCache.shared.cached(url, maxPixel: maxPixel) })
     }
 
+    /// Failed without a network → tried again when it is back.
+    private struct Key: Equatable { let url: URL; let net: Int }
+
     var body: some View {
         Group {
             if let image {
@@ -66,10 +70,13 @@ struct CachedImage: View {
                 Color.white.opacity(0.08)
             }
         }
-        .task(id: url) {
+        .task(id: Key(url: url, net: image == nil ? Net.shared.generation : 0)) {
             if let c = ImageCache.shared.cached(url, maxPixel: maxPixel) { if image !== c { image = c }; return }
+            // rows that only fly by while scrolling fast start no download at all
+            if !url.isFileURL { try? await Task.sleep(nanoseconds: 50_000_000) }
+            if Task.isCancelled { return }
             let loaded = await ImageCache.shared.load(url, maxPixel: maxPixel)
-            if !Task.isCancelled { image = loaded }
+            if !Task.isCancelled, let loaded { image = loaded }
         }
     }
 }

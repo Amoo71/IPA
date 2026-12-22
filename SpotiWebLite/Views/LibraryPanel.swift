@@ -2,7 +2,10 @@ import SwiftUI
 
 /// Native "Your Library" (playlists, liked songs, albums, artists) from the Web API.
 /// Tapping an entry opens it in the Spotify web player and starts playback there.
-struct LibraryPanel: View {
+struct LibraryPanel: View, Equatable {
+    // RootView redraws often (bar drag, player, colours); a list of 1000+ songs must not redraw with it
+    static func == (a: LibraryPanel, b: LibraryPanel) -> Bool { a.visible == b.visible }
+
     var visible: Bool = true
     var onPlay: () -> Void
 
@@ -131,7 +134,8 @@ struct LibraryPanel: View {
             .padding(.horizontal, 16)
 
             if let e = store.error, section != .files {
-                Text(e).font(.footnote).foregroundStyle(.red).padding(.horizontal, 20)
+                Label(e, systemImage: Net.shared.online ? "exclamationmark.triangle.fill" : "wifi.slash")
+                    .font(.footnote).foregroundStyle(Net.shared.online ? Color.red : Color.secondary).padding(.horizontal, 20)
             }
         }
         .padding(.bottom, 10)

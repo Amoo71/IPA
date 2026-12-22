@@ -225,6 +225,11 @@ final class LocalPlayer {
         }
     }
 
+    /// Call, Siri, headphones out: iOS paused the player – show it.
+    @ObservationIgnored private lazy var watcher = player.observe(\.timeControlStatus) { [weak self] _, _ in
+        Task { @MainActor in self?.publish() }
+    }
+
     var current: LocalTrack? { queue.indices.contains(index) ? queue[index] : nil }
 
     func play(_ tracks: [LocalTrack], start: Int = 0) {
@@ -233,6 +238,7 @@ final class LocalPlayer {
         index = max(0, min(start, tracks.count - 1))
         if shuffle { shuffleQueue(keepCurrent: true) }
         active = true
+        _ = watcher
         startedAt = Date()
         WebPlayer.shared.command("pause")
         try? AVAudioSession.sharedInstance().setActive(true)

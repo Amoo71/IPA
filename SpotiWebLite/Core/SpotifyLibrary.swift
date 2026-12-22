@@ -5,31 +5,6 @@ import Security
 import UIKit
 import Observation
 
-// MARK: - Web session (the token Spotify Web itself uses – no extra login needed)
-
-/// Spotify Web sends its own access token with every API request; the page script passes it on.
-/// Kept in memory only and used only for read requests to api.spotify.com.
-@MainActor
-@Observable
-final class WebSession {
-    static let shared = WebSession()
-    private(set) var token: String?
-    @ObservationIgnored private var receivedAt = Date.distantPast
-
-    func set(_ t: String) {
-        if t != token { token = t }
-        receivedAt = Date()
-    }
-
-    /// Spotify's web tokens live about an hour; the page hands over fresh ones as it renews them.
-    var fresh: String? {
-        guard let token, Date().timeIntervalSince(receivedAt) < 55 * 60 else { return nil }
-        return token
-    }
-
-    func invalidate() { token = nil }
-}
-
 // MARK: - Spotify account (official Web API, the user's own developer client ID, PKCE)
 
 /// Read-only access to the user's library. Playback still happens in the web player.
@@ -324,6 +299,7 @@ final class LibraryStore {
     }
 
     @ObservationIgnored private var job: Task<Void, Never>?
+    @ObservationIgnored private var pausedUntil = Date.distantPast
     /// Starts loading if needed; runs on its own, so switching tabs never cancels it.
     func kick() {
         guard job == nil else { return }
@@ -336,56 +312,64 @@ final class LibraryStore {
     func loadIfNeeded() async {
         // cached library shows right away; a fresh copy loads quietly in the background (at most every 10 min)
         if let updated, error == nil, Date().timeIntervalSince(updated) < 600, !items.isEmpty { return }
+        // offline, or Spotify's limit was reached a moment ago: keep the saved copy, no pointless requests
+        guard Net.shared.online, Date() > pausedUntil else { return }
         await refresh()
     }
 
     func refresh() async {
         guard SpotifyAccount.shared.canLoad, !loading else { return }
+        guard Net.shared.online else {
+            error = L("No internet – this is your saved library.", "Kein Internet – das ist deine gespeicherte Bibliothek.")
+            return
+        }
         loading = true
         error = nil
         defer { loading = false }
-        // own Spotify app (dev key); the web login only if no key is set
-        do {
-            // one after another (Spotify throttles parallel bursts); each section shows up as soon as it is done
-            var failure: Error?
-            let jobs: [(LibrarySection, String, Int, String?, (([String: Any]) -> LibraryItem?))] = [
-                (.playlists, "me/playlists?limit=50", 40, nil, { o in
-                    Self.item(o, subtitle: (o["owner"] as? [String: Any])?["display_name"] as? String ?? "Playlist") }),
-                (.songs, "me/tracks?limit=50", 200, nil, { o in
-                    (o["track"] as? [String: Any]).flatMap { t in Self.item(t, subtitle: Self.artists(t), imageFrom: t["album"] as? [String: Any]) } }),
-                (.albums, "me/albums?limit=50", 40, nil, { o in
-                    (o["album"] as? [String: Any]).flatMap { a in Self.item(a, subtitle: Self.artists(a)) } }),
-                (.artists, "me/following?type=artist&limit=50", 40, "artists", { o in
-                    Self.item(o, subtitle: L("Artist", "Künstler")) }),
-            ]
-            for (section, path, maxPages, container, map) in jobs {
-                var shown = 0
-                do {
-                    let (list, total) = try await pages(path, maxPages: maxPages, container: container,
-                                                        cached: self.items[section.rawValue] ?? [], cachedTotal: totals[section.rawValue],
-                                                        progress: { [weak self] part in
-                        guard let self else { return }
-                        // already shown from the cache: keep it, swap in the fresh list only when complete
-                        if !(self.items[section.rawValue]?.isEmpty ?? true) { return }
-                        // big lists: redraw every ~200 rows only (a redraw per page made taps laggy while loading)
-                        if section != .playlists, part.count - shown < 200 { return }
-                        shown = part.count
-                        var snapshot = self.items
-                        snapshot[section.rawValue] = part      // songs etc. appear page by page
-                        self.items = snapshot
-                    }, map: map)
-                    items[section.rawValue] = list
-                    if let total { totals[section.rawValue] = total }
-                    updated = Date()
-                    saveCache()
-                } catch {
-                    if error is CancellationError || (error as? URLError)?.code == .cancelled { continue }
-                    failure = failure ?? error          // keep what loaded; try the other sections
-                }
+        // one after another (Spotify throttles parallel bursts); each section shows up as soon as it is done
+        var failure: Error?
+        let jobs: [(LibrarySection, String, Int, String?, (([String: Any]) -> LibraryItem?))] = [
+            (.playlists, "me/playlists?limit=50", 40, nil, { o in
+                Self.item(o, subtitle: (o["owner"] as? [String: Any])?["display_name"] as? String ?? "Playlist") }),
+            (.songs, "me/tracks?limit=50", 200, nil, { o in
+                (o["track"] as? [String: Any]).flatMap { t in Self.item(t, subtitle: Self.artists(t), imageFrom: t["album"] as? [String: Any]) } }),
+            (.albums, "me/albums?limit=50", 40, nil, { o in
+                (o["album"] as? [String: Any]).flatMap { a in Self.item(a, subtitle: Self.artists(a)) } }),
+            (.artists, "me/following?type=artist&limit=50", 40, "artists", { o in
+                Self.item(o, subtitle: L("Artist", "Künstler")) }),
+        ]
+        for (section, path, maxPages, container, map) in jobs {
+            var shown = 0
+            do {
+                let (list, total) = try await pages(path, maxPages: maxPages, container: container,
+                                                    cached: self.items[section.rawValue] ?? [], cachedTotal: totals[section.rawValue],
+                                                    progress: { [weak self] part in
+                    guard let self else { return }
+                    // already shown from the cache: keep it, swap in the fresh list only when complete
+                    if !(self.items[section.rawValue]?.isEmpty ?? true) { return }
+                    // big lists: redraw every ~200 rows only (a redraw per page made taps laggy while loading)
+                    if section != .playlists, part.count - shown < 200 { return }
+                    shown = part.count
+                    var snapshot = self.items
+                    snapshot[section.rawValue] = part      // songs etc. appear page by page
+                    self.items = snapshot
+                }, map: map)
+                items[section.rawValue] = list
+                if let total { totals[section.rawValue] = total }
+                updated = Date()
+                saveCache()
+            } catch {
+                if error is CancellationError || (error as? URLError)?.code == .cancelled { continue }
+                failure = failure ?? error          // keep what loaded; try the other sections
+                // these hit the other sections just the same: stop instead of waiting for three more timeouts
+                if case LibraryError.quota = error { pausedUntil = Date().addingTimeInterval(1800); break }
+                if error is URLError { break }
             }
-            if let failure { self.error = failure.localizedDescription }
-        } catch {
-            self.error = error.localizedDescription
+        }
+        if let failure {
+            // weak network with a saved library on screen: no red error, it is retried by itself
+            if failure is URLError, !items.isEmpty { pausedUntil = Date().addingTimeInterval(30); updated = nil }
+            else { self.error = failure.localizedDescription }
         }
     }
 
@@ -458,8 +442,9 @@ final class LibraryStore {
                     if ownStatus == 429 {
                         // quota used up (since 07/2026 Spotify says so in the body): retrying only burns more
                         if String(decoding: data, as: UTF8.self).contains("QUOTA_EXCEEDED") { throw LibraryError.quota }
-                        if attempt < 3 {                        // short throttle: wait as long as Spotify says
-                            let wait = min(Double(http?.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 1.5, 6)
+                        // short throttle: wait as long as Spotify says; a long one isn't shortened by asking again
+                        let wait = Double(http?.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 1.5
+                        if attempt < 3, wait <= 10 {
                             try await Task.sleep(nanoseconds: UInt64((wait + 0.2) * 1_000_000_000))
                             continue
                         }

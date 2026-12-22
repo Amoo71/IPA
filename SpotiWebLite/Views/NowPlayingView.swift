@@ -58,6 +58,8 @@ struct NowPlayingView: View {
     @State private var scrub: Double?
     @State private var art: Artwork.Info?
 
+    private struct ArtKey: Equatable { let url: URL?; let net: Int }
+
     private var look: Appearance { .shared }
     private var web: WebPlayer { .shared }
 
@@ -102,7 +104,10 @@ struct NowPlayingView: View {
                     else { withAnimation(look.spring) { dragY = 0 } }
                 }
         )
-        .task(id: s?.artwork) { art = await Artwork.info(s?.artwork) }
+        .task(id: ArtKey(url: s?.artwork, net: art == nil ? Net.shared.generation : 0)) {
+            let info = await Artwork.info(s?.artwork)
+            if !Task.isCancelled { withAnimation(.smooth(duration: 0.4)) { art = info } }
+        }
         .statusBarHidden(false)
     }
 

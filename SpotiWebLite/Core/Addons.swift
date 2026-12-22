@@ -62,10 +62,11 @@ struct StyleVar: Codable, Hashable, Identifiable {
 }
 
 enum AddonError: LocalizedError {
-    case unreadable, html, badZip, noManifest, noSpotifyContent
+    case unreadable, html, badZip, noManifest, noSpotifyContent, status(Int)
 
     var errorDescription: String? {
         switch self {
+        case .status(let c): return L("The server answered with error \(c).", "Der Server antwortet mit Fehler \(c).")
         case .unreadable: return L("The file could not be read.", "Die Datei konnte nicht gelesen werden.")
         case .html: return L("That's a web page, not an add-on file. Use the direct link to the .user.css, .user.js, .css, .js, .zip or .crx file.",
                              "Das ist eine Webseite, keine Add-on-Datei. Nimm den direkten Link zur .user.css-, .user.js-, .css-, .js-, .zip- oder .crx-Datei.")
@@ -169,8 +170,7 @@ final class AddonStore {
 
     private func changed(reload: Bool) {
         if let d = try? JSONEncoder().encode(addons) { try? d.write(to: file, options: .atomic) }
-        WebPlayer.shared.applyLook()
-        if reload { WebPlayer.shared.reloadForScripts() }
+        if reload { WebPlayer.shared.reloadForScripts() } else { WebPlayer.shared.applyLookSoon() }
     }
 
     // MARK: Extension package files (popup / options / getURL)
@@ -213,6 +213,7 @@ final class AddonStore {
     @discardableResult
     func importURL(_ url: URL) async throws -> Addon {
         let (data, response) = try await URLSession.shared.data(from: url)
+        if let http = response as? HTTPURLResponse, http.statusCode >= 400 { throw AddonError.status(http.statusCode) }   // "404: Not Found" is no theme
         let name = response.suggestedFilename ?? url.lastPathComponent
         let filename = url.pathExtension.isEmpty ? name : url.lastPathComponent
         return try importData(data, filename: filename, source: url.absoluteString)

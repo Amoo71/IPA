@@ -36,7 +36,11 @@ final class NowPlayingBridge {
         guard let url = s.artwork else { return }
         Task {
             guard let data = try? await URLSession.shared.data(from: url).0,
-                  let img = UIImage(data: data), url == self.artworkURL else { return }
+                  let img = UIImage(data: data) else {
+                if url == self.artworkURL { self.artworkURL = nil }      // weak network: next update tries again
+                return
+            }
+            guard url == self.artworkURL else { return }
             let a = MPMediaItemArtwork(boundsSize: img.size) { _ in img }
             self.artwork = a
             var i = center.nowPlayingInfo ?? [:]

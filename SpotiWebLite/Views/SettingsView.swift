@@ -971,7 +971,7 @@ private func sliderRow(_ title: String, value: Binding<Double>, range: ClosedRan
         HStack {
             Text(title)
             Spacer()
-            Text(percent ? "\(Int((value.wrappedValue * 100).rounded())) %" : "\(Int(value.wrappedValue))\(unit)")
+            Text(percent ? "\(Int((value.wrappedValue * 100).rounded())) %" : (step < 1 ? String(format: "%.2f", value.wrappedValue) : "\(Int(value.wrappedValue.rounded()))") + unit)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
         }

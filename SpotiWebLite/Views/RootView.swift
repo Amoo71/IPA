@@ -33,12 +33,7 @@ struct RootView: View {
                 background
 
                 // Strip under the status bar takes the page's own top colour (no odd bar above Spotify's views).
-                VStack(spacing: 0) {
-                    stripColor.frame(height: geo.safeAreaInsets.top)
-                    Spacer(minLength: 0)
-                }
-                .ignoresSafeArea(edges: .top)
-                .animation(.linear(duration: 0.09), value: web.topColor)
+                StatusStrip(height: geo.safeAreaInsets.top)
 
                 WebHost()
                     .padding(.bottom, reservesBottom ? barHeight + pad + 6 : 0)
@@ -49,6 +44,7 @@ struct RootView: View {
 
                 if showLibrary || libMounted {
                     LibraryPanel(visible: showLibrary) { withAnimation(look.spring) { showLibrary = false } }
+                        .equatable()
                         .padding(.leading, look.nav == .sideLeft ? 76 : 0)
                         .padding(.trailing, look.nav == .sideRight ? 76 : 0)
                         .background { libraryBackground.ignoresSafeArea() }
@@ -56,14 +52,19 @@ struct RootView: View {
                         .onAppear { libMounted = true }
                 }
 
-                if web.loading {
+                if web.failed && !showLibrary {
+                    OfflineCard(openLibrary: { withAnimation(look.spring) { showLibrary = true } })
+                        .transition(.scale(scale: 0.94).combined(with: .opacity))
+                }
+
+                if web.loading && !showLibrary {
                     ProgressView()
                         .padding(14)
                         .glass(Circle(), surface: .buttons)
                         .transition(.scale.combined(with: .opacity))
                 }
 
-                if showUpdateBanner { updateBanner }
+                if showUpdateBanner { updateBanner } else { NetPill() }
 
                 // own file playing: a native mini bar above our nav bar (Spotify's mini player shows only Spotify)
                 if LocalPlayer.shared.active, !web.showPlayer, let st = LocalPlayer.shared.state {
@@ -96,18 +97,26 @@ struct RootView: View {
         .tint(Color.brand)
         .animation(look.spring, value: look.nav)
         .animation(look.spring, value: web.loading)
+        .animation(look.spring, value: web.failed)
         .animation(look.spring, value: showLibrary)
         .animation(.lsHide, value: hideBar)
         .animation(.smooth(duration: 0.34), value: web.showPlayer)
         .sheet(isPresented: $showSettings) { SettingsView() }
-        .onChange(of: look.webSignature) { _, _ in web.applyLook() }
-        .onChange(of: look.lockScreen) { _, _ in NowPlayingBridge.shared.update(web.state) }
+        .onChange(of: look.webSignature) { _, _ in web.applyLookSoon() }
+        .onChange(of: look.lockScreen) { _, _ in NowPlayingBridge.shared.update(Playback.state) }
         .onChange(of: AutoTheme.signature) { _, _ in AutoTheme.apply() }
         .onChange(of: phase) { _, p in
             web.setBackground(p != .active)
             if p == .background { SettingsBackup.autoSave() }
         }
-        .task { if look.autoUpdate { await Updater.shared.checkAndPrepare(autoInstall: look.autoInstallUpdates) } }
+        // both cover the whole screen: an open settings sheet would block or hide them
+        .onChange(of: LoginFlow.shared.requested) { _, on in if on { showSettings = false } }
+        .onChange(of: web.showPlayer) { _, on in if on { showSettings = false } }
+        .task {
+            // the page loads first, the update check afterwards (they shared a slow connection)
+            try? await Task.sleep(nanoseconds: 8_000_000_000)
+            if look.autoUpdate, !Net.shared.constrained { await Updater.shared.checkAndPrepare(autoInstall: look.autoInstallUpdates) }
+        }
     }
 
     // MARK: Background & strip
@@ -116,17 +125,9 @@ struct RootView: View {
     private var background: some View {
         if look.webTheme == .glass {
             // Only rendered when visible; paused while the (nearly opaque) library covers it.
-            ThemeBackground(paused: showLibrary && !wallpaperActive && look.panelOpacity > 0.9, unlocked: showLibrary)
+            ThemeBackground(paused: web.showPlayer || showSettings || (showLibrary && !wallpaperActive && look.panelOpacity > 0.9), unlocked: showLibrary)
         } else {
             Color.black.ignoresSafeArea()
-        }
-    }
-
-    private var stripColor: Color {
-        switch look.strip {
-        case .auto: return web.topColor ?? (look.webTheme == .glass ? .clear : .black)
-        case .theme: return .clear
-        case .black: return .black
         }
     }
 
@@ -734,5 +735,121 @@ private struct LibraryShown: ViewModifier {
             .opacity(shown ? 1 : 0)
             .allowsHitTesting(shown)
             .accessibilityHidden(!shown)
+    }
+}
+
+/// Strip under the status bar in the page's own top colour. Its own view: the colour changes while
+/// scrolling, and only these few points redraw for it.
+private struct StatusStrip: View {
+    let height: CGFloat
+    var body: some View {
+        let look = Appearance.shared, web = WebPlayer.shared
+        let color: Color
+        switch look.strip {
+        case .auto: color = web.topColor ?? (look.webTheme == .glass ? .clear : .black)
+        case .theme: color = .clear
+        case .black: color = .black
+        }
+        return VStack(spacing: 0) {
+            color.frame(height: height)
+            Spacer(minLength: 0)
+        }
+        .ignoresSafeArea(edges: .top)
+        .animation(.linear(duration: 0.09), value: color)
+        .allowsHitTesting(false)
+    }
+}
+
+/// Small glass pill at the top: a tapped song is still loading, didn't start, or there is no internet.
+private struct NetPill: View {
+    @State private var slow = false          // only when it takes a moment, a quick start shows nothing
+    @State private var showOffline = false
+
+    var body: some View {
+        let web = WebPlayer.shared, online = Net.shared.online
+        VStack {
+            Group {
+                if web.opening == .failed {
+                    Button { web.retryOpen() } label: {
+                        label("arrow.clockwise", online ? L("Didn't start – tap to retry", "Nicht gestartet – nochmal tippen")
+                                                        : L("No internet – tap to retry", "Kein Internet – nochmal tippen"))
+                    }
+                    .buttonStyle(BubbleButtonStyle())
+                } else if web.opening == .loading && slow {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text(online ? L("Loading…", "Lädt…") : L("Waiting for internet…", "Warte auf Internet…"))
+                    }
+                    .pill()
+                } else if showOffline {
+                    label("wifi.slash", L("Offline", "Offline"))
+                }
+            }
+            .transition(.move(edge: .top).combined(with: .opacity))
+            Spacer()
+        }
+        .font(.footnote.weight(.semibold))
+        .padding(.top, 6)
+        .animation(.smooth(duration: 0.28), value: web.opening)
+        .animation(.smooth(duration: 0.28), value: slow)
+        .animation(.smooth(duration: 0.28), value: showOffline)
+        .task(id: web.opening) {
+            slow = false
+            guard web.opening == .loading else { return }
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            if !Task.isCancelled { slow = true }
+        }
+        .task(id: online) {
+            showOffline = !online
+            guard !online else { return }
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            if !Task.isCancelled { showOffline = false }
+        }
+    }
+
+    private func label(_ icon: String, _ text: String) -> some View {
+        Label(text, systemImage: icon).pill()
+    }
+}
+
+private extension View {
+    func pill() -> some View {
+        padding(.horizontal, 16).padding(.vertical, 10).glass(Capsule(), shadow: true, surface: .banners)
+    }
+}
+
+/// Spotify's page couldn't load: say so and keep the parts that work without it one tap away.
+private struct OfflineCard: View {
+    var openLibrary: () -> Void
+    var body: some View {
+        let online = Net.shared.online
+        VStack(spacing: 14) {
+            Image(systemName: online ? "exclamationmark.icloud.fill" : "wifi.slash")
+                .font(.system(size: 34, weight: .semibold)).foregroundStyle(Appearance.shared.brandStyle)
+            Text(online ? L("Spotify doesn't answer", "Spotify antwortet nicht") : L("No internet", "Kein Internet"))
+                .font(.title3.weight(.bold))
+            Text(L("It loads again by itself as soon as the connection works. Your own files play offline.",
+                   "Es lädt von selbst neu, sobald die Verbindung klappt. Deine eigenen Dateien laufen auch offline."))
+                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            HStack(spacing: 10) {
+                Button { WebPlayer.shared.retryLoad() } label: {
+                    Text(L("Try again", "Nochmal")).fontWeight(.bold).foregroundStyle(.black)
+                        .padding(.horizontal, 22).padding(.vertical, 12)
+                        .background(Appearance.shared.brandStyle, in: Capsule())
+                }
+                .buttonStyle(BubbleButtonStyle())
+                Button(action: openLibrary) {
+                    Text(L("Library", "Bibliothek")).fontWeight(.semibold)
+                        .padding(.horizontal, 20).padding(.vertical, 12)
+                        .glass(Capsule(), interactive: true, surface: .buttons)
+                }
+                .buttonStyle(BubbleButtonStyle())
+            }
+            .padding(.top, 4)
+        }
+        .foregroundStyle(.white)
+        .padding(24)
+        .glass(RoundedRectangle(cornerRadius: 30, style: .continuous), shadow: true, surface: .banners)
+        .padding(.horizontal, 28)
     }
 }

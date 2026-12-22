@@ -791,29 +791,7 @@ final class Appearance {
         for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("ap.") {
             UserDefaults.standard.removeObject(forKey: key)
         }
-        language = .english; startPage = .home; haptics = true; autoUpdate = true
-        desktopMode = false; desktopZoom = 0.6; mobileZoom = 1.0; webTheme = .oled; useAccent = false
-        cleanPage = true; strip = .auto; backSwipe = true
-        theme = .oled; intensity = 1.0; pauseInLowPower = true; frameRate = 60
-        accentHex = AccentChoice.mint.hex; accent2Hex = "#52A8FF"; accentGradient = false
-        backgroundSource = .animated; wallpaperDim = 0.1; libraryWallpaperDim = 0.45
-        barFill = FillStyle(kind: .none); barFillOpacity = 0.35; libraryFill = FillStyle(kind: .none)
-        nativePlayer = true; playerFill = FillStyle(kind: .cover); playerBlur = true; playerButtons = .glass; playerTint = .white
-        artworkScale = 0.86; artworkRadius = 20; artworkShadow = true; playerVolume = true
-        nav = .floating; showLabels = true; barScale = 1.0; barOffset = 0; swipeSelect = true
-        searchCircle = true; customizeCircle = true; drawerLeft = false
-        navOrder = NavKind.allCases; hiddenKinds = [.other, .player]
-        glassStyle = .regular; glassTint = 0; glassInteractive = true; glassShadow = true; selection = .tint; bounce = 0.38
-        panelOpacity = 0.96; lockScreen = true
-        glassTintSource = .accent; glassTintHex = "#FFFFFF"; glassRim = 0; glassRimWidth = 1; glassSheen = false
-        glassShadowStrength = 0.28; glassShadowRadius = 14; glassMaterial = .thin; glassMorph = 14; glassSolidOpacity = 0.92
-        glassOff = []; barRounded = false; barRadius = 22
-        sepOn = false; sepThickness = 0.5; sepColor = .white; sepHex = "#FFFFFF"; sepOpacity = 0.16; sepInset = 0; sepStyle = .solid
-        sepLibrary = true; sepSpotify = true; listSpacing = 0; listSpacingSpotify = false; listScale = 1.0
-        libCover = 52; libCoverRadius = 8; libLayout = .list; libSubtitles = true; libPlayIcon = true
-        miniCustom = false; miniRadius = 14; miniScale = 1.0; miniGap = 8; miniInset = 8; miniBackground = .original; miniShadow = true
-        miniCoverRadius = 4; miniCoverScale = 1.0; miniTextScale = 1.0
-        autoTheme = false; libraryOpen = .bottom; libraryTabs = LibrarySection.allCases; libraryHiddenTabs = []
+        reloadFromStore()          // nothing saved any more = every default (the hand-written list had gaps)
     }
 }
 

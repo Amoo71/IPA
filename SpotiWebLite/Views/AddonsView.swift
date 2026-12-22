@@ -31,7 +31,7 @@ struct AddonsView: View {
             } else {
                 Section {
                     ForEach(store.addons) { a in row(a) }
-                        .onDelete { idx in for i in idx { store.remove(store.addons[i].id) } }
+                        .onDelete { idx in for id in idx.map({ store.addons[$0].id }) { store.remove(id) } }
                         .onMove { from, to in store.move(from: from, to: to) }
                 } footer: {
                     Text(L("Tap the slider icon to open an add-on's menu. Script add-ons reload Spotify once; themes apply instantly.",

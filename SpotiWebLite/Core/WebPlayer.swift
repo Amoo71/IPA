@@ -60,6 +60,20 @@ final class WebPlayer {
     private(set) var overlay = false
     /// Our own full player (opened by tapping Spotify's mini player).
     var showPlayer = false
+    /// A tapped song/playlist is on its way (shown as a small pill when it takes longer).
+    enum Opening { case loading, failed }
+    private(set) var opening: Opening? {
+        didSet { if opening == .failed { clearOpening(after: 5) } else if opening == .loading { clearOpening(after: 30) } }
+    }
+    @ObservationIgnored private var openingTask: Task<Void, Never>?
+    @ObservationIgnored private var lastOpen: String?
+    /// Spotify's page could not be loaded (no network): the app shows its own card and tries again by itself.
+    private(set) var failed = false
+    @ObservationIgnored private var ready = false
+    @ObservationIgnored private var retries = 0
+    @ObservationIgnored private var retryTask: Task<Void, Never>?
+    @ObservationIgnored private var crashes: [Date] = []
+    @ObservationIgnored private var applyTask: Task<Void, Never>?
     /// Page scrolled down (for the auto-collapsing bar).
     var scrolledDown = false
     @ObservationIgnored private var band: CGFloat = 0
@@ -133,7 +147,7 @@ final class WebPlayer {
         let start = startURL
         Task {
             await SessionBackup.restoreIfNeeded()      // login handover after updates
-            wv.load(URLRequest(url: start))
+            wv.load(Self.request(start))
         }
         return wv
     }
@@ -146,6 +160,66 @@ final class WebPlayer {
         guard wv.customUserAgent != ua else { return false }
         wv.customUserAgent = ua
         return true
+    }
+
+    static func request(_ url: URL) -> URLRequest { URLRequest(url: url, timeoutInterval: 30) }
+
+    // MARK: Bad network
+
+    private func clearOpening(after s: Double) {
+        openingTask?.cancel()
+        openingTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000))
+            if !Task.isCancelled { self?.opening = nil }
+        }
+    }
+
+    /// The tap that didn't get through, once more.
+    func retryOpen() { if let p = lastOpen { open(p) } }
+
+    private func pageReady() {
+        ready = true
+        retries = 0
+        retryTask?.cancel()
+        if failed { failed = false }
+        if loading { loading = false }
+    }
+
+    func retryLoad() {
+        guard let wv = _webView else { return }
+        retryTask?.cancel()
+        failed = false
+        ready = false
+        loading = true
+        let url = wv.url.flatMap { $0.scheme?.hasPrefix("http") == true ? $0 : nil } ?? startURL
+        wv.load(Self.request(url))
+    }
+
+    /// Network came back: load what is missing, leave a running page alone.
+    func networkBack() { if failed || (!ready && !loading) { retryLoad() } }
+
+    fileprivate func loadFailed(_ error: Error) {
+        let e = error as NSError
+        // cancelled by a newer load / handed over to another handler: not a failure
+        if e.code == NSURLErrorCancelled || (e.domain == "WebKitErrorDomain" && e.code == 102) { return }
+        loading = false
+        failed = true
+        retries += 1
+        guard Net.shared.online else { return }          // networkBack() takes over
+        let wait = min(3 * pow(2, Double(retries - 1)), 45)
+        retryTask?.cancel()
+        retryTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+            if !Task.isCancelled, self?.failed == true { self?.retryLoad() }
+        }
+    }
+
+    /// iOS closed the page's process (memory). Reload – but not in an endless loop.
+    fileprivate func pageCrashed() {
+        crashes = crashes.filter { Date().timeIntervalSince($0) < 60 } + [Date()]
+        ready = false
+        if var s = state, s.playing { s.playing = false; state = s; onState?(s) }
+        if crashes.count > 3 { loading = false; failed = true } else { retryLoad() }
     }
 
     private var startURL: URL {
@@ -204,6 +278,12 @@ final class WebPlayer {
             guard parts.count >= 3 else { return }
             p = "/" + parts[1...].joined(separator: "/")
         }
+        if autoplay { lastOpen = p; opening = .loading }
+        guard ready || webView.url?.host == "open.spotify.com" else {      // page never came up: load the item directly
+            if let u = URL(string: "https://open.spotify.com" + p) { failed = false; loading = true; webView.load(Self.request(u)) }
+            opening = nil
+            return
+        }
         webView.evaluateJavaScript("window.__lswOpen ? window.__lswOpen(\(Self.js(p)), \(autoplay)) : (location.href = \(Self.js(p))); 0", completionHandler: nil)
         path = p
         reportedActive = nil
@@ -221,7 +301,7 @@ final class WebPlayer {
         return i.key == "lib" || t.contains("collection") || t.contains("library") || t.contains("bibliothek")
     }
 
-    func reloadPage() { webView.reload() }
+    func reloadPage() { if webView.url == nil || failed { retryLoad() } else { webView.reload() } }
 
     /// Songs play the same way as everything else: open their page, press its play button.
     func play(track uri: String) { open(uri) }
@@ -307,6 +387,15 @@ final class WebPlayer {
         return css
     }
 
+    /// Same, but once per burst: dragging a slider changed the page dozens of times a second.
+    func applyLookSoon() {
+        applyTask?.cancel()
+        applyTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 70_000_000)
+            if !Task.isCancelled { self?.applyLook() }
+        }
+    }
+
     /// Re-applies theme/nav live (no reload) and refreshes the boot script for future loads.
     func applyLook() {
         guard _webView != nil else { return }
@@ -383,6 +472,16 @@ final class WebPlayer {
 
     fileprivate func didFinish() {
         if loading { loading = false }
+        // page there but its scripts never arrived (weak network): one more try
+        if !ready, retries == 0, webView.url?.host == "open.spotify.com" {
+            retryTask?.cancel()
+            retryTask = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 20_000_000_000)
+                guard let self, !Task.isCancelled, !self.ready, Net.shared.online else { return }
+                self.retries += 1
+                self.retryLoad()
+            }
+        }
         if band > 0 { _webView?.evaluateJavaScript("window.__lswSetBand && window.__lswSetBand(\(Int(band))); 0", completionHandler: nil) }
         // the mobile page always runs at 1:1 (left-over scale = cut-off page)
         if !desktop, Appearance.shared.mobileZoom == 1, let sv = _webView?.scrollView, abs(sv.zoomScale - 1) > 0.01 {
@@ -393,8 +492,8 @@ final class WebPlayer {
 
     fileprivate func handle(_ body: Any) {
         guard let d = body as? [String: Any] else { return }
-        if let t = d["tok"] as? String {
-            WebSession.shared.set(t)
+        if let o = d["opn"] as? Int {
+            opening = o < 0 ? .failed : nil
             return
         }
         if let sd = d["sd"] as? Int {
@@ -408,6 +507,7 @@ final class WebPlayer {
             }
             return
         }
+        if d["rdy"] as? Bool == true, !ready || failed || loading { pageReady() }
         if let li = d["li"] as? Bool, li != loggedIn {
             loggedIn = li
             if li { Task { await SessionBackup.save() } }
@@ -553,18 +653,23 @@ final class WebPlayer {
         let cr = look.miniCoverRadius >= 40 ? "50%" : "\(Int(look.miniCoverRadius))px"
         css += "[data-lsw-mini] img, [data-lsw-mini] [data-lsw-cover] { border-radius: \(cr) !important; overflow: hidden !important; }\n"
         if look.miniBackground != .original {
-            css += "[data-lsw-mini] *:not(button):not(button *):not([role=\"progressbar\"]):not([role=\"progressbar\"] *):not([data-testid*=\"progress\"]):not([data-testid*=\"progress\"] *):not(img):not([data-lsw-cover]) { background-color: transparent !important; background-image: none !important; box-shadow: none !important; }\n"
+            css += "html:not([data-lsw-modal]) [data-lsw-mini] *:not(button):not(button *):not([role=\"progressbar\"]):not([role=\"progressbar\"] *):not([data-testid*=\"progress\"]):not([data-testid*=\"progress\"] *):not(img):not([data-lsw-cover]) { background-color: transparent !important; background-image: none !important; box-shadow: none !important; }\n"
         }
         if look.miniBackground == .glass {
-            css += "[data-lsw-mini] { position: relative; isolation: isolate; }\n"
-            css += "[data-lsw-mini]::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1; background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.03) 45%, rgba(255,255,255,0) 70%); box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -1px 0 rgba(255,255,255,.06); }\n"
+            css += "html:not([data-lsw-modal]) [data-lsw-mini] { position: relative; isolation: isolate; }\n"
+            css += "html:not([data-lsw-modal]) [data-lsw-mini]::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1; background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.03) 45%, rgba(255,255,255,0) 70%); box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -1px 0 rgba(255,255,255,.06); }\n"
         }
         return css
     }
 
     static let navCSS = """
     html, body { touch-action: manipulation; overscroll-behavior: none; }
-    [data-lsw-hide], footer, [data-testid*="footer" i] { display: none !important; }
+    [data-lsw-hide], [data-lsw-gone] { display: none !important; }
+    html[data-lsw-clean] :is(footer, [data-testid*="footer" i]):not(:has([data-testid*="control-button"], [data-testid*="now-playing"], [role="progressbar"], [role="slider"], input)) { display: none !important; }
+    html[data-lsw-modal] [data-lsw-mini][data-lsw-mini] { translate: none !important; scale: none !important; overflow: visible !important;
+      -webkit-backdrop-filter: none !important; backdrop-filter: none !important; isolation: auto !important; }
+    [data-lsw-card] { background: #1b1b1e !important; color: #fff !important; border-radius: 26px !important; box-shadow: 0 24px 70px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.12) !important; }
+    [data-lsw-ink] { color: #fff !important; }
     [data-lsw-navwrap] { background: transparent !important; background-image: none !important; box-shadow: none !important;
       -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-color: transparent !important; }
     [data-lsw-nav="hide"] * { visibility: hidden !important; }
@@ -640,30 +745,6 @@ final class WebPlayer {
 
     // --- Page size: lay the page out wider/narrower and scale it to fit (desktop site: like "Request Desktop Website") ---
     var fit = 1, origVP = null;   // fit: extra shrink when the desktop page is wider than its minimum width
-    // Spotify Web's own access token (it sends it with its API requests). Our native library
-    // reads the user's playlists etc. with it – no extra login. Only passed on when it changes.
-    var lastTok = '';
-    function seenAuth(v){
-      if (!v || typeof v !== 'string') return;
-      var m = /^Bearer\s+([A-Za-z0-9._\-]{40,})$/.exec(v.trim());
-      if (m && m[1] !== lastTok) { lastTok = m[1]; try { window.webkit.messageHandlers.lsw.postMessage({tok: m[1]}); } catch(e){} }
-    }
-    try {
-      var origFetch = window.fetch;
-      window.fetch = function(input, init){
-        try {
-          var h = (init && init.headers) || (input && typeof input === 'object' && input.headers);
-          if (h) seenAuth(typeof h.get === 'function' ? h.get('authorization') : (h.authorization || h.Authorization));
-        } catch(e){}
-        return origFetch.apply(this, arguments);
-      };
-      var origSRH = XMLHttpRequest.prototype.setRequestHeader;
-      XMLHttpRequest.prototype.setRequestHeader = function(k, v){
-        try { if (/^authorization$/i.test(k)) seenAuth(v); } catch(e){}
-        return origSRH.apply(this, arguments);
-      };
-    } catch(e){}
-
     function applyViewport(){
       var ms = document.querySelectorAll('meta[name="viewport"]');
       if (!desktop && zoom === 1) {           // mobile site at 100 %: Spotify's own viewport, but no zooming
@@ -811,6 +892,109 @@ final class WebPlayer {
       });
     }
 
+    // --- Spotify's dialogs ("Listening on … / Listen on this phone", errors, confirmations) ---
+    // Spotify can render them INSIDE the mini player's element. Everything we do to the mini player (tap
+    // handling, lift, scale, blur, text sizes) would then hit the dialog too: buttons dead or dialog clipped.
+    var modalNow = null, modalOn = false;
+    function findModal(){
+      var W = window.innerWidth, Hh = window.innerHeight, e = document.elementFromPoint(W / 2, Hh * 0.47), layer = null;
+      while (e && e !== document.body && e !== document.documentElement) {
+        // reached the bar the dialog hangs in (or the page): what we found so far is the dialog
+        if (e.hasAttribute('data-lsw-mini') || e.querySelector('main,[data-lsw-mini],[data-lsw-nav]')) break;
+        var r = e.getBoundingClientRect(), dlg = e.matches('[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog');
+        if (dlg) layer = e;
+        if (getComputedStyle(e).position === 'fixed' && r.width >= W * 0.6 && r.height >= 80) layer = e;
+        e = e.parentElement;
+      }
+      if (!layer) return null;
+      // the page itself, the full-screen player and search/sheets with content are not dialogs
+      if (layer.querySelector('main,[data-lsw-nav],[data-lsw-mini],input,textarea,[role="slider"],[role="progressbar"],[data-testid*="control-button"]')) return null;
+      var bs = layer.querySelectorAll('button,[role="button"],a');
+      return bs.length >= 1 && bs.length <= 6 && layer.querySelectorAll('img').length <= 2 ? layer : null;
+    }
+    function modalInMini(m){
+      if (!m) return null;
+      var d = m.querySelector('[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog');
+      if (d) return d;
+      var all = m.querySelectorAll('div,section');
+      for (var i = 0; i < all.length && i < 60; i++) if (getComputedStyle(all[i]).position === 'fixed') return all[i];
+      return null;
+    }
+    function lum(c){ var n = (c || '').match(/[\d.]+/g); if (!n || n.length < 3 || (n.length > 3 && +n[3] < 0.5)) return -1; return (0.299 * n[0] + 0.587 * n[1] + 0.114 * n[2]) / 255; }
+    // white dialog → dark card with white text (its coloured buttons stay)
+    function styleModal(layer){
+      var W = window.innerWidth, e = document.elementFromPoint(W / 2, window.innerHeight * 0.47), card = null;
+      while (e && layer.contains(e)) {
+        if (e.offsetWidth > W * 0.5 && lum(getComputedStyle(e).backgroundColor) > 0.7) { card = e; break; }
+        e = e.parentElement;
+      }
+      if (!card) return;
+      var all = card.querySelectorAll('*'), ink = [];
+      for (var i = 0; i < all.length && i < 200; i++) {
+        var l = lum(getComputedStyle(all[i]).color);
+        if (l < 0 || l > 0.45) continue;
+        var b = all[i], own = false;
+        while (b && b !== card) { if (lum(getComputedStyle(b).backgroundColor) >= 0) { own = true; break; } b = b.parentElement; }
+        if (!own) ink.push(all[i]);
+      }
+      card.setAttribute('data-lsw-card', '');
+      ink.forEach(function(x){ x.setAttribute('data-lsw-ink', ''); });
+    }
+    function checkModal(){
+      var gone = q('[data-lsw-gone]');
+      if (gone && gone.__lswText !== gone.textContent) gone.removeAttribute('data-lsw-gone');   // a new dialog uses the same element
+      var m = q('[data-lsw-mini]'), l = findModal(), on = !!l || !!modalInMini(m);
+      if (on !== modalOn) {
+        modalOn = on;
+        if (on) document.documentElement.setAttribute('data-lsw-modal', ''); else document.documentElement.removeAttribute('data-lsw-modal');
+        if (on && !l) l = findModal();           // was clipped inside the mini player until now
+      }
+      if (on && m && m.__lswShift) { m.style.removeProperty('translate'); m.__lswShift = 0; }
+      if (l && l !== modalNow) styleModal(l);
+      modalNow = l;
+      return on;
+    }
+    // Safety net: a tapped dialog button always does its job. If the tap doesn't arrive as a click it is
+    // pressed for the user; if Spotify doesn't react at all the dialog is taken away.
+    function press(b){
+      ['pointerdown', 'mousedown', 'pointerup', 'mouseup'].forEach(function(t){
+        try { b.dispatchEvent(new (/^p/.test(t) ? PointerEvent : MouseEvent)(t, {bubbles: true, cancelable: true, view: window})); } catch(e){}
+      });
+      b.click();
+    }
+    function buttonAt(layer, x, y){
+      var els = document.elementsFromPoint(x, y);
+      for (var i = 0; i < els.length; i++) {
+        var b = layer.contains(els[i]) && els[i].closest('button,[role="button"],a');
+        if (b && b !== layer && layer.contains(b)) return b;
+      }
+      return null;
+    }
+    var mx = 0, my = 0;
+    document.addEventListener('touchstart', function(e){ var t = e.touches[0]; if (t) { mx = t.clientX; my = t.clientY; } }, {capture: true, passive: true});
+    document.addEventListener('touchend', function(e){
+      var t = e.changedTouches[0];
+      if (!t || Math.abs(t.clientX - mx) > 12 || Math.abs(t.clientY - my) > 12) return;
+      if (!modalOn && !findModal()) return;
+      checkModal();
+      var layer = modalNow, b = layer && buttonAt(layer, t.clientX, t.clientY);
+      if (!b) return;
+      var got = false, text = layer.textContent;
+      function onClick(ev){ if (b.contains(ev.target)) got = true; }
+      window.addEventListener('click', onClick, true);
+      function still(){ return layer.isConnected && layer.textContent === text && layer.getBoundingClientRect().height > 0; }
+      setTimeout(function(){ window.removeEventListener('click', onClick, true); if (!got && still()) press(b); }, 380);
+      setTimeout(function(){ if (still()) press(b); }, 1700);
+      setTimeout(function(){
+        if (still()) {
+          layer.__lswText = text; layer.setAttribute('data-lsw-gone', '');
+          if (document.body.style.overflow === 'hidden') document.body.style.overflow = '';
+        }
+        tick(true);
+      }, 3600);
+      setTimeout(function(){ tick(true); }, 600);
+    }, {capture: true, passive: true});
+
     // --- Is Spotify's full-screen player (or another full-screen sheet) covering the mini player? ---
     var hadMini = false, lastTitle = '';
     function findMini(n){
@@ -829,7 +1013,7 @@ final class WebPlayer {
       var m = q('[data-lsw-mini]');
       if (!m) { m = findMini(n); if (m) m.setAttribute('data-lsw-mini', ''); }
       armMini(m);
-      styleMini(m);
+      if (!modalOn) styleMini(m);
       if (!m) return hadMini && !!lastTitle;     // mini player gone while a track is loaded → full player open
       hadMini = true;
       var r = m.getBoundingClientRect();
@@ -846,7 +1030,8 @@ final class WebPlayer {
     function normPath(p){ return (p || '').replace(/^\/intl-[a-z]{2}(-[a-z]{2,4})?(?=\/)/i, '').replace(/\/+$/, '') || '/'; }
     function atPath(p){ return normPath(location.pathname) === normPath(p); }
     var autoplayCancel = null;                    // only the newest tap may play (older ones stop at once)
-    function tryAutoplay(path, oldHead, oldButtons){
+    function opened(v){ try { window.webkit.messageHandlers.lsw.postMessage({opn: v}); } catch(e){} }
+    function tryAutoplay(path, oldHead, oldButtons, oldView){
       if (autoplayCancel) autoplayCancel();
       var started = Date.now(), done = false, mo = null, pending = null;
       function finish(){ done = true; if (mo) mo.disconnect(); if (pending) clearTimeout(pending); if (autoplayCancel === finish) autoplayCancel = null; }
@@ -854,12 +1039,13 @@ final class WebPlayer {
       function attempt(){
         if (done) return;
         var age = Date.now() - started;
-        if (age > 7000) {                           // router didn't react → real page load, then play
+        if (age > 25000) { finish(); opened(-1); return; }     // slow network: keep waiting, then say so
+        // Spotify's router didn't react at all (old view still there) → real page load. Never while music
+        // plays or without a network: that would only stop the music / show an empty page.
+        if (age > 8000 && oldView && oldView.isConnected && heading() === oldHead && navigator.onLine && !playing()) {
           finish();
-          if (!atPath(path)) {
-            try { sessionStorage.setItem('lsw.autoplay', normPath(path)); } catch(e){}
-            location.assign(path);
-          }
+          try { sessionStorage.setItem('lsw.autoplay', normPath(path)); } catch(e){}
+          location.assign(path);
           return;
         }
         if (!atPath(path)) return;
@@ -869,14 +1055,15 @@ final class WebPlayer {
         if (!cands.length) cands = scope.querySelectorAll('button[aria-label]');
         for (var i = 0; i < cands.length; i++) {
           var b = cands[i], lab = (b.getAttribute('aria-label') || '').toLowerCase(), tid = b.getAttribute('data-testid') || '';
-          if (b.closest('[data-lsw-nav],[data-lsw-mini],[data-testid*="now-playing"],footer,aside')) continue;
           if (tid !== 'play-button' && !/^(play|abspielen|wiedergabe|wiedergeben)\b/.test(lab)) continue;
+          if (b.disabled || b.closest('[data-lsw-nav],[data-lsw-mini],[data-testid*="now-playing"],footer,aside')) continue;
           // old page's button: only once the new page is clearly there (heading changed or a moment passed)
           if (oldButtons.has(b) && !fresh && age < 1200) continue;
           var r = b.getBoundingClientRect();
           if (r.width < 20 || r.height < 20 || r.bottom < 0 || r.top > window.innerHeight) continue;
           finish();
           if (!/pause/.test(lab)) b.click();
+          opened(0);
           setTimeout(function(){ tick(true); }, 250);
           return;
         }
@@ -885,20 +1072,21 @@ final class WebPlayer {
         mo = new MutationObserver(function(){ if (!pending) pending = setTimeout(function(){ pending = null; attempt(); }, 60); });
         mo.observe(document.body, {childList: true, subtree: true});
       } catch(e){}
-      (function poll(){ if (done) return; attempt(); if (!done) setTimeout(poll, 250); })();
+      (function poll(){ if (done) return; attempt(); if (!done) setTimeout(poll, Date.now() - started > 3000 ? 700 : 250); })();
     }
     window.__lswOpen = function(path, autoplay){
       var oldHead = heading(), oldButtons = new Set(document.querySelectorAll('[data-testid="play-button"]'));
-      var same = atPath(path);
+      var same = atPath(path), mainEl = q('main'), oldView = same ? null : (mainEl && mainEl.firstElementChild);
       if (!same) { history.pushState({}, '', path); window.dispatchEvent(new PopStateEvent('popstate', {state: {}})); }
       fast = 8;
-      if (autoplay) tryAutoplay(path, same && oldHead ? oldHead + ' ' : oldHead, oldButtons);
+      if (autoplay) tryAutoplay(path, same && oldHead ? oldHead + ' ' : oldHead, oldButtons, oldView);
+      else if (autoplayCancel) autoplayCancel();
     };
     try {
       var want = sessionStorage.getItem('lsw.autoplay');
       if (want && atPath(want)) {
         sessionStorage.removeItem('lsw.autoplay');
-        window.addEventListener('load', function(){ tryAutoplay(location.pathname, '', new Set()); });
+        window.addEventListener('load', function(){ tryAutoplay(location.pathname, '', new Set(), null); });
       }
     } catch(e){}
 
@@ -934,25 +1122,26 @@ final class WebPlayer {
       return soft;
     }
     // Sent on its own (tiny message) as soon as it changes: right after navigation and while scrolling.
-    var lastTC = null, tcUntil = 0, tcRAF = 0, tcLast = 0;
+    var lastTC = null, tcUntil = 0, tcRAF = 0, tcLast = 0, tcGap = 45;
     function sendTC(){
       var c = topColor();
       if (c !== lastTC) { lastTC = c; window.webkit.messageHandlers.lsw.postMessage({tc: c}); }
     }
-    function watchTC(ms){
+    function watchTC(ms, gap){
+      tcGap = gap || 45;
       tcUntil = Math.max(tcUntil, Date.now() + ms);
       if (tcRAF) return;
       tcLast = 0;
       tcRAF = requestAnimationFrame(function f(t){
         if (Date.now() > tcUntil || bg) { tcRAF = 0; return; }
-        if (!tcLast || t - tcLast > 45) { tcLast = t; try { sendTC(); } catch(e){} }
+        if (!tcLast || t - tcLast > tcGap) { tcLast = t; try { sendTC(); } catch(e){} }
         tcRAF = requestAnimationFrame(f);
       });
     }
     // scroll direction → the native bar can collapse (down) and come back (up / top)
-    var lastTop = new WeakMap(), scrollDir = 0;
+    var lastTop = new WeakMap(), scrollDir = 0, navPath = normPath(location.pathname);
     document.addEventListener('scroll', function(ev){
-      cleanDue = true; watchTC(260);
+      cleanDue = true; watchTC(260, 130);
       var t = ev.target === document ? (document.scrollingElement || document.documentElement) : ev.target;
       if (!t || typeof t.scrollTop !== 'number') return;
       var st = t.scrollTop, prev = lastTop.has(t) ? lastTop.get(t) : st;
@@ -963,7 +1152,10 @@ final class WebPlayer {
       if (dir !== scrollDir) { scrollDir = dir; window.webkit.messageHandlers.lsw.postMessage({sd: dir}); }
     }, {capture: true, passive: true});
     // Spotify navigates with pushState: react at once instead of waiting for the next tick.
-    function onNav(){ fast = Math.max(fast, 6); watchTC(1600); setTimeout(function(){ tick(false); }, 70); }
+    function onNav(){
+      if (scrollDir !== -1 && normPath(location.pathname) !== navPath) { scrollDir = -1; window.webkit.messageHandlers.lsw.postMessage({sd: -1}); }
+      navPath = normPath(location.pathname);
+      fast = Math.max(fast, 6); watchTC(1600); setTimeout(function(){ tick(false); }, 70); }
     ['pushState', 'replaceState'].forEach(function(k){
       var o = history[k];
       history[k] = function(){ var r = o.apply(this, arguments); try { onNav(); } catch(e){} return r; };
@@ -975,6 +1167,7 @@ final class WebPlayer {
     document.addEventListener('touchcancel', function(){ touching = false; }, {capture: true, passive: true});
 
     // --- Clean page: hide footer/legal text and "Install app" buttons (never playback, ads or content) ---
+    if (boot.clean) document.documentElement.setAttribute('data-lsw-clean', '');
     var clean = !!boot.clean, cleanPath = '', cleanDue = false, cleanAt = 0;
     var APP = /^(install app|get app|get the app|open app|open in app|app installieren|app holen|app herunterladen|in der app öffnen|app öffnen)$/i;
     var PLAYER = 'main,[data-lsw-nav],[data-lsw-mini],[data-testid*="now-playing"],[data-testid*="control-button"],video,audio,' +
@@ -1087,11 +1280,13 @@ final class WebPlayer {
     } catch(e){}
     window.__lswSetClean = function(on){
       clean = !!on;
+      if (clean) document.documentElement.setAttribute('data-lsw-clean', ''); else document.documentElement.removeAttribute('data-lsw-clean');
       if (!clean) { var h = document.querySelectorAll('[data-lsw-hide]'); for (var i = 0; i < h.length; i++) h[i].removeAttribute('data-lsw-hide'); }
       else cleanUp();
     };
 
     window.__lswGo = function(h){
+      if (autoplayCancel) { autoplayCancel(); opened(0); }      // user went elsewhere: the old tap must not start later
       var n = q('[data-lsw-nav]'), t = null;
       if (n && h.charAt(0) === '#') t = clickables(n)[parseInt(h.slice(1), 10)] || null;
       if (!t && n) { var c = clickables(n); for (var i = 0; i < c.length; i++) if (hrefOf(c[i], i) === h) { t = c[i]; break; } }
@@ -1131,6 +1326,7 @@ final class WebPlayer {
       var m = q('[data-lsw-mini]');
       if (!m) return;
       var cur = m.__lswShift || 0;
+      if (modalOn) return;
       if (!band || navMode !== 'hide' || !n) {
         if (cur) { m.style.removeProperty('translate'); m.__lswShift = 0; }
         return;
@@ -1201,9 +1397,14 @@ final class WebPlayer {
     function armMini(m){
       if (!m || m.__lswArmed) return;
       m.__lswArmed = true;
-      var sy = null, sx = 0, done = false;
+      var sy = null, sx = 0, done = false, moT = 0;
+      function outside(t){ var r = m.getBoundingClientRect(); return modalOn || t.clientY < r.top - 2 || t.clientY > r.bottom + 2 || t.clientX < r.left - 2 || t.clientX > r.right + 2; }
+      try {                                          // a dialog mounting inside is noticed at once
+        new MutationObserver(function(){ if (!moT) moT = setTimeout(function(){ moT = 0; var was = modalOn; if (checkModal() !== was) tick(true); }, 50); })
+          .observe(m, {childList: true, subtree: true});
+      } catch(e){}
       m.addEventListener('touchstart', function(e){
-        if (!np || desktop || e.touches.length !== 1) { sy = null; return; }
+        if (!np || desktop || e.touches.length !== 1 || outside(e.touches[0])) { sy = null; return; }
         sy = e.touches[0].clientY; sx = e.touches[0].clientX; done = false;
       }, {passive: true});
       m.addEventListener('touchend', function(e){
@@ -1263,7 +1464,9 @@ final class WebPlayer {
     document.addEventListener('click', function(ev){
       if (!np || desktop) return;
       var m = q('[data-lsw-mini]');
-      if (!m || !m.contains(ev.target)) return;
+      if (!m || !m.contains(ev.target) || modalOn) return;
+      var box = m.getBoundingClientRect();
+      if (ev.clientY && (ev.clientY < box.top - 2 || ev.clientY > box.bottom + 2)) return;    // belongs to a dialog, not to the bar
       var b = ev.target.closest('button,[role="button"],a,input');
       if (b && b !== m && m.contains(b) && b.getBoundingClientRect().width < m.getBoundingClientRect().width * 0.5) return;
       ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
@@ -1286,12 +1489,14 @@ final class WebPlayer {
         s.nav = items.map(function(x){ return {k: x.k, h: x.h, l: x.l}; });
         s.ah = ah;
         s.ns = n ? Math.round(window.innerHeight - n.getBoundingClientRect().top) : 0;
-        s.ov = overlayOpen(n) || npvOpen();
+        var mod = checkModal();
+        s.ov = mod ? false : (overlayOpen(n) || npvOpen());      // a dialog never takes our bar away
+        s.rdy = !!q('main');
         sendTC();
         var lb = likeBtn(); s.lk = lb ? isOn(lb) : null;
         var sb = q('[data-testid="control-button-shuffle"]'); s.sh = sb ? isOn(sb) : null;
         var rb = q('[data-testid="control-button-repeat"]'); s.rp = rb ? (rb.getAttribute('aria-checked') || 'false') : null;
-        var key = JSON.stringify([s.t, s.a, s.art, s.pl, s.li, s.d, s.path, s.nav, s.ah, s.ns, s.ov, s.lk, s.sh, s.rp]);
+        var key = JSON.stringify([s.t, s.a, s.art, s.pl, s.li, s.d, s.path, s.nav, s.ah, s.ns, s.ov, s.lk, s.sh, s.rp, s.rdy]);
         var expect = lastP + (lastPl ? Date.now() - lastAt : 0);
         if (force || key !== lastKey || Math.abs(s.p - expect) > 2500) {
           lastKey = key; lastP = s.p; lastAt = Date.now(); lastPl = s.pl;
@@ -1426,8 +1631,12 @@ private final class WebDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, W
         player?.didFinish()
     }
 
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        player?.loadFailed(error)
+    }
+
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        webView.reload()
+        player?.pageCrashed()
     }
 
     // window.open (login popups) → same view; anything else → Safari.

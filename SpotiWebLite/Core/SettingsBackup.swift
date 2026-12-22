@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 /// - exported / imported as a .json file
 enum SettingsBackup {
     private static let prefix = "ap."
-    private static let extraKeys = ["wp.repos", "wp.removedDefaults", "sp.clientID", "login.user", "web.lastPath"]
+    private static let extraKeys = ["wp.repos", "wp.removedDefaults", "sp.clientID", "login.user", "web.lastPath", "lib.pinned"]
     private static var file: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent(".spotiweblite-settings.json")
     }

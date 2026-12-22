@@ -50,7 +50,7 @@ final class Updater {
         error = nil
         defer { checking = false }
         do {
-            var req = URLRequest(url: Self.api)
+            var req = URLRequest(url: Self.api, timeoutInterval: 20)
             req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
             let (data, resp) = try await URLSession.shared.data(for: req)
             guard (resp as? HTTPURLResponse)?.statusCode == 200,
@@ -76,11 +76,12 @@ final class Updater {
     /// Check, and when allowed download + install right away (only a restart is asked for afterwards).
     func checkAndPrepare(autoInstall: Bool) async {
         await check()
-        if autoInstall, available, inPlace, !busy { await install() }
+        if autoInstall, available, inPlace, !busy { await install(quiet: true) }
     }
 
     /// Downloads and installs in place. Outside LiveContainer the IPA is handed to Safari instead.
-    func install() async {
+    /// `quiet`: started by itself – a broken connection just means "later", no error banner.
+    func install(quiet: Bool = false) async {
         guard let build = latest, let url = latestURL, !busy else { return }
         guard inPlace else {
             _ = await UIApplication.shared.open(url)
@@ -95,6 +96,9 @@ final class Updater {
             pendingBuild = build
             UserDefaults.standard.set(build, forKey: "upd.pending")
             phase = .ready
+        } catch let e as URLError where quiet {
+            _ = e
+            phase = .idle
         } catch {
             phase = .failed((error as? InPlaceUpdate.Failure)?.text ?? error.localizedDescription)
         }

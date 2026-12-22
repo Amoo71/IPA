@@ -65,7 +65,7 @@ struct WallpaperBrowser: View {
                             }
                         }
                     }
-                    .onDelete { idx in for i in idx { store.remove(store.installed[i]) } }
+                    .onDelete { idx in for w in idx.map({ store.installed[$0] }) { store.remove(w) } }
                 }
             }
 
@@ -75,7 +75,7 @@ struct WallpaperBrowser: View {
                         Label(r.name, systemImage: "shippingbox.fill")
                     }
                 }
-                .onDelete { idx in for i in idx { store.removeRepo(store.repos[i]) } }
+                .onDelete { idx in for r in idx.map({ store.repos[$0] }) { store.removeRepo(r) } }
                 Button { repoName = ""; repoURL = ""; showAddRepo = true } label: {
                     Label(L("Add repo", "Repo hinzufügen"), systemImage: "plus")
                 }
@@ -103,8 +103,11 @@ struct WallpaperBrowser: View {
             defer { if access { url.stopAccessingSecurityScopedResource() } }
             do {
                 let data = try Data(contentsOf: url)
-                let w = try store.add(data, name: url.deletingPathExtension().lastPathComponent, source: url.lastPathComponent, thumb: nil)
-                store.use(w)
+                Task {
+                    do {
+                        store.use(try await store.add(data, name: url.deletingPathExtension().lastPathComponent, source: url.lastPathComponent, thumb: nil))
+                    } catch { message = error.localizedDescription }
+                }
             } catch {
                 message = error.localizedDescription
             }
