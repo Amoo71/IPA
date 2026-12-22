@@ -139,6 +139,16 @@ struct BubbleButtonStyle: ButtonStyle {
     }
 }
 
+/// Full-width rows: a soft highlight instead of the whole row shrinking.
+struct RowButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(.white.opacity(configuration.isPressed ? 0.1 : 0), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .animation(.smooth(duration: configuration.isPressed ? 0.08 : 0.25), value: configuration.isPressed)
+    }
+}
+
 /// Bubble press that also reports touch-down, so tabs light up before the finger lifts.
 struct PressReportingStyle: ButtonStyle {
     var onPress: (Bool) -> Void

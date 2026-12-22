@@ -160,7 +160,7 @@ struct LocalRow: View {
             .padding(.vertical, 6 + CGFloat(look.listSpacing) / 2)
             .contentShape(Rectangle())
         }
-        .buttonStyle(BubbleButtonStyle())
+        .buttonStyle(RowButtonStyle())
         .overlay(alignment: .bottom) {
             if look.sepOn && look.sepLibrary && !last { Divider_(inset: CGFloat(look.sepInset)) }
         }

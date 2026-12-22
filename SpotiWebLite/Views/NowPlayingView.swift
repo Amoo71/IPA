@@ -55,6 +55,14 @@ struct NowPlayingView: View {
     var onClose: () -> Void
 
     @State private var dragY: CGFloat = 0
+    @State private var swipeX: CGFloat = 0
+    @State private var axis: Axis?
+    @State private var closing = false
+    @GestureState private var dragging = false
+    @State private var artistChoice: [ArtistRef] = []
+    @State private var findingArtist = false
+    @State private var heartPressed = false
+    @State private var heartTaps = 0
     @State private var scrub: Double?
     @State private var art: Artwork.Info?
 
@@ -93,22 +101,72 @@ struct NowPlayingView: View {
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
-        .background { background }              // a big blurred cover must not stretch the layout
+        .background {                           // a big blurred cover must not stretch the layout
+            background
+                .clipShape(RoundedRectangle(cornerRadius: dragY > 0 ? 44 : 0, style: .continuous))
+                .ignoresSafeArea()
+        }
         .foregroundStyle(.white)
         .offset(y: max(0, dragY))
-        .gesture(
-            DragGesture(minimumDistance: 12)
-                .onChanged { v in if v.translation.height > 0 { dragY = v.translation.height } }
-                .onEnded { v in
-                    if v.translation.height > 140 || v.predictedEndTranslation.height > 320 { onClose() }
-                    else { withAnimation(look.spring) { dragY = 0 } }
-                }
-        )
+        .gesture(drag)
+        // a drag the system takes away (call, notification centre) must not leave the player half open
+        .onChange(of: dragging) { _, on in
+            if !on && !closing { withAnimation(look.spring) { dragY = 0; swipeX = 0 }; axis = nil }
+        }
+        // opened again while it was still sliding away
+        .onChange(of: web.showPlayer) { _, on in if on { closing = false; axis = nil; withAnimation(look.spring) { dragY = 0; swipeX = 0 } } }
+        .confirmationDialog(L("Go to artist", "Zum Künstler"), isPresented: Binding(get: { !artistChoice.isEmpty }, set: { if !$0 { artistChoice = [] } }), titleVisibility: .visible) {
+            ForEach(artistChoice) { a in Button(a.name) { web.show("/artist/" + a.spotifyID) } }
+        }
         .task(id: ArtKey(url: s?.artwork, net: art == nil ? Net.shared.generation : 0)) {
             let info = await Artwork.info(s?.artwork)
             if !Task.isCancelled { withAnimation(.smooth(duration: 0.4)) { art = info } }
         }
         .statusBarHidden(false)
+    }
+
+    /// Down = close, sideways = next / previous song. One gesture, so the two never fight.
+    private var drag: some Gesture {
+        DragGesture(minimumDistance: 12)
+            .updating($dragging) { _, on, _ in on = true }
+            .onChanged { v in
+                if axis == nil { axis = abs(v.translation.width) > abs(v.translation.height) ? .horizontal : .vertical }
+                if axis == .vertical { dragY = max(0, v.translation.height) } else { swipeX = v.translation.width }
+            }
+            .onEnded { v in
+                if axis == .vertical {
+                    if v.translation.height > 130 || v.predictedEndTranslation.height > 320 { closing = true; onClose() }
+                } else if abs(v.translation.width) > 80 || abs(v.predictedEndTranslation.width) > 260 {
+                    if look.haptics { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                    Playback.command(v.translation.width < 0 ? "next" : "prev")
+                }
+            }
+    }
+
+    // MARK: Artist
+
+    /// Opens the artist's page; several artists → choose.
+    private func openArtist(_ s: WebPlayer.State) {
+        guard !Playback.local, !s.artist.isEmpty, !findingArtist else { return }
+        if look.haptics { UISelectionFeedbackGenerator().selectionChanged() }
+        func go(_ list: [ArtistRef]) {
+            if list.count == 1 { web.show("/artist/" + list[0].spotifyID) } else { artistChoice = list }
+        }
+        if !s.artists.isEmpty { go(s.artists); return }
+        func search() {
+            let first = s.artist.components(separatedBy: ", ").first ?? s.artist
+            var ok = CharacterSet.urlPathAllowed
+            ok.remove(charactersIn: "/")
+            web.show("/search/" + (first.addingPercentEncoding(withAllowedCharacters: ok) ?? first) + "/artists")
+        }
+        guard SpotifyAccount.shared.canLoad, Net.shared.online else { search(); return }
+        findingArtist = true
+        Task {
+            let info = try? await LibraryStore.shared.resolve(PickTrack(s), artists: true)
+            findingArtist = false
+            guard web.showPlayer else { return }             // closed meanwhile
+            if let a = info?.artists, !a.isEmpty { go(a) } else { search() }
+        }
     }
 
     // MARK: Pieces
@@ -128,7 +186,6 @@ struct NowPlayingView: View {
             }
             LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .center, endPoint: .bottom)
         }
-        .ignoresSafeArea()
     }
 
     private var header: some View {
@@ -137,6 +194,7 @@ struct NowPlayingView: View {
                 Image(systemName: "chevron.down").font(.system(size: 18, weight: .semibold)).frame(width: 44, height: 44)
             }
             .buttonStyle(BubbleButtonStyle())
+            .accessibilityLabel(L("Close player", "Player schließen"))
             Spacer()
             Capsule().fill(.white.opacity(0.35)).frame(width: 38, height: 5)
             Spacer()
@@ -157,7 +215,7 @@ struct NowPlayingView: View {
         let radius = look.artworkRadius
         return Group {
             if let url = s?.artwork {
-                CachedImage(url: url, maxPixel: 900)
+                CachedImage(url: url, maxPixel: 900, fade: true)
             } else {
                 Color.white.opacity(0.08).overlay(Image(systemName: "music.note").font(.largeTitle).foregroundStyle(.white.opacity(0.5)))
             }
@@ -167,28 +225,63 @@ struct NowPlayingView: View {
         .shadow(color: .black.opacity(look.artworkShadow ? 0.45 : 0), radius: 24, y: 12)
         .scaleEffect(s?.playing == false ? 0.94 : 1)
         .animation(look.spring, value: s?.playing)
+        .offset(x: swipeX * 0.55)
+        .rotationEffect(.degrees(Double(swipeX) / 60), anchor: .bottom)
+        .opacity(1 - min(0.45, abs(swipeX) / 500))
         .frame(maxWidth: .infinity)
     }
 
     private func titleRow(_ s: WebPlayer.State?) -> some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(s?.title ?? L("Nothing playing", "Nichts läuft")).font(.title2.weight(.bold)).lineLimit(1)
-                Text(s?.artist ?? "").font(.body).foregroundStyle(.white.opacity(0.72)).lineLimit(1)
-            }
-            Spacer(minLength: 0)
-            if let liked = s?.liked {
-                Button { Playback.command("like") } label: {
-                    Image(systemName: liked ? "heart.fill" : "heart")
-                        .font(.title2)
-                        .foregroundStyle(liked ? tintStyle : AnyShapeStyle(Color.white.opacity(0.85)))
-                        .contentTransition(.symbolEffect(.replace))
-                        .frame(width: 44, height: 44)
+                Text(s?.title ?? L("Nothing playing", "Nichts läuft")).font(.title2.weight(.bold)).lineLimit(1).minimumScaleFactor(0.75)
+                if let s, !s.artist.isEmpty {
+                    HStack(spacing: 5) {
+                        Text(s.artist).font(.body).lineLimit(1)
+                        if findingArtist { ProgressView().controlSize(.mini) }
+                        else if !Playback.local { Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).opacity(0.6) }
+                    }
+                    .foregroundStyle(.white.opacity(0.72))
+                    .padding(.vertical, 5)
+                    .contentShape(Rectangle())
+                    .onTapGesture { openArtist(s) }
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityHint(L("Opens the artist", "Öffnet den Künstler"))
                 }
-                .buttonStyle(BubbleButtonStyle())
-                .sensoryFeedback(.success, trigger: liked) { _, _ in look.haptics }
             }
+            .animation(.smooth(duration: 0.25), value: s?.title)
+            Spacer(minLength: 0)
+            if let s, !Playback.local { heart(s) }
         }
+    }
+
+    /// Tap = favourite, hold = pick a playlist.
+    private func heart(_ s: WebPlayer.State) -> some View {
+        let liked = s.liked
+        func pick() {
+            if look.haptics { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+            PlaylistPicker.shared.track = PickTrack(s)
+        }
+        return Image(systemName: liked == nil ? "plus.circle" : liked == true ? "heart.fill" : "heart")
+            .font(.title2)
+            .foregroundStyle(liked == true ? tintStyle : AnyShapeStyle(Color.white.opacity(0.85)))
+            .contentTransition(.symbolEffect(.replace))
+            .symbolEffect(.bounce, value: heartTaps)
+            .frame(width: 48, height: 48)
+            .contentShape(Rectangle())
+            .scaleEffect(heartPressed ? 0.8 : 1)
+            .animation(.spring(duration: 0.3, bounce: 0.45), value: heartPressed)
+            .onTapGesture {
+                heartTaps += 1
+                if look.haptics { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                if liked == nil { Task { await PlaylistPicker.shared.favourite(PickTrack(s), true) } } else { Playback.command("like") }
+            }
+            .onLongPressGesture(minimumDuration: 0.35, maximumDistance: 20, perform: pick, onPressingChanged: { heartPressed = $0 })
+            .accessibilityElement()
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(L("Favourite", "Favorit"))
+            .accessibilityHint(L("Hold to pick a playlist", "Halten, um eine Playlist auszusuchen"))
+            .accessibilityAction(named: Text(L("Add to playlist", "Zu Playlist hinzufügen")), pick)
     }
 
     private func progress(_ s: WebPlayer.State?) -> some View {
@@ -202,6 +295,7 @@ struct NowPlayingView: View {
                     ZStack(alignment: .leading) {
                         Capsule().fill(.white.opacity(0.22))
                         Capsule().fill(tintStyle).frame(width: max(6, g.size.width * frac))
+                            .animation(scrub == nil && s?.playing == true ? .linear(duration: 0.5) : nil, value: frac)   // glides instead of ticking
                     }
                     .frame(height: scrub == nil ? 5 : 9)
                     .frame(maxHeight: .infinity)

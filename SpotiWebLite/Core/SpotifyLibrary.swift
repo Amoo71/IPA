@@ -123,6 +123,7 @@ final class SpotifyAccount {
     }
 
     func disconnect() {
+        LibraryStore.shared.forgetUser()
         Keychain.set(nil, for: "sp.refresh")
         Self.saveKeyFile()
         accessToken = nil
@@ -241,6 +242,21 @@ struct LibraryItem: Codable, Identifiable, Hashable {
     let name: String
     let subtitle: String
     let image: String?
+    /// Playlists: owner's id and whether others may edit (which ones songs can be added to).
+    var owner: String? = nil
+    var shared: Bool? = nil
+}
+
+struct ArtistRef: Hashable, Identifiable, Codable {
+    let name: String
+    let spotifyID: String
+    var id: String { spotifyID }
+}
+
+/// Exact Spotify song behind a title.
+struct TrackInfo {
+    let uri: String
+    let artists: [ArtistRef]
 }
 
 enum LibrarySection: String, CaseIterable, Identifiable, Codable {
@@ -330,7 +346,7 @@ final class LibraryStore {
         var failure: Error?
         let jobs: [(LibrarySection, String, Int, String?, (([String: Any]) -> LibraryItem?))] = [
             (.playlists, "me/playlists?limit=50", 40, nil, { o in
-                Self.item(o, subtitle: (o["owner"] as? [String: Any])?["display_name"] as? String ?? "Playlist") }),
+                Self.playlist(o) }),
             (.songs, "me/tracks?limit=50", 200, nil, { o in
                 (o["track"] as? [String: Any]).flatMap { t in Self.item(t, subtitle: Self.artists(t), imageFrom: t["album"] as? [String: Any]) } }),
             (.albums, "me/albums?limit=50", 40, nil, { o in
@@ -387,18 +403,136 @@ final class LibraryStore {
         item.uri.split(separator: ":").last.map(String.init) ?? item.id
     }
 
-    func createPlaylist(name: String, description: String, isPublic: Bool) async throws {
+    @discardableResult
+    func createPlaylist(name: String, description: String, isPublic: Bool) async throws -> LibraryItem? {
         var body: [String: Any] = ["name": name, "public": isPublic]
         if !description.isEmpty { body["description"] = description }
-        _ = try await send("POST", "me/playlists", body: body)
-        await refresh()
+        let data = try await send("POST", "me/playlists", body: body)
+        guard let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let new = Self.playlist(o) else {
+            await refresh()
+            return nil
+        }
+        // put on top at once instead of loading everything again
+        items[LibrarySection.playlists.rawValue, default: []].insert(new, at: 0)
+        if let t = totals[LibrarySection.playlists.rawValue] { totals[LibrarySection.playlists.rawValue] = t + 1 }
+        saveCache()
+        return new
+    }
+
+    // MARK: Adding songs to playlists, finding the song and its artists
+
+    @ObservationIgnored private var userID: String? = UserDefaults.standard.string(forKey: "sp.userID")
+    @ObservationIgnored private var resolved: [String: TrackInfo] = [:]
+
+    /// Own and shared playlists (Spotify refuses every other one). Unknown owner = shown, Spotify decides.
+    var editablePlaylists: [LibraryItem] {
+        let all = list(.playlists)
+        guard let me = ownerID(all) else { return all }
+        return all.filter { $0.owner == nil || $0.owner == me || $0.shared == true }
+    }
+    private func ownerID(_ all: [LibraryItem]) -> String? {
+        if userID == nil, SpotifyAccount.shared.canLoad, !askedUser {
+            askedUser = true
+            Task {
+                if let o = try? await get(URL(string: "https://api.spotify.com/v1/me")!), let id = o["id"] as? String {
+                    UserDefaults.standard.set(id, forKey: "sp.userID")
+                    userID = id
+                    items = items            // lists that filter by owner update
+                }
+            }
+        }
+        return userID
+    }
+    @ObservationIgnored private var askedUser = false
+    func forgetUser() { userID = nil; askedUser = false; UserDefaults.standard.removeObject(forKey: "sp.userID") }
+
+    /// Added since the app started: a second tap doesn't put the song in twice.
+    @ObservationIgnored private var added: Set<String> = []
+
+    func add(uri: String, to playlist: LibraryItem) async throws {
+        let id = Self.spotifyID(playlist)
+        guard !added.contains(id + uri) else {
+            throw LibraryError.message(L("Already added to \(playlist.name).", "Schon zu \(playlist.name) hinzugefügt."))
+        }
+        let base = "https://api.spotify.com/v1/playlists/\(id)/"
+        var (status, _) = try await call("POST", URL(string: base + "items")!, body: ["uris": [uri]])
+        if status == 404 || status == 405 {          // older developer apps still use the previous address
+            (status, _) = try await call("POST", URL(string: base + "tracks")!, body: ["uris": [uri]])
+        }
+        switch status {
+        case 200..<300: added.insert(id + uri)
+        case 401, 403: throw LibraryError.message(L("Spotify only allows this for your own playlists.", "Spotify erlaubt das nur bei deinen eigenen Playlists."))
+        case 429: throw LibraryError.message(L("Spotify is slowing down requests – try again in a minute.", "Spotify bremst gerade – in einer Minute nochmal."))
+        default: throw LibraryError.message(L("Spotify didn't add the song (error \(status)).", "Spotify hat den Song nicht hinzugefügt (Fehler \(status))."))
+        }
+    }
+
+    func saveSong(uri: String) async throws { _ = try await send("PUT", "me/library?uris=\(uri)") }
+
+    func removeSong(uri: String) async throws {
+        _ = try await send("DELETE", "me/library?uris=\(uri)")
+        let key = LibrarySection.songs.rawValue
+        if let i = items[key]?.firstIndex(where: { $0.uri == uri }) {
+            items[key]?.remove(at: i)
+            if let t = totals[key] { totals[key] = max(0, t - 1) }
+            saveCache()
+        }
+    }
+
+    /// Which Spotify song is this? From the page if it said so, else the saved songs, else one search.
+    /// `artists`: also needs the artists' ids.
+    func resolve(_ t: PickTrack, artists wantArtists: Bool = false) async throws -> TrackInfo {
+        let key = t.title.lowercased() + "|" + t.artist.lowercased()
+        if let r = resolved[key], !wantArtists || !r.artists.isEmpty { return r }
+        func keep(_ i: TrackInfo) -> TrackInfo {
+            if resolved.count > 200 { resolved.removeAll() }
+            resolved[key] = i
+            return i
+        }
+        let uri = t.uri ?? items[LibrarySection.songs.rawValue]?.first {
+            $0.name.caseInsensitiveCompare(t.title) == .orderedSame && $0.subtitle.caseInsensitiveCompare(t.artist) == .orderedSame
+        }?.uri
+        if let uri {
+            if !wantArtists { return keep(TrackInfo(uri: uri, artists: [])) }
+            let o = try await get(URL(string: "https://api.spotify.com/v1/tracks/" + (uri.split(separator: ":").last.map(String.init) ?? ""))!)
+            return keep(TrackInfo(uri: uri, artists: Self.artistRefs(o)))
+        }
+        let first = t.artist.components(separatedBy: ", ").first ?? ""
+        let clean = t.title.replacingOccurrences(of: "\"", with: "")
+        for q in ["track:\"\(clean)\"" + (first.isEmpty ? "" : " artist:\"\(first)\""), clean + " " + first] {
+            var c = URLComponents(string: "https://api.spotify.com/v1/search")!
+            c.queryItems = [.init(name: "q", value: q), .init(name: "type", value: "track"), .init(name: "limit", value: "10")]
+            let o = try await get(c.url!)
+            let found = ((o["tracks"] as? [String: Any])?["items"] as? [[String: Any]]) ?? []
+            func score(_ s: [String: Any]) -> Int {
+                var n = 0
+                let name = s["name"] as? String ?? "", by = Self.artists(s)
+                if name.caseInsensitiveCompare(t.title) == .orderedSame { n += 6 } else if name.localizedCaseInsensitiveContains(t.title) { n += 2 }
+                if by.caseInsensitiveCompare(t.artist) == .orderedSame { n += 5 } else if !first.isEmpty, by.localizedCaseInsensitiveContains(first) { n += 4 }
+                if !t.album.isEmpty, ((s["album"] as? [String: Any])?["name"] as? String)?.caseInsensitiveCompare(t.album) == .orderedSame { n += 3 }
+                if t.durationMs > 0, let d = (s["duration_ms"] as? NSNumber)?.intValue, abs(d - t.durationMs) < 2500 { n += 3 }
+                return n
+            }
+            // a wrong song in a playlist is worse than none: title and artist must fit
+            if let best = found.max(by: { score($0) < score($1) }), score(best) >= (first.isEmpty ? 6 : 8), let u = best["uri"] as? String {
+                return keep(TrackInfo(uri: u, artists: Self.artistRefs(best)))
+            }
+        }
+        throw LibraryError.message(L("Couldn't find this song on Spotify.", "Diesen Song konnte ich bei Spotify nicht eindeutig finden."))
+    }
+
+    private nonisolated static func artistRefs(_ o: [String: Any]) -> [ArtistRef] {
+        ((o["artists"] as? [[String: Any]]) ?? []).compactMap { a in
+            guard let n = a["name"] as? String, let i = a["id"] as? String else { return nil }
+            return ArtistRef(name: n, spotifyID: i)
+        }
     }
 
     func renamePlaylist(_ item: LibraryItem, name: String, description: String?) async throws {
         var body: [String: Any] = ["name": name]
         if let description { body["description"] = description }
         _ = try await send("PUT", "playlists/\(Self.spotifyID(item))", body: body)
-        replace(item, in: .playlists) { LibraryItem(id: $0.id, uri: $0.uri, name: name, subtitle: $0.subtitle, image: $0.image) }
+        replace(item, in: .playlists) { LibraryItem(id: $0.id, uri: $0.uri, name: name, subtitle: $0.subtitle, image: $0.image, owner: $0.owner, shared: $0.shared) }
     }
 
     /// Playlists: unfollow (Spotify's "delete"). Songs/albums: remove from library. Artists: unfollow.
@@ -413,7 +547,10 @@ final class LibraryStore {
     private func replace(_ item: LibraryItem, in section: LibrarySection, with f: (LibraryItem) -> LibraryItem?) {
         var list = items[section.rawValue] ?? []
         if let i = list.firstIndex(where: { $0.id == item.id }) {
-            if let n = f(list[i]) { list[i] = n } else { list.remove(at: i) }
+            if let n = f(list[i]) { list[i] = n } else {
+                list.remove(at: i)
+                if let t = totals[section.rawValue] { totals[section.rawValue] = max(0, t - 1) }
+            }
             items[section.rawValue] = list
             saveCache()
         }
@@ -512,7 +649,7 @@ final class LibraryStore {
                 let before = cachedTotal ?? cached.count
                 // nothing changed: same count, same newest entries → one request was enough
                 if n == 0, total == before, out.count <= cached.count,
-                   zip(out, cached).allSatisfy({ $0.id == $1.id && $0.name == $1.name && $0.image == $1.image }) {
+                   zip(out, cached).allSatisfy({ $0.id == $1.id && $0.name == $1.name && $0.image == $1.image && $0.owner == $1.owner }) {
                     return (cached, total)
                 }
                 // only new entries on top (newest first): load just those, keep the saved rest
@@ -531,6 +668,14 @@ final class LibraryStore {
     private nonisolated static func item(_ o: [String: Any], subtitle: String, imageFrom: [String: Any]? = nil) -> LibraryItem? {
         guard let id = o["id"] as? String, let uri = o["uri"] as? String, let name = o["name"] as? String else { return nil }
         return LibraryItem(id: id, uri: uri, name: name, subtitle: subtitle, image: image(imageFrom ?? o))
+    }
+
+    private nonisolated static func playlist(_ o: [String: Any]) -> LibraryItem? {
+        let owner = o["owner"] as? [String: Any]
+        var i = item(o, subtitle: owner?["display_name"] as? String ?? "Playlist")
+        i?.owner = owner?["id"] as? String
+        i?.shared = o["collaborative"] as? Bool
+        return i
     }
 
     private nonisolated static func artists(_ o: [String: Any]) -> String {

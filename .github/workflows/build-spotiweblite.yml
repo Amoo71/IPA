@@ -70,7 +70,7 @@ jobs:
           PLIST
           sed -i '' -e 's/^          //' build/manifest.plist
           plutil -lint build/manifest.plist
-          gh release create "$TAG" "$FILE" build/manifest.plist --title "SpotiWebLite Build ${GITHUB_RUN_NUMBER}" \
+          gh release create "$TAG" "$FILE" build/manifest.plist --title "SpotiWebLite 3.0 (Build ${GITHUB_RUN_NUMBER})" \
             --notes "Unsigniertes SpotiWebLite-IPA für LiveContainer. Commit ${GITHUB_SHA}" --target "$GITHUB_SHA" --latest=false
           # ... and the always-latest link.
           gh release view spotiweblite-latest >/dev/null 2>&1 || \

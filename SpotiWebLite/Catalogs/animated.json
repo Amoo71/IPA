@@ -1,0 +1,695 @@
+{
+ "name": "SpotiWebLite – animated",
+ "items": [
+  {
+   "name": "Black Hole",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/BlackHole.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/BlackHole.gif"
+  },
+  {
+   "name": "Night City",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/Night_City.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/Night_City.gif"
+  },
+  {
+   "name": "Solar System",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/SolarSystem.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/SolarSystem.gif"
+  },
+  {
+   "name": "Balatro",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/BalatroMenu.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/balatro.gif"
+  },
+  {
+   "name": "Neon Lines",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/neon_lines.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/neon_lines.gif"
+  },
+  {
+   "name": "Event Horizon",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/EventHorizon.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/EventHorizon.gif"
+  },
+  {
+   "name": "Space",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/Space.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/Space.gif"
+  },
+  {
+   "name": "Nexus",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/Nexus.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/Nexus.gif"
+  },
+  {
+   "name": "Project Hail Mary",
+   "authors": "squair.xyz",
+   "package": "https://raw.githubusercontent.com/squairdev/squair.xyz/HEAD/public/wallpapers/Project_Hail_Mary.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/squairdev/squair.xyz/HEAD/public/gifs/Project_Hail_Mary.gif"
+  },
+  {
+   "name": "FrutigerAeroV1",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/FrutigerAeroV1.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/FrutigerAeroV1.gif"
+  },
+  {
+   "name": "Stars",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/Stars.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/Stars.gif"
+  },
+  {
+   "name": "Tinted Cubes",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/TintedCubes.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/TintedCubes.gif"
+  },
+  {
+   "name": "Spinning Squares",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Spinning_Squares.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Spinning_Squares.gif"
+  },
+  {
+   "name": "Exploding Colors",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/ExplodingColors.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/ExplodingColors.gif"
+  },
+  {
+   "name": "Cubes!",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/Cubes.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/Cubes.gif"
+  },
+  {
+   "name": "Wave Hills",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/Waves_Bundle_Static.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/Waves_Bundle_Static.gif"
+  },
+  {
+   "name": "Wave Hills (Gyro)",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/Waves_Bundle_Gyro.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/Waves_Bundle_Gyro.gif"
+  },
+  {
+   "name": "I am in.",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/i_am_in.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/i_am_in.gif"
+  },
+  {
+   "name": "Cipher",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/Cipher.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/Cipher.gif"
+  },
+  {
+   "name": "Oblivion Rune",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Oblivion_Rune.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Oblivion_Rune.gif"
+  },
+  {
+   "name": "Starlight Glimmer",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Starlight_Glimmer.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Starlight_Glimmer.gif"
+  },
+  {
+   "name": "Blending Blur",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Blending_Blur_Tail.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Blending_Blur_Tail.gif"
+  },
+  {
+   "name": "Swelvy",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/Swelvy.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/Swelvy.gif"
+  },
+  {
+   "name": "Purple Wave",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/wave.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/PurpleWave.gif"
+  },
+  {
+   "name": "Gyro Depths",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/GyroDepths.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/GyroDepths.gif"
+  },
+  {
+   "name": "Aqua Collection",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/AquaCollection.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/AquaCollection.gif"
+  },
+  {
+   "name": "iOS_INTERNAL",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/Static_iOS_Internal.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/Static_iOS_Internal.gif"
+  },
+  {
+   "name": "WATCH26",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/WATCH26.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/WATCH26.gif"
+  },
+  {
+   "name": "Persona 5 Royal",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/P5RTheme.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/P5RTheme.gif"
+  },
+  {
+   "name": "Persona 3 Classic",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/P3ClassicTheme.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/P3ClassicTheme.gif"
+  },
+  {
+   "name": "Persona 3 Reload (pause menu)",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/Persona3.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/Persona3.gif"
+  },
+  {
+   "name": "Persona 3 FeMC",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/P3FEMCTheme.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/P3FEMCTheme.gif"
+  },
+  {
+   "name": "Flappy Bird",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/FlappyBird.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/FlappyBird.gif"
+  },
+  {
+   "name": "Super Mario Bros.",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/SuperMarioBros.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/SuperMarioBros.gif"
+  },
+  {
+   "name": "Sonic Mania Mirage Saloon",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/smania.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/SonicManiaMirageSaloon.gif"
+  },
+  {
+   "name": "Deltarune (Garden of Hopes and Dreams)",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/Deltarune_Garden_of_Hopes_and_Dreams_.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/Deltarune_Garden_of_Hopes_and_Dreams_.gif"
+  },
+  {
+   "name": "Minecraft Totems",
+   "authors": "LSNguyen",
+   "package": "https://raw.githubusercontent.com/nguyenls3005-cell/LSNguyen-repo/main/packages/MINECRAFT.TENDIES",
+   "thumbnail": "https://raw.githubusercontent.com/nguyenls3005-cell/LSNguyen-repo/main/assets/IMG_0771.png"
+  },
+  {
+   "name": "Minecraft Panorama",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/MCPanorama.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/MCPanorama.gif"
+  },
+  {
+   "name": "Among Us",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/Amogus.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/Amogus.gif"
+  },
+  {
+   "name": "Mario Galaxy",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/MarioGalaxy.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/galaxy.gif"
+  },
+  {
+   "name": "MarioYoshi",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/MarioYoshi.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/MarioYoshi.gif"
+  },
+  {
+   "name": "Animal Crossing Seasons",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/AnimalCrossingSeasons.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/AnimalCrossingSeasons.gif"
+  },
+  {
+   "name": "Night",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Night.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Night.gif"
+  },
+  {
+   "name": "Snoopy",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/Snoopy.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/Snoopy.gif"
+  },
+  {
+   "name": "Snoopy on the moon",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Snoopy_on_the_moon.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Snoopy_on_the_moon.gif"
+  },
+  {
+   "name": "Flower Boy",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/flower_boy_v1.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/FlowerBoy.gif"
+  },
+  {
+   "name": "The Odyssey",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/The_Odyssey.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/The_Odyssey.gif"
+  },
+  {
+   "name": "Sheikah Slate (Zelda BOTW)",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/SheikahSlate.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/SheikahSlate.gif"
+  },
+  {
+   "name": "Ben10-V1",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Ben10-V1.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Ben10-V1.gif"
+  },
+  {
+   "name": "Nintendo Switch",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/NintendoSwitch.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/NintendoSwitch.gif"
+  },
+  {
+   "name": "Wii boot/home",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/wiiFIX.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/wiiFIX.gif"
+  },
+  {
+   "name": "DVD Screensaver",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/DVDcolor.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/DVDcolor.gif"
+  },
+  {
+   "name": "SpinningGear",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/SpinningGear.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/SpinningGear.gif"
+  },
+  {
+   "name": "Blasphemous",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Blasphemous_.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Blasphemous_.gif"
+  },
+  {
+   "name": "The Metamorphosis",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/The_Metamorphosis.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/The_Metamorphosis.gif"
+  },
+  {
+   "name": "JieYuan from Arknights",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/JieYuan_from_Arknights.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/JieYuan_from_Arknights.gif"
+  },
+  {
+   "name": "Hoshimachi Suisei 2",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Hoshimachi_Suisei_2.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Hoshimachi_Suisei_2.gif"
+  },
+  {
+   "name": "Akiyama Mizuki",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Akiyama_Mizuki.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Akiyama_Mizuki.gif"
+  },
+  {
+   "name": "Nazuna Nanakusa",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Nazuna_Nanakusa.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Nazuna_Nanakusa.gif"
+  },
+  {
+   "name": "Dragon Ball",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Dragon_Ball.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Dragon_Ball.gif"
+  },
+  {
+   "name": "A7X dark and light wallpaper",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/A7X_dark_and_light_wallpaper.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/A7X_dark_and_light_wallpaper.gif"
+  },
+  {
+   "name": "Megadeth",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Megadeth.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Megadeth.gif"
+  },
+  {
+   "name": "Umamusume Loading Screen",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Umamusume_Loading_Screen.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Umamusume_Loading_Screen.gif"
+  },
+  {
+   "name": "Rainbow Sprinkles",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/RainbowSprinkles.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/sprinkles.gif"
+  },
+  {
+   "name": "iSoda",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/iSoda.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/iSoda.gif"
+  },
+  {
+   "name": "WiiBeer",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/WiiBeer.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/WiiBeer.gif"
+  },
+  {
+   "name": "Wii Homebrew Channel Red",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/HomebrewChannelRed.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/HomebrewChannelRed.gif"
+  },
+  {
+   "name": "Graduation",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/Graduation.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/Graduation.gif"
+  },
+  {
+   "name": "Graduation Album",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/Graduation_Album.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/Graduation_Album.gif"
+  },
+  {
+   "name": "YE Donda Era",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/YE_Donda_Era.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/YE_Donda_Era.gif"
+  },
+  {
+   "name": "Kanye West",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/kanyewest.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/kanyewest.gif"
+  },
+  {
+   "name": "Playboi Carti - Die Lit",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/PlayboiCarti-DieLit.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/PlayboiCarti-DieLit.gif"
+  },
+  {
+   "name": "wannaplay",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/wannaplay.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/wannaplay.gif"
+  },
+  {
+   "name": "LittleBigPlanet",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/LittleBigPlanet.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/LittleBigPlanet.gif"
+  },
+  {
+   "name": "LookOut3D",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/LookOut3D.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/LookOut3D.gif"
+  },
+  {
+   "name": "Niko",
+   "authors": "squair.xyz",
+   "package": "https://raw.githubusercontent.com/squairdev/squair.xyz/HEAD/public/wallpapers/niko.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/squairdev/squair.xyz/HEAD/public/gifs/niko.gif"
+  },
+  {
+   "name": "Kasaneteto",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Kasaneteto.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Kasaneteto.gif"
+  },
+  {
+   "name": "Togi-maxxing",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Togi_maxxing.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Togi_maxxing.gif"
+  },
+  {
+   "name": "Moe-Style Zenitsu",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Moe-Style-Zenitsu.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/moe-style-zenitsu.gif"
+  },
+  {
+   "name": "Yo-Kai Watch",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Yo_Kai_Watch.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Yo_Kai_Watch.gif"
+  },
+  {
+   "name": "Shin chan",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Shin_chan.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Shin_chan.gif"
+  },
+  {
+   "name": "Patrick Star",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Patrick_Star.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Patrick_Star.gif"
+  },
+  {
+   "name": "Patrick on a Seahorse",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/PatrickSeahorse.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/PatrickSeahorse.gif"
+  },
+  {
+   "name": "Spongbob",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Spongbob.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Spongbob.gif"
+  },
+  {
+   "name": "Bowser Jr.",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/Bowser-Jr.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/BowserJr.gif"
+  },
+  {
+   "name": "Roblox",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Roblox.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Roblox.gif"
+  },
+  {
+   "name": "FatCat",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/FatCat.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/FatCat.gif"
+  },
+  {
+   "name": "A Dog and Two Cats Wearing Headphone",
+   "authors": "LSNguyen",
+   "package": "https://raw.githubusercontent.com/nguyenls3005-cell/LSNguyen-repo/main/packages/nugget_wallpaper_a_cat_and_a_dog_wearing_headphones.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/nguyenls3005-cell/LSNguyen-repo/main/assets/IMG_0544.png"
+  },
+  {
+   "name": "Live Cute Cat Dancing",
+   "authors": "LSNguyen",
+   "package": "https://raw.githubusercontent.com/nguyenls3005-cell/LSNguyen-repo/main/packages/live_wallpaper_cute_cats_dancing.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/nguyenls3005-cell/LSNguyen-repo/main/assets/IMG_0548.png"
+  },
+  {
+   "name": "Green Porche 911 GT3 RS",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Green_Porche_911_GT3_RS.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Green_Porche_911_GT3_RS.gif"
+  },
+  {
+   "name": "Cloudzv2",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Cloudzv2.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Cloudzv2.gif"
+  },
+  {
+   "name": "Tennis V2",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Tennis_V2.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Tennis_V2.gif"
+  },
+  {
+   "name": "nookphone",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/nookphone.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/nookphone.gif"
+  },
+  {
+   "name": "Gojo",
+   "authors": "win97",
+   "package": "https://raw.githubusercontent.com/zylovehh/win97/main/wallpapers/gojo-2.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/zylovehh/win97/main/wallpapers/gojo-2-thumb.jpg"
+  },
+  {
+   "name": "Spider-Man Comic",
+   "authors": "win97",
+   "package": "https://raw.githubusercontent.com/zylovehh/win97/main/wallpapers/spider-man.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/zylovehh/win97/main/wallpapers/spider-man-thumb.jpg"
+  },
+  {
+   "name": "Spidey spin",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Spidey_spin.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Spidey_spin.gif"
+  },
+  {
+   "name": "BLACK spidey",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/BLACK_spidey.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/BLACK_spidey.gif"
+  },
+  {
+   "name": "Floating Spiderman with Gyro",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Floating_Spider_Man_with_gyro.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Floating_Spider_Man_with_gyro.gif"
+  },
+  {
+   "name": "Death Note",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Death_Note_.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Death_Note_.gif"
+  },
+  {
+   "name": "Goro Akechi",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Goro_Akechi_.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Goro_Akechi_.gif"
+  },
+  {
+   "name": "happy new year 2026",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/happy_new_year_2026.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/happy_new_year_2026.gif"
+  },
+  {
+   "name": "Zootopia 2",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Zootopia_2__better_.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Zootopia_2__better_.gif"
+  },
+  {
+   "name": "Girl with Black Liquid Rain",
+   "authors": "LSNguyen",
+   "package": "https://raw.githubusercontent.com/nguyenls3005-cell/LSNguyen-repo/main/packages/thetorturedpoetsdepartment.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/nguyenls3005-cell/LSNguyen-repo/main/assets/IMG_0554.png"
+  },
+  {
+   "name": "Girl Gyro",
+   "authors": "LSNguyen",
+   "package": "https://raw.githubusercontent.com/nguyenls3005-cell/LSNguyen-repo/main/packages/Girlgyro.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/nguyenls3005-cell/LSNguyen-repo/main/assets/IMG_0435.png"
+  },
+  {
+   "name": "Divine touch 1.1",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Divine_touch_1_1.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Divine_touch_1_1.gif"
+  },
+  {
+   "name": "positions",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/positions.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/positions.gif"
+  },
+  {
+   "name": "JuiceWRLD",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/JuiceWRLD.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/JuiceWRLD.gif"
+  },
+  {
+   "name": "MOJO Carrot",
+   "authors": "Nugget / Cowabunga",
+   "package": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers/custom/MOJOCARROT.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/previews/custom/gifs/MOJOCarrot.gif"
+  },
+  {
+   "name": "Discord",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/discord.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/discord.gif"
+  },
+  {
+   "name": "AltStore PAL",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/AltStore_PAL.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/AltStore_PAL.gif"
+  },
+  {
+   "name": "SideStore",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/SideStore.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/SideStore.gif"
+  },
+  {
+   "name": "Sadboy",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Sadboy.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Sadboy.gif"
+  },
+  {
+   "name": "enchanted love",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/enchanted_love.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/enchanted_love.gif"
+  },
+  {
+   "name": "Manhattan Cafe",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/Manhattan_Cafe.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/Manhattan_Cafe.gif"
+  },
+  {
+   "name": "The Wave",
+   "authors": "CAPlayground",
+   "package": "https://raw.githubusercontent.com/CAPlayground/wallpapers/refs/heads/main/wallpapers/The_Wave.tendies",
+   "thumbnail": "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/previews/gif/The_Wave.gif"
+  }
+ ]
+}

@@ -484,6 +484,8 @@ final class Appearance {
     var webTheme: WebTheme = Store.pick("webtheme", .oled) { didSet { Store.set(webTheme.rawValue, "webtheme") } }
     var useAccent: Bool = Store.bool("useaccent", false) { didSet { Store.set(useAccent, "useaccent") } }
     var cleanPage: Bool = Store.bool("cleanpage", true) { didSet { Store.set(cleanPage, "cleanpage") } }
+    /// Tapping a song row always plays it (links in the row don't open pages).
+    var tapPlays: Bool = Store.bool("tapplays", true) { didSet { Store.set(tapPlays, "tapplays") } }
     var strip: StripMode = Store.pick("strip", .auto) { didSet { Store.set(strip.rawValue, "strip") } }
     var backSwipe: Bool = Store.bool("backswipe", true) { didSet { Store.set(backSwipe, "backswipe") } }
 
@@ -657,7 +659,7 @@ final class Appearance {
 
     /// Everything that changes the web page itself.
     var webSignature: String {
-        "\(desktopMode)|\(desktopZoom)|\(mobileZoom)|\(webTheme.rawValue)|\(useAccent)|\(accentHex)|\(accent2Hex)|\(cleanPage)|\(nav.rawValue)|\(nativePlayer)|"
+        "\(desktopMode)|\(desktopZoom)|\(mobileZoom)|\(webTheme.rawValue)|\(useAccent)|\(accentHex)|\(accent2Hex)|\(cleanPage)|\(nav.rawValue)|\(nativePlayer)|\(tapPlays)|"
             + "\(miniCustom)|\(miniRadius)|\(miniScale)|\(miniInset)|\(miniBackground.rawValue)|\(miniShadow)|\(miniCoverRadius)|\(miniCoverScale)|\(miniTextScale)|\(glassMaterial.rawValue)|\(glassTint)|\(glassTintSource.rawValue)|\(glassTintHex)|"
             + "\(sepOn)|\(sepSpotify)|\(sepThickness)|\(sepColorHex)|\(sepOpacity)|\(sepInset)|\(sepStyle.rawValue)|\(listSpacing)|\(listSpacingSpotify)|"
             + "\(glassRim)|\(glassRimWidth)|\(accentGradient)"     // used by the mini player's glass/accent look too
@@ -699,6 +701,7 @@ final class Appearance {
         cleanPage = Store.bool("cleanpage", true)
         strip = Store.pick("strip", .auto)
         backSwipe = Store.bool("backswipe", true)
+        tapPlays = Store.bool("tapplays", true)
         theme = Store.pick("theme", .oled)
         intensity = Store.double("intensity", 1.0)
         pauseInLowPower = Store.bool("lowpower", true)

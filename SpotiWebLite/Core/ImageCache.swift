@@ -50,10 +50,13 @@ final class ImageCache {
 struct CachedImage: View {
     let url: URL
     var maxPixel: CGFloat = 360
+    /// Keeps the old picture until the new one is there and crossfades (player cover).
+    var fade = false
     @State private var image: UIImage?
 
-    init(url: URL, maxPixel: CGFloat = 360) {
+    init(url: URL, maxPixel: CGFloat = 360, fade: Bool = false) {
         self.url = url
+        self.fade = fade
         self.maxPixel = maxPixel
         // already loaded once → shown in the very first frame (no grey flash while scrolling back)
         _image = State(initialValue: MainActor.assumeIsolated { ImageCache.shared.cached(url, maxPixel: maxPixel) })
@@ -63,20 +66,26 @@ struct CachedImage: View {
     private struct Key: Equatable { let url: URL; let net: Int }
 
     var body: some View {
-        Group {
+        ZStack {
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
+                    .id(fade ? ObjectIdentifier(image) : nil)
+                    .transition(.opacity)
             } else {
                 Color.white.opacity(0.08)
             }
         }
         .task(id: Key(url: url, net: image == nil ? Net.shared.generation : 0)) {
-            if let c = ImageCache.shared.cached(url, maxPixel: maxPixel) { if image !== c { image = c }; return }
+            if let c = ImageCache.shared.cached(url, maxPixel: maxPixel) {
+                if image !== c { if fade { withAnimation(.smooth(duration: 0.35)) { image = c } } else { image = c } }
+                return
+            }
             // rows that only fly by while scrolling fast start no download at all
             if !url.isFileURL { try? await Task.sleep(nanoseconds: 50_000_000) }
             if Task.isCancelled { return }
             let loaded = await ImageCache.shared.load(url, maxPixel: maxPixel)
-            if !Task.isCancelled, let loaded { image = loaded }
+            guard !Task.isCancelled else { return }
+            if fade { withAnimation(.smooth(duration: 0.35)) { image = loaded } } else if let loaded { image = loaded }
         }
     }
 }

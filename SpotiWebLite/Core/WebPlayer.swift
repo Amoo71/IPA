@@ -26,6 +26,8 @@ final class WebPlayer {
         var liked: Bool? = nil
         var shuffle: Bool? = nil
         var repeatMode: String? = nil     // "false", "true" (context) or "mixed" (one track)
+        var uri: String? = nil            // when the page tells which song it is
+        var artists: [ArtistRef] = []     // with ids, when known
 
         /// Position now, moved on from the last snapshot while playing.
         func position(at now: Date = Date()) -> Int {
@@ -74,6 +76,15 @@ final class WebPlayer {
     @ObservationIgnored private var retryTask: Task<Void, Never>?
     @ObservationIgnored private var crashes: [Date] = []
     @ObservationIgnored private var applyTask: Task<Void, Never>?
+    private struct Pressed { var playing: Bool?; var liked: Bool?; var shuffle: Bool? }
+    @ObservationIgnored private var pressed = Pressed()
+    @ObservationIgnored private var pressedUntil = Date.distantPast
+    @ObservationIgnored private var seekUntil = Date.distantPast
+    @ObservationIgnored private var pressedTask: Task<Void, Never>?
+    /// "title|artist" – changes only with the song (lists mark the running one without redrawing all the time).
+    private(set) var nowKey = ""
+    /// Goes up when a page was opened from the player: library and player get out of the way.
+    private(set) var reveal = 0
     /// Page scrolled down (for the auto-collapsing bar).
     var scrolledDown = false
     @ObservationIgnored private var band: CGFloat = 0
@@ -303,6 +314,13 @@ final class WebPlayer {
 
     func reloadPage() { if webView.url == nil || failed { retryLoad() } else { webView.reload() } }
 
+    /// Shows a page (artist, search …) without starting anything.
+    func show(_ path: String) {
+        open(path, autoplay: false)
+        withAnimation(.smooth(duration: 0.34)) { showPlayer = false }
+        reveal += 1
+    }
+
     /// Songs play the same way as everything else: open their page, press its play button.
     func play(track uri: String) { open(uri) }
 
@@ -342,10 +360,32 @@ final class WebPlayer {
     func command(_ c: String, _ arg: Int = 0) {
         // optimistic: the bar/lock screen move at once instead of waiting for the next snapshot
         if c == "seek", var s = state {
+            seekUntil = Date().addingTimeInterval(1.2)
             s.positionMs = arg
             s.received = Date()
             state = s
             onState?(s)
+        }
+        if var s = state, ["toggle", "play", "pause", "like", "shuffle"].contains(c) {
+            if Date() >= pressedUntil { pressed = Pressed() }
+            s.positionMs = s.position()
+            s.received = Date()
+            switch c {
+            case "toggle": s.playing.toggle(); pressed.playing = s.playing
+            case "play": s.playing = true; pressed.playing = true
+            case "pause": s.playing = false; pressed.playing = false
+            case "shuffle": if let v = s.shuffle { s.shuffle = !v; pressed.shuffle = !v }
+            default: if let v = s.liked { s.liked = !v; pressed.liked = !v }
+            }
+            pressedUntil = Date().addingTimeInterval(1.6)
+            state = s
+            onState?(s)
+            // afterwards the page's real state counts again (also if Spotify refused)
+            pressedTask?.cancel()
+            pressedTask = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 1_700_000_000)
+                if !Task.isCancelled { self?.webView.evaluateJavaScript("window.__lswTick && window.__lswTick(); 0", completionHandler: nil) }
+            }
         }
         webView.evaluateJavaScript("window.__lswCmd && window.__lswCmd('\(c)', \(arg)); 0", completionHandler: nil)
     }
@@ -410,7 +450,7 @@ final class WebPlayer {
             webView.load(URLRequest(url: webView.url ?? startURL))
             return
         }
-        webView.evaluateJavaScript("window.__lswSetNP && window.__lswSetNP(\(Appearance.shared.nativePlayer)); window.__lswSetCSS && window.__lswSetCSS(\(Self.js(buildCSS()))); window.__lswSetNav && window.__lswSetNav('\(navMode)'); window.__lswSetZoom && window.__lswSetZoom(\(zoom)); window.__lswSetClean && window.__lswSetClean(\(Appearance.shared.cleanPage)); window.__lswSetMini && window.__lswSetMini(\(Self.miniSizes.text), \(Self.miniSizes.cover)); 0", completionHandler: nil)
+        webView.evaluateJavaScript("window.__lswSetNP && window.__lswSetNP(\(Appearance.shared.nativePlayer)); window.__lswSetCSS && window.__lswSetCSS(\(Self.js(buildCSS()))); window.__lswSetNav && window.__lswSetNav('\(navMode)'); window.__lswSetZoom && window.__lswSetZoom(\(zoom)); window.__lswSetClean && window.__lswSetClean(\(Appearance.shared.cleanPage)); window.__lswSetTap && window.__lswSetTap(\(Appearance.shared.tapPlays)); window.__lswSetMini && window.__lswSetMini(\(Self.miniSizes.text), \(Self.miniSizes.cover)); 0", completionHandler: nil)
     }
 
     /// Script add-ons only take effect on a fresh page load.
@@ -437,7 +477,7 @@ final class WebPlayer {
         guard let wv = _webView else { return }
         let ucc = wv.configuration.userContentController
         ucc.removeAllUserScripts()
-        let boot = "window.__lswBoot = {css: \(Self.js(buildCSS())), nav: '\(navMode)', desktop: \(desktop), zoom: \(zoom), clean: \(Appearance.shared.cleanPage), band: \(Int(band)), np: \(Appearance.shared.nativePlayer), mts: \(Self.miniSizes.text), mcs: \(Self.miniSizes.cover)};"
+        let boot = "window.__lswBoot = {css: \(Self.js(buildCSS())), nav: '\(navMode)', desktop: \(desktop), zoom: \(zoom), clean: \(Appearance.shared.cleanPage), tap: \(Appearance.shared.tapPlays), band: \(Int(band)), np: \(Appearance.shared.nativePlayer), mts: \(Self.miniSizes.text), mcs: \(Self.miniSizes.cover)};"
         ucc.addUserScript(WKUserScript(source: boot + Self.bridgeJS, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         for s in AddonStore.shared.injectedScripts {
             ucc.addUserScript(WKUserScript(source: s.code, injectionTime: s.atStart ? .atDocumentStart : .atDocumentEnd, forMainFrameOnly: true))
@@ -493,7 +533,19 @@ final class WebPlayer {
     fileprivate func handle(_ body: Any) {
         guard let d = body as? [String: Any] else { return }
         if let o = d["opn"] as? Int {
-            opening = o < 0 ? .failed : nil
+            if o > 0, let p = d["op"] as? String { lastOpen = p.isEmpty ? nil : p }
+            opening = o < 0 ? .failed : o > 0 ? .loading : nil
+            return
+        }
+        if let k = d["pick"] as? [String: Any], let t = k["t"] as? String {
+            func str(_ key: String) -> String? { (k[key] as? String).flatMap { $0.isEmpty ? nil : $0 } }
+            if Appearance.shared.haptics { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+            PlaylistPicker.shared.track = PickTrack(title: t, artist: str("a") ?? "", album: str("al") ?? "", artwork: str("art").flatMap(URL.init(string:)),
+                                                    uri: str("u"), durationMs: (k["d"] as? NSNumber)?.intValue ?? 0)
+            return
+        }
+        if d["unlike"] != nil {
+            if let s = state { Task { await PlaylistPicker.shared.unlike(PickTrack(s)) } }
             return
         }
         if let sd = d["sd"] as? Int {
@@ -541,7 +593,7 @@ final class WebPlayer {
         }
         let title = d["t"] as? String ?? ""
         guard !title.isEmpty else { return }
-        let s = State(
+        var s = State(
             title: title,
             artist: d["a"] as? String ?? "",
             album: d["al"] as? String ?? "",
@@ -551,8 +603,24 @@ final class WebPlayer {
             durationMs: (d["d"] as? NSNumber)?.intValue ?? 0,
             liked: d["lk"] as? Bool,
             shuffle: d["sh"] as? Bool,
-            repeatMode: d["rp"] as? String
+            repeatMode: d["rp"] as? String,
+            uri: (d["u"] as? String).flatMap { $0.isEmpty ? nil : $0 },
+            artists: (d["ar"] as? [[String: Any]] ?? []).compactMap { a in
+                guard let n = a["n"] as? String, let i = a["i"] as? String else { return nil }
+                return ArtistRef(name: n, spotifyID: i)
+            }
         )
+        // just pressed: the page needs a moment, its old answer must not make the button jump back
+        if Date() < pressedUntil, title == state?.title {
+            if let p = pressed.playing { s.playing = p }
+            if let l = pressed.liked { s.liked = l }
+            if let sh = pressed.shuffle { s.shuffle = sh }
+        }
+        if Date() < seekUntil, let old = state, old.title == title, abs(old.position() - s.positionMs) > 2500 {
+            s.positionMs = old.position()
+        }
+        let now = s.title + "|" + s.artist
+        if now != nowKey { nowKey = now }
         if s != state { state = s }
         onState?(s)
     }
@@ -665,11 +733,15 @@ final class WebPlayer {
     static let navCSS = """
     html, body { touch-action: manipulation; overscroll-behavior: none; }
     [data-lsw-hide], [data-lsw-gone] { display: none !important; }
+    button, [role="button"], [data-testid="tracklist-row"] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
     html[data-lsw-clean] :is(footer, [data-testid*="footer" i]):not(:has([data-testid*="control-button"], [data-testid*="now-playing"], [role="progressbar"], [role="slider"], input)) { display: none !important; }
     html[data-lsw-modal] [data-lsw-mini][data-lsw-mini] { translate: none !important; scale: none !important; overflow: visible !important;
       -webkit-backdrop-filter: none !important; backdrop-filter: none !important; isolation: auto !important; }
     [data-lsw-card] { background: #1b1b1e !important; color: #fff !important; border-radius: 26px !important; box-shadow: 0 24px 70px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.12) !important; }
     [data-lsw-ink] { color: #fff !important; }
+    [data-testid="tracklist-row"]:hover:not(:active) { background-color: transparent !important; }
+    [data-testid="tracklist-row"]:active { background-color: rgba(255,255,255,.09) !important; }
+    [data-testid="tracklist-row"], [data-encore-id="card"] { transition: background-color .16s ease !important; }
     [data-lsw-navwrap] { background: transparent !important; background-image: none !important; box-shadow: none !important;
       -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-color: transparent !important; }
     [data-lsw-nav="hide"] * { visibility: hidden !important; }
@@ -741,7 +813,7 @@ final class WebPlayer {
     if (window.__lsw) return; window.__lsw = true;
     var boot = window.__lswBoot || {css: '', nav: 'off', desktop: false, zoom: 1, band: 0, np: false};
     var band = boot.band || 0, np = !!boot.np;
-    var H = {}, media = null, pos = null, bg = false, navMode = boot.nav, desktop = !!boot.desktop, zoom = boot.zoom || 1, fast = 25;
+    var H = {}, media = null, mediaAt = 0, pos = null, bg = false, navMode = boot.nav, desktop = !!boot.desktop, zoom = boot.zoom || 1, fast = 25;
 
     // --- Page size: lay the page out wider/narrower and scale it to fit (desktop site: like "Request Desktop Website") ---
     var fit = 1, origVP = null;   // fit: extra shrink when the desktop page is wider than its minimum width
@@ -797,7 +869,14 @@ final class WebPlayer {
     } catch(e){}
     try {
       var op = HTMLMediaElement.prototype.play;
-      HTMLMediaElement.prototype.play = function(){ media = this; return op.apply(this, arguments); };
+      HTMLMediaElement.prototype.play = function(){
+        mediaAt = Date.now();
+        if (media !== this) {
+          media = this;
+          ['loadstart', 'emptied', 'waiting', 'seeking'].forEach(function(t){ media.addEventListener(t, function(){ mediaAt = Date.now(); }); });
+        }
+        return op.apply(this, arguments);
+      };
     } catch(e){}
     function q(s){ return document.querySelector(s); }
     function tx(s){ var e = q(s); return e ? (e.textContent||'').trim() : ''; }
@@ -1030,10 +1109,10 @@ final class WebPlayer {
     function normPath(p){ return (p || '').replace(/^\/intl-[a-z]{2}(-[a-z]{2,4})?(?=\/)/i, '').replace(/\/+$/, '') || '/'; }
     function atPath(p){ return normPath(location.pathname) === normPath(p); }
     var autoplayCancel = null;                    // only the newest tap may play (older ones stop at once)
-    function opened(v){ try { window.webkit.messageHandlers.lsw.postMessage({opn: v}); } catch(e){} }
-    function tryAutoplay(path, oldHead, oldButtons, oldView){
+    function opened(v, path){ try { window.webkit.messageHandlers.lsw.postMessage({opn: v, op: path || ''}); } catch(e){} }
+    function tryAutoplay(path, oldHead, oldButtons, oldView, onStart){
       if (autoplayCancel) autoplayCancel();
-      var started = Date.now(), done = false, mo = null, pending = null;
+      var started = Date.now(), done = false, mo = null, pending = null, reached = false;
       function finish(){ done = true; if (mo) mo.disconnect(); if (pending) clearTimeout(pending); if (autoplayCancel === finish) autoplayCancel = null; }
       autoplayCancel = finish;
       function attempt(){
@@ -1048,7 +1127,8 @@ final class WebPlayer {
           location.assign(path);
           return;
         }
-        if (!atPath(path)) return;
+        if (!atPath(path)) { if (reached) { finish(); opened(0); } return; }      // user went on by himself
+        reached = true;
         var fresh = heading() !== oldHead;
         // the page's big play button first; only without it the (many) labelled buttons
         var scope = q('main') || document, cands = scope.querySelectorAll('[data-testid="play-button"]');
@@ -1065,6 +1145,7 @@ final class WebPlayer {
           if (!/pause/.test(lab)) b.click();
           opened(0);
           setTimeout(function(){ tick(true); }, 250);
+          if (onStart) onStart();
           return;
         }
       }
@@ -1074,13 +1155,13 @@ final class WebPlayer {
       } catch(e){}
       (function poll(){ if (done) return; attempt(); if (!done) setTimeout(poll, Date.now() - started > 3000 ? 700 : 250); })();
     }
-    window.__lswOpen = function(path, autoplay){
+    window.__lswOpen = function(path, autoplay, onStart){
       var oldHead = heading(), oldButtons = new Set(document.querySelectorAll('[data-testid="play-button"]'));
       var same = atPath(path), mainEl = q('main'), oldView = same ? null : (mainEl && mainEl.firstElementChild);
       if (!same) { history.pushState({}, '', path); window.dispatchEvent(new PopStateEvent('popstate', {state: {}})); }
       fast = 8;
-      if (autoplay) tryAutoplay(path, same && oldHead ? oldHead + ' ' : oldHead, oldButtons, oldView);
-      else if (autoplayCancel) autoplayCancel();
+      if (autoplay) tryAutoplay(path, same && oldHead ? oldHead + ' ' : oldHead, oldButtons, oldView, onStart);
+      else { rowTok++; if (autoplayCancel) autoplayCancel(); opened(0); }
     };
     try {
       var want = sessionStorage.getItem('lsw.autoplay');
@@ -1089,6 +1170,236 @@ final class WebPlayer {
         window.addEventListener('load', function(){ tryAutoplay(location.pathname, '', new Set(), null); });
       }
     } catch(e){}
+
+    // --- Song rows: a tap anywhere on a row plays the song ---
+    // Spotify's rows contain links (title → single/song page, artist → artist page). On a phone the finger
+    // mostly lands on one of them, so the page opened instead of the song starting.
+    var tapPlay = boot.tap !== false, synth = false, rowTok = 0;
+    window.__lswSetTap = function(on){ tapPlay = !!on; };
+    function trackPath(h){
+      var m = /\/track\/([A-Za-z0-9]{8,})/.exec(h || '') || /highlight=spotify(?::|%3A)track(?::|%3A)([A-Za-z0-9]{8,})/i.exec(h || '');
+      return m ? '/track/' + m[1] : '';
+    }
+    function trackLink(e){
+      if (e.matches('a') && trackPath(e.getAttribute('href'))) return e;
+      var as = e.querySelectorAll('a[href*="/track/"],a[href*="highlight="]');
+      for (var i = 0; i < as.length; i++) if (trackPath(as[i].getAttribute('href'))) return as[i];
+      return null;
+    }
+    var NOTROW = '[data-lsw-nav],[data-lsw-mini],[data-testid*="now-playing"],aside,[role="dialog"],[role="menu"]';
+    function songRow(t){
+      if (!t || !t.closest || t.closest(NOTROW)) return null;
+      var r = t.closest('[data-testid="tracklist-row"]');
+      if (r) return r;
+      for (var e = t, d = 0; d < 9 && e && e !== document.body && !e.matches('main'); d++, e = e.parentElement) {
+        var b = e.getBoundingClientRect();
+        if (b.height > 130) return null;                      // a card or section, not a row
+        if (b.height >= 36 && b.width >= window.innerWidth * 0.6 && trackLink(e)) return e;
+      }
+      return null;
+    }
+    function leaf(e){
+      if (!e) return '';
+      var all = e.querySelectorAll('*');
+      for (var i = 0; i < all.length; i++) if (!all[i].children.length && (all[i].textContent || '').trim()) return all[i].textContent.trim();
+      return (e.textContent || '').trim();
+    }
+    function artistsIn(e){
+      var out = [], seen = {}, as = e ? e.querySelectorAll('a[href*="/artist/"]') : [];
+      for (var i = 0; i < as.length && out.length < 8; i++) {
+        var m = /\/artist\/([A-Za-z0-9]{8,})/.exec(as[i].getAttribute('href') || ''), n = (as[i].textContent || '').trim();
+        if (m && n && !seen[m[1]]) { seen[m[1]] = 1; out.push({n: n, i: m[1]}); }
+      }
+      return out;
+    }
+    function rowInfo(row){
+      var a = trackLink(row), img = row.querySelector('img'), p = a ? trackPath(a.getAttribute('href')) : '', ar = artistsIn(row);
+      return {t: leaf(a || row), a: ar.map(function(x){ return x.n; }).join(', '), ar: ar, p: p,
+              u: p ? 'spotify:track:' + p.slice(7) : '', art: img ? (img.currentSrc || img.src || '') : ''};
+    }
+    // what was started from a row is remembered: exact song and artists for the player, without a request
+    var known = {}, knownN = 0;
+    function same(a, b){ return !!a && !!b && a.toLowerCase().trim() === b.toLowerCase().trim(); }
+    function remember(i){ if (!i.t || !i.p) return; if (knownN++ > 200) { known = {}; knownN = 0; } known[i.t.toLowerCase().trim()] = i; }
+    function playBtn(row){
+      var bs = row.querySelectorAll('button');
+      for (var i = 0; i < bs.length; i++) {
+        var l = (bs[i].getAttribute('aria-label') || '').toLowerCase(), tid = bs[i].getAttribute('data-testid') || '';
+        if (/pause|pausier|anhalten/.test(l)) return {b: bs[i], on: true};
+        if (tid === 'play-button' || /(^|\s)(play|abspielen|wiedergeben|wiedergabe)(\s|$)/.test(l)) return {b: bs[i], on: false};
+      }
+      return null;
+    }
+    function props(e){ for (var k in e) if (k.indexOf('__reactProps$') === 0) return e[k] || {}; return null; }
+    // Spotify's own "play this row" handler: on the row, next to it or inside it – never the links
+    function rowHandler(row){
+      var list = [row], all = row.querySelectorAll('div,li,span'), up = row.parentElement, seen = false;
+      for (var i = 0; i < all.length && i < 40; i++) if (!all[i].closest('a,button') || row.closest('a')) list.push(all[i]);
+      for (var d = 0; d < 2 && up; d++, up = up.parentElement) list.push(up);
+      var click = null;
+      for (var k = 0; k < list.length; k++) {
+        var p = props(list[k]);
+        if (!p) continue;
+        seen = true;
+        if (typeof p.onDoubleClick === 'function') return {e: list[k], type: 'dblclick'};
+        if (!click && typeof p.onClick === 'function' && !list[k].matches('a')) click = {e: list[k], type: 'click'};
+      }
+      return click || (seen ? null : {e: row, type: desktop ? 'dblclick' : 'click'});
+    }
+    // last way: the song's own page starts it, then straight back to the list
+    // steps = how many pages to go back afterwards
+    function playOnPage(path, navigate, steps){
+      var before = snap().t;
+      function back(){
+        var t0 = Date.now();
+        (function wait(){
+          var s = snap();
+          if (!atPath(path)) return;                         // user already went on
+          if ((s.t && s.t !== before) || playing() || Date.now() - t0 > 5000) { setTimeout(function(){ if (atPath(path)) history.go(-(steps || 1)); }, 200); return; }
+          setTimeout(wait, 200);
+        })();
+      }
+      opened(1, path);
+      if (navigate) window.__lswOpen(path, true, back);
+      else { tryAutoplay(path, '', new Set(), null, back); }
+    }
+    // A tap opened a page after all: song page, or the album with the song highlighted → start that song
+    function landed(){
+      var p = normPath(location.pathname), hl = trackPath(location.search);
+      if (/^\/track\//.test(p)) playOnPage(p, false);
+      else if (hl) playOnPage(hl, true, 2);
+      else return false;
+      return true;
+    }
+    function playRow(row){
+      var info = rowInfo(row), before = snap().t, pb = playBtn(row), tok = ++rowTok, t0 = Date.now(), at = normPath(location.pathname);
+      if (autoplayCancel) autoplayCancel();
+      remember(info);
+      if ((pb && pb.on) || (same(before, info.t) && playing())) {       // runs already → show the player
+        if (np && !desktop) window.webkit.messageHandlers.lsw.postMessage({open: 'player'});
+        return;
+      }
+      var h = pb ? null : rowHandler(row);
+      if (!pb && !h) { if (info.p) playOnPage(info.p, true); return; }
+      opened(1, info.p);
+      synth = true;
+      try {
+        if (pb) pb.b.click();
+        else h.e.dispatchEvent(new MouseEvent(h.type, {bubbles: true, cancelable: true, view: window, detail: h.type === 'dblclick' ? 2 : 1}));
+      } catch(e){}
+      synth = false;
+      (function check(){
+        if (tok !== rowTok) return;
+        var s = snap(), p = row.isConnected ? playBtn(row) : null, age = Date.now() - t0, path = normPath(location.pathname);
+        if ((s.t && s.t !== before) || (p && p.on) || (same(s.t, info.t) && playing())) { opened(0); tick(true); return; }
+        if (path !== at) { if (!landed()) opened(0); return; }
+        // nothing at all happened → song page. Loading over a weak network counts as "on its way".
+        if (age > (mediaAt > t0 ? 12000 : 2200)) { if (info.p) playOnPage(info.p, true); else opened(-1); return; }
+        setTimeout(check, 200);
+      })();
+    }
+    // Rows without a link: Spotify handles the tap; if that leads to a song page the song is started there.
+    function watchRow(t){
+      var from = normPath(location.pathname), t0 = Date.now(), tok = ++rowTok;
+      (function look(){
+        if (tok !== rowTok) return;
+        var p = normPath(location.pathname);
+        if (p !== from) { landed(); return; }
+        if (Date.now() - t0 < 1500) setTimeout(look, 100);
+      })();
+    }
+    function rowLike(t){
+      if (!t.closest || t.closest(NOTROW) || t.closest('button,[role="button"],input,h1,h2') || !t.closest('main')) return false;
+      for (var e = t, d = 0; d < 7 && e && !e.matches('main'); d++, e = e.parentElement) {
+        var b = e.getBoundingClientRect();
+        if (b.height > 130) return false;
+        if (b.height >= 44 && b.width >= window.innerWidth * 0.8) return !!e.querySelector('img');
+      }
+      return false;
+    }
+    window.addEventListener('click', function(ev){
+      var t = ev.target;
+      if (synth || !t || !t.closest) return;
+      if (held && Date.now() < heldUntil && held.contains(t)) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
+      if (!tapPlay || modalOn || !ev.isTrusted) return;
+      var row = songRow(t);
+      if (!row) { if (rowLike(t)) watchRow(t); return; }
+      var b = t.closest('button,[role="button"],input,[role="checkbox"]');
+      if (b && b !== row && row.contains(b) && b.getBoundingClientRect().width < row.getBoundingClientRect().width * 0.6) return;   // heart, menu …
+      var link = t.closest('a');
+      if (!desktop && !(link && (row.contains(link) || link.contains(row)))) { remember(rowInfo(row)); watchRow(t); return; }   // Spotify plays it itself
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      fast = Math.max(fast, 5);
+      playRow(row);
+    }, true);
+
+    // --- Hold a heart / + : pick a playlist (short tap stays Spotify's "like") ---
+    var held = null, heldUntil = 0, holdT = 0;
+    var ADD = /liked songs|lieblingssongs|gefällt|\blike\b|add to playlist|zu(r)? (einer )?playlist|playlist hinzu|save to (your )?library|bibliothek (hinzu|speichern)|^(add|save|hinzufügen|speichern)$/;
+    function holdInfo(b){
+      if (b.closest('[data-lsw-mini],[data-testid*="now-playing"]')) { var s = snap(); return s.t ? {t: s.t, a: s.a, art: s.art, u: s.u, al: s.al, d: s.d} : null; }
+      var row = songRow(b);
+      if (row) return rowInfo(row);
+      var p = normPath(location.pathname);
+      if (/^\/track\//.test(p)) { var img = q('main img'); return {t: heading(), a: '', u: 'spotify:track:' + p.slice(7), art: img ? img.src : ''}; }
+      return null;
+    }
+    document.addEventListener('touchstart', function(e){
+      clearTimeout(holdT);
+      if (e.touches.length !== 1 || modalOn || !e.target.closest) return;
+      var b = e.target.closest('button,[role="button"]');
+      if (!b || !ADD.test((b.getAttribute('aria-label') || '').toLowerCase())) return;
+      holdT = setTimeout(function(){
+        var i = holdInfo(b);
+        if (!i || !i.t) return;
+        held = b; heldUntil = Date.now() + 60000;            // until the finger lifts (see touchend)
+        window.webkit.messageHandlers.lsw.postMessage({pick: {t: i.t, a: i.a || '', art: i.art || '', u: i.u || '', al: i.al || '', d: i.d || 0}});
+      }, 420);
+    }, {capture: true, passive: true});
+    document.addEventListener('touchmove', function(e){ var t = e.touches[0]; if (t && (Math.abs(t.clientX - mx) > 10 || Math.abs(t.clientY - my) > 10)) clearTimeout(holdT); }, {capture: true, passive: true});
+    ['touchend', 'touchcancel'].forEach(function(k){
+      document.addEventListener(k, function(){ clearTimeout(holdT); if (held) heldUntil = Date.now() + 500; }, {capture: true, passive: true});
+    });
+    document.addEventListener('contextmenu', function(e){ if (held && held.contains(e.target)) e.preventDefault(); }, true);
+
+    // --- No mouse here: Spotify's hover effects off ---
+    // iOS fakes a mouse on every touch: rows and cards lit up while scrolling, and when a hover effect
+    // showed something new iOS even swallowed the tap (first tap = hover, second = click).
+    ['mouseover', 'mouseout', 'mousemove', 'mouseenter', 'mouseleave', 'pointerover', 'pointerout', 'pointerenter', 'pointerleave'].forEach(function(k){
+      window.addEventListener(k, function(e){ if (e.isTrusted && !(e.pointerType && e.pointerType === 'mouse')) e.stopImmediatePropagation(); }, true);
+    });
+    var sheetSeen = new WeakMap();
+    function noHoverIn(rules){
+      for (var i = 0; i < rules.length; i++) {
+        var r = rules[i];
+        if (r.selectorText && r.selectorText.indexOf(':hover') >= 0) {
+          // "a:hover, a:focus" keeps its other half; :not(*) never matches
+          try { r.selectorText = r.selectorText.replace(/:hover/g, ':not(*)'); } catch(e){}
+        }
+        if (r.cssRules && r.cssRules.length && !(r.name && r.keyText)) noHoverIn(r.cssRules);
+      }
+    }
+    // Sheets from Spotify's CDN can't be edited unless they were loaded "with permission": load the same
+    // file that way and swap it in once it's there (if the CDN refuses, everything stays as it was).
+    function openSheet(l){
+      if (!l || !l.matches || !l.matches('link[rel~="stylesheet"]') || l.__lswCors || l.crossOrigin) return;
+      l.__lswCors = true;
+      var c = l.cloneNode(false);
+      c.crossOrigin = 'anonymous';
+      c.onload = function(){ try { sheetSeen.set(c.sheet, c.sheet.cssRules.length); noHoverIn(c.sheet.cssRules); l.disabled = true; } catch(e){ c.remove(); } };
+      c.onerror = function(){ c.remove(); };
+      l.after(c);
+    }
+    function noHover(){
+      var ss = document.styleSheets;
+      for (var i = 0; i < ss.length; i++) {
+        var rules = null;
+        try { rules = ss[i].cssRules; } catch(e){ openSheet(ss[i].ownerNode); continue; }
+        if (!rules || sheetSeen.get(ss[i]) === rules.length) continue;
+        sheetSeen.set(ss[i], rules.length);
+        noHoverIn(rules);
+      }
+    }
 
     // --- Colour right under the status bar (so the native strip above the page matches) ---
     function colorOf(e){
@@ -1309,7 +1620,11 @@ final class WebPlayer {
       if (pos && pos.d) { d = pos.d*1000; p = (pos.p + (pl ? (Date.now()-pos.at)/1000*pos.r : 0))*1000; }
       else if (media && isFinite(media.duration) && media.duration > 0) { d = media.duration*1000; p = media.currentTime*1000; }
       else { d = t2ms(tx('[data-testid="playback-duration"]')); p = t2ms(tx('[data-testid="playback-position"]')); }
-      return {t: title, a: artist, al: (m && m.album) || '', art: art, pl: pl, p: Math.round(p), d: Math.round(d),
+      var bar = q('[data-lsw-mini]') || q('[data-testid="now-playing-widget"]') || q('[data-testid="now-playing-bar"]');
+      var k = known[(title || '').toLowerCase().trim()], ar = artistsIn(bar), tl = bar && trackLink(bar), u = tl ? trackPath(tl.getAttribute('href')) : '';
+      if (k && artist && k.ar.length && artist.toLowerCase().indexOf(k.ar[0].n.toLowerCase()) < 0) k = null;    // same title, other song
+      if (!ar.length && k) ar = k.ar;
+      return {ar: ar, u: u ? 'spotify:track:' + u.slice(7) : (k ? k.u : ''), t: title, a: artist, al: (m && m.album) || '', art: art, pl: pl, p: Math.round(p), d: Math.round(d),
               li: !q('[data-testid="login-button"]'), path: normPath(location.pathname)};
     }
     // --- Our bar needs a bit more room than Spotify's bar: grow that (invisible) bar, lift the mini player if needed ---
@@ -1444,18 +1759,21 @@ final class WebPlayer {
 
     // --- Like / shuffle / repeat state for the native player ---
     function likeBtn(){
+      var alt = null;
       var scope = q('[data-lsw-mini]') || q('[data-testid="now-playing-widget"]') || q('[data-testid="now-playing-bar"]');
       if (!scope) return null;
       var bs = scope.querySelectorAll('button[aria-label]');
       for (var i = 0; i < bs.length; i++) {
         var l = bs[i].getAttribute('aria-label').toLowerCase();
-        if (/liked songs|lieblingssongs|gefällt|like/.test(l)) return bs[i];
+        if (/liked songs|lieblingssongs|gefällt|\blike\b/.test(l)) return bs[i];
+        if (!alt && /add to playlist|playlist hinzu/.test(l)) alt = bs[i];
       }
-      return null;
+      return alt;
     }
     function isOn(b){
       var c = b.getAttribute('aria-checked') || b.getAttribute('aria-pressed');
       if (c) return c === 'true';
+      if (/add to playlist|playlist hinzu/.test((b.getAttribute('aria-label') || '').toLowerCase())) return true;     // saved: the + became "add to playlist"
       return /remove|entfernen|disable|deaktivieren/.test((b.getAttribute('aria-label') || '').toLowerCase());
     }
 
@@ -1482,6 +1800,7 @@ final class WebPlayer {
         var n = markNav();
         if (clean && Date.now() - cleanAt > 700 && (fast > 0 || cleanPath !== location.pathname || cleanDue)) scheduleClean(fast > 0 ? 200 : 120);
         fixMini(n);
+        if (!touching) noHover();
         var items = navItems(n), ah = '';
         for (var i = 0; i < items.length; i++) if (items[i].on) { ah = items[i].k; break; }
         var s = snap();
@@ -1496,7 +1815,7 @@ final class WebPlayer {
         var lb = likeBtn(); s.lk = lb ? isOn(lb) : null;
         var sb = q('[data-testid="control-button-shuffle"]'); s.sh = sb ? isOn(sb) : null;
         var rb = q('[data-testid="control-button-repeat"]'); s.rp = rb ? (rb.getAttribute('aria-checked') || 'false') : null;
-        var key = JSON.stringify([s.t, s.a, s.art, s.pl, s.li, s.d, s.path, s.nav, s.ah, s.ns, s.ov, s.lk, s.sh, s.rp, s.rdy]);
+        var key = JSON.stringify([s.t, s.a, s.u, s.ar.length, s.art, s.pl, s.li, s.d, s.path, s.nav, s.ah, s.ns, s.ov, s.lk, s.sh, s.rp, s.rdy]);
         var expect = lastP + (lastPl ? Date.now() - lastAt : 0);
         if (force || key !== lastKey || Math.abs(s.p - expect) > 2500) {
           lastKey = key; lastP = s.p; lastAt = Date.now(); lastPl = s.pl;
@@ -1512,6 +1831,7 @@ final class WebPlayer {
       setTimeout(loop, next);
     })();
     window.__lswBG = function(b){ bg = b; };
+    window.__lswTick = function(){ tick(true); };
     document.addEventListener('play', function(){ tick(true); }, true);
     document.addEventListener('pause', function(){ tick(true); }, true);
     window.addEventListener('popstate', onNav, true);
@@ -1532,7 +1852,11 @@ final class WebPlayer {
         case 'next': act('nexttrack') || click('control-button-skip-forward'); break;
         case 'prev': act('previoustrack') || click('control-button-skip-back'); break;
         case 'seek': if (!act('seekto', {seekTime: arg/1000, fastSeek: false}) && media) media.currentTime = arg/1000; break;
-        case 'like': var lb = likeBtn(); if (lb) lb.click(); break;
+        case 'like': var lb = likeBtn(); if (!lb) break;
+          // saved songs: Spotify's button would open its own playlist menu instead of removing the heart
+          if (isOn(lb) && /add to playlist|playlist hinzu/.test((lb.getAttribute('aria-label') || '').toLowerCase())) window.webkit.messageHandlers.lsw.postMessage({unlike: 1});
+          else lb.click();
+          break;
         case 'shuffle': click('control-button-shuffle'); break;
         case 'repeat': click('control-button-repeat'); break;
       }

@@ -64,14 +64,15 @@ final class WallpaperStore {
     /// Public catalogs. Formats: Nugget list, Placard/Wallive `items`, CAPlayground `wallpapers` + `base_url`,
     /// Camlo `packs`, 3105 `packages` – and plain GitHub repos (all .tendies files in them).
     static let defaultRepos = [
+        WallpaperRepo(name: "★ Top animated", url: "https://raw.githubusercontent.com/Amoo71/IPA/litespot/SpotiWebLite/Catalogs/animated.json"),
         WallpaperRepo(name: "Apple (official)", url: "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers-apple.json"),
         WallpaperRepo(name: "Nugget / Cowabunga", url: "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers-custom.json"),
         WallpaperRepo(name: "CAPlayground", url: "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/wallpapers.json"),
         WallpaperRepo(name: "Placard (kun)", url: "https://raw.githubusercontent.com/kun-5201/wallpapers/main/catalog.json"),
         WallpaperRepo(name: "Camlo · Unlock morphs", url: "https://raw.githubusercontent.com/Kianuni/Camlo/main/wallpapers/catalog.json"),
         WallpaperRepo(name: "Unlock collection", url: "https://github.com/xxzhil/unlock-tendies"),
-        WallpaperRepo(name: "LSNguyen (3105)", url: "https://raw.githubusercontent.com/nguyenls3005-cell/LSNguyen-repo/main/repo.json"),
-        WallpaperRepo(name: "iPhone Duo (Apple)", url: "https://github.com/jhao941/iPhone-Duo.tendies"),
+        WallpaperRepo(name: "Squair · games & space", url: "https://github.com/squairdev/squair.xyz"),
+        WallpaperRepo(name: "Denrindz · characters", url: "https://raw.githubusercontent.com/Denrindz/Denrindz-repo/HEAD/repo.json"),
     ]
 
     private(set) var repos: [WallpaperRepo] = []
@@ -98,11 +99,18 @@ final class WallpaperStore {
             repos.removeAll { $0.url.contains("zylovehh/wallive-catalog") }
             saveRepos()
         }
+        // these two were mostly plain stock pictures → replaced by animated ones only
+        if !UserDefaults.standard.bool(forKey: "wp.migr.stock") {
+            UserDefaults.standard.set(true, forKey: "wp.migr.stock")
+            repos.removeAll { $0.url.contains("nguyenls3005-cell/LSNguyen-repo") || $0.url.contains("jhao941/iPhone-Duo.tendies") }
+            saveRepos()
+        }
         // new built-in repos also reach existing installs – except ones the user removed
         let removed = Set(UserDefaults.standard.stringArray(forKey: "wp.removedDefaults") ?? [])
         let missing = Self.defaultRepos.filter { d in !repos.contains { $0.url == d.url } && !removed.contains(d.url) }
         if !missing.isEmpty {
-            repos.append(contentsOf: missing)
+            repos.append(contentsOf: missing.filter { $0.url != Self.defaultRepos[0].url })
+            if missing.contains(Self.defaultRepos[0]) { repos.insert(Self.defaultRepos[0], at: 0) }
             saveRepos()
         }
     }

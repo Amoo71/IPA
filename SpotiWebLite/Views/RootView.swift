@@ -17,6 +17,7 @@ struct RootView: View {
     @State private var lastDragSelect = Date.distantPast
     @State private var updateDismissed = false
     @State private var pressedKey: String?
+    @Bindable private var picker = PlaylistPicker.shared
     @Namespace private var glassNS
 
     private var look: Appearance { .shared }
@@ -64,7 +65,9 @@ struct RootView: View {
                         .transition(.scale.combined(with: .opacity))
                 }
 
-                if showUpdateBanner { updateBanner } else { NetPill() }
+                if showUpdateBanner { updateBanner } else { NetPill().zIndex(20) }
+
+                ToastView().zIndex(30)
 
                 // own file playing: a native mini bar above our nav bar (Spotify's mini player shows only Spotify)
                 if LocalPlayer.shared.active, !web.showPlayer, let st = LocalPlayer.shared.state {
@@ -102,6 +105,8 @@ struct RootView: View {
         .animation(.lsHide, value: hideBar)
         .animation(.smooth(duration: 0.34), value: web.showPlayer)
         .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(item: $picker.track) { PlaylistPickerSheet(track: $0) }
+        .onChange(of: web.reveal) { _, _ in withAnimation(.smooth(duration: 0.34)) { showLibrary = false } }
         .onChange(of: look.webSignature) { _, _ in web.applyLookSoon() }
         .onChange(of: look.lockScreen) { _, _ in NowPlayingBridge.shared.update(Playback.state) }
         .onChange(of: AutoTheme.signature) { _, _ in AutoTheme.apply() }

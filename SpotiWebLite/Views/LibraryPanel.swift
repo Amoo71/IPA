@@ -48,7 +48,7 @@ struct LibraryPanel: View, Equatable {
         .onAppear { if account.canLoad { store.kick() } }
         .onChange(of: visible) { _, on in if on && account.canLoad { store.kick() } }
         .onChange(of: account.canLoad) { _, on in if on { store.kick() } }
-        .onChange(of: section) { _, _ in withAnimation(.smooth(duration: 0.25)) { headerShown = true } }
+        .onChange(of: section) { _, _ in scroll.last = 0; withAnimation(.smooth(duration: 0.25)) { headerShown = true } }
         .alert(L("Rename playlist", "Playlist umbenennen"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField(L("Name", "Name"), text: $renameText)
             Button(L("Save", "Sichern")) {
@@ -191,6 +191,7 @@ struct LibraryPanel: View, Equatable {
         .contentMargins(.horizontal, 10, for: .scrollContent)
         .contentMargins(.bottom, 130, for: .scrollContent)      // room for the glass bar
         .scrollDismissesKeyboard(.immediately)
+        .id(section)                                             // another tab starts at the top, not somewhere in the middle
     }
 
     @ViewBuilder
@@ -198,6 +199,7 @@ struct LibraryPanel: View, Equatable {
         let look = Appearance.shared
         let items = self.items
         let lastID = items.last?.id
+        let nowKey = section == .songs && !Playback.local ? WebPlayer.shared.nowKey : ""
         let pins = Set(section == .playlists ? store.pinned : [])
         if look.libLayout == .grid && section != .songs {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 104 * look.listScale), spacing: 12 + look.listSpacing)],
@@ -219,6 +221,7 @@ struct LibraryPanel: View, Equatable {
                 ForEach(items) { item in
                     row(title: item.name, subtitle: item.subtitle, image: item.image, round: section == .artists,
                         pinned: pins.contains(item.id),
+                        now: section == .songs && nowKey == item.name + "|" + item.subtitle,
                         last: item.id == lastID) {
                         if section == .songs { WebPlayer.shared.play(track: item.uri) } else { WebPlayer.shared.open(item.uri) }
                         onPlay()
@@ -238,6 +241,15 @@ struct LibraryPanel: View, Equatable {
     @ViewBuilder
     private func menu(_ item: LibraryItem) -> some View {
         Button { if section == .songs { WebPlayer.shared.play(track: item.uri) } else { WebPlayer.shared.open(item.uri) }; onPlay() } label: { Label(L("Play", "Abspielen"), systemImage: "play.fill") }
+        if section == .songs {
+            Button {
+                PlaylistPicker.shared.track = PickTrack(title: item.name, artist: item.subtitle, artwork: item.image.flatMap(URL.init(string:)), uri: item.uri)
+            } label: { Label(L("Add to playlist", "Zu Playlist hinzufügen"), systemImage: "text.badge.plus") }
+        } else {
+            Button { WebPlayer.shared.show("/\(section.uriType)/\(LibraryStore.spotifyID(item))") } label: {
+                Label(L("Open without playing", "Öffnen ohne Abspielen"), systemImage: "arrow.up.right.square")
+            }
+        }
         if section == .playlists {
             Button { withAnimation(.smooth) { store.togglePin(item) } } label: {
                 store.pinned.contains(item.id)
@@ -300,7 +312,7 @@ struct LibraryPanel: View, Equatable {
     }
 
     private func row(title: String, subtitle: String, image: String?, round: Bool = false, heart: Bool = false,
-                     pinned: Bool = false, last: Bool, action: @escaping () -> Void) -> some View {
+                     pinned: Bool = false, now: Bool = false, last: Bool, action: @escaping () -> Void) -> some View {
         let look = Appearance.shared
         let k = CGFloat(look.listScale)
         let side = CGFloat(look.libCover) * k
@@ -311,13 +323,16 @@ struct LibraryPanel: View, Equatable {
                     HStack(spacing: 5) {
                         if pinned { Image(systemName: "pin.fill").font(.system(size: 11 * k)).foregroundStyle(Color.brand) }
                         Text(title).font(.system(size: 17 * k, weight: .semibold)).lineLimit(1)
+                            .foregroundStyle(now ? look.brandStyle : AnyShapeStyle(.primary))
                     }
                     if look.libSubtitles {
                         Text(subtitle).font(.system(size: 13 * k)).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
                 Spacer(minLength: 0)
-                if look.libPlayIcon {
+                if now {
+                    Image(systemName: "waveform").font(.system(size: 14 * k, weight: .semibold)).foregroundStyle(look.brandStyle)
+                } else if look.libPlayIcon {
                     Image(systemName: "play.fill").font(.system(size: 13 * k)).foregroundStyle(Color.brand)
                 }
             }
@@ -325,7 +340,7 @@ struct LibraryPanel: View, Equatable {
             .padding(.vertical, 6 + CGFloat(look.listSpacing) / 2)
             .contentShape(Rectangle())
         }
-        .buttonStyle(BubbleButtonStyle())
+        .buttonStyle(RowButtonStyle())
         .overlay(alignment: .bottom) {
             if look.sepOn && look.sepLibrary && !last {
                 Divider_(inset: CGFloat(look.sepInset))

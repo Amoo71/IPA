@@ -49,7 +49,7 @@ struct SettingsView: View {
 
                 Section {
                 } footer: {
-                    Text("SpotiWebLite · Build \(updater.current)\n" + L("Shows the official Spotify web player with its own interface. Not an official Spotify product.",
+                    Text("SpotiWebLite 3 · Build \(updater.current)\n" + L("Shows the official Spotify web player with its own interface. Not an official Spotify product.",
                                                                      "Zeigt den offiziellen Spotify-Webplayer mit eigener Oberfläche. Kein offizielles Spotify-Produkt."))
                         .frame(maxWidth: .infinity)
                         .multilineTextAlignment(.center)
@@ -424,6 +424,7 @@ private struct PageSettings: View {
                 Picker(L("Status bar area", "Bereich oben"), selection: $look.strip) {
                     ForEach(StripMode.allCases) { Text($0.title).tag($0) }
                 }
+                Toggle(L("Tap on a song always plays it", "Tipp auf einen Song spielt ihn immer"), isOn: $look.tapPlays)
                 Toggle(L("Swipe from the left edge to go back", "Vom linken Rand wischen = zurück"), isOn: $look.backSwipe)
             } header: {
                 Text(L("Clean-up & gestures", "Aufräumen & Gesten"))
