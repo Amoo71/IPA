@@ -733,7 +733,7 @@ final class WebPlayer {
     static let navCSS = """
     html, body { touch-action: manipulation; overscroll-behavior: none; }
     [data-lsw-hide], [data-lsw-gone] { display: none !important; }
-    button, [role="button"], [data-testid="tracklist-row"] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+    button, [role="button"], [data-testid="tracklist-row"] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
     html[data-lsw-clean] :is(footer, [data-testid*="footer" i]):not(:has([data-testid*="control-button"], [data-testid*="now-playing"], [role="progressbar"], [role="slider"], input)) { display: none !important; }
     html[data-lsw-modal] [data-lsw-mini][data-lsw-mini] { translate: none !important; scale: none !important; overflow: visible !important;
       -webkit-backdrop-filter: none !important; backdrop-filter: none !important; isolation: auto !important; }

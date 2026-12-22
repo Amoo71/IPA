@@ -102,7 +102,7 @@ final class WallpaperStore {
         // these two were mostly plain stock pictures → replaced by animated ones only
         if !UserDefaults.standard.bool(forKey: "wp.migr.stock") {
             UserDefaults.standard.set(true, forKey: "wp.migr.stock")
-            repos.removeAll { $0.url.contains("nguyenls3005-cell/LSNguyen-repo") || $0.url.contains("jhao941/iPhone-Duo.tendies") }
+            repos.removeAll(where: Self.isStock)
             saveRepos()
         }
         // new built-in repos also reach existing installs – except ones the user removed
@@ -115,6 +115,10 @@ final class WallpaperStore {
         }
     }
 
+    private static func isStock(_ r: WallpaperRepo) -> Bool {
+        r.url.contains("nguyenls3005-cell/LSNguyen-repo") || r.url.contains("jhao941/iPhone-Duo.tendies")
+    }
+
     func folder(_ w: InstalledWallpaper) -> URL { dir.appendingPathComponent(w.id, isDirectory: true) }
     func wallpaper(_ id: String?) -> InstalledWallpaper? { installed.first { $0.id == id } }
 
@@ -123,7 +127,10 @@ final class WallpaperStore {
     /// After importing settings.
     func reloadRepos() {
         if let d = UserDefaults.standard.data(forKey: "wp.repos"), let list = try? JSONDecoder().decode([WallpaperRepo].self, from: d) {
-            repos = list
+            // older backups still contain the replaced stock-picture repos and miss the new ones
+            repos = list.filter { !Self.isStock($0) }
+            let removed = Set(UserDefaults.standard.stringArray(forKey: "wp.removedDefaults") ?? [])
+            repos.append(contentsOf: Self.defaultRepos.filter { d in !repos.contains { $0.url == d.url } && !removed.contains(d.url) })
             catalogs = [:]
         }
     }
