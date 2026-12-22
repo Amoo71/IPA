@@ -855,7 +855,7 @@ final class WebPlayer {
     function markNav(){
       var n = q('[data-lsw-nav]');
       if (navMode === 'off') { if (n) n.removeAttribute('data-lsw-nav'); return null; }
-      if (!n && Date.now() - navSearchAt > 1500) { navSearchAt = Date.now(); n = findNav(); }   // not on every check
+      if (!n && Date.now() - navSearchAt > (fast > 0 ? 300 : 1500)) { navSearchAt = Date.now(); n = findNav(); }   // not on every check
       if (n && n.getAttribute('data-lsw-nav') !== navMode) n.setAttribute('data-lsw-nav', navMode);
       clearBand(n);
       return n;
