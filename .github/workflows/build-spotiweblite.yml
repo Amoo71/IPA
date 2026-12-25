@@ -42,12 +42,41 @@ jobs:
             2>&1 | tee xcodebuild.log | grep -E "error:|ld: |Undefined|BUILD|ARCHIVE" || true
           test -d "$PWD/build/SpotiWebLite.xcarchive/Products/Applications/SpotiWebLite.app"
 
-      - name: Package IPA
+      # Two variants of the same build: the public one (neutral id) and the original one,
+      # whose id stays the same so existing installs keep their login and update in place.
+      - name: Package IPAs
         run: |
           set -eux
-          mkdir -p build/Payload
-          cp -R build/SpotiWebLite.xcarchive/Products/Applications/SpotiWebLite.app build/Payload/
-          cd build && zip -qry SpotiWebLite.ipa Payload && ls -lh SpotiWebLite.ipa
+          APP=build/SpotiWebLite.xcarchive/Products/Applications/SpotiWebLite.app
+          FEED=$(printf 'https://api.github.com/repos/%s/releases?per_page=60' "$GITHUB_REPOSITORY" | base64 | tr -d '\n')
+          pb() { /usr/libexec/PlistBuddy -c "Set :$2 $3" "$1/Info.plist"; }
+          pack() { (cd "$1" && zip -qryX ../"$2" Payload); }
+          mkdir -p build/pub/Payload build/own/Payload
+          cp -R "$APP" build/pub/Payload/
+          cp -R "$APP" build/own/Payload/
+          P=build/pub/Payload/SpotiWebLite.app
+          pb $P SWLFeed "$FEED"
+          O=build/own/Payload/SpotiWebLite.app
+          pb $O SWLFeed "$FEED"
+          pb $O SWLChannel spotiweblite-b
+          pb $O CFBundleIdentifier com.amoo71.spotiweblite
+          pb $O SWLAppID com.amoo71.spotiweblite
+          pb $O SWLRedirect litespot://callback
+          pack build/pub SpotiWebLite-public.ipa
+          pack build/own SpotiWebLite.ipa
+          ls -lh build/*.ipa
+
+      - name: Package clean source
+        run: |
+          set -eux
+          S=build/src/SpotiWebLite
+          mkdir -p $S/.github/workflows
+          cp -R README.md LICENSE .gitignore project.yml docs $S/
+          git ls-files SpotiWebLite | grep -v 'Info.plist' | while read -r f; do mkdir -p "$S/$(dirname "$f")"; cp "$f" "$S/$f"; done
+          cp release/build.yml $S/.github/workflows/build.yml
+          if grep -rniE 'amoo|litespot' $S; then echo "::error::source still names the origin"; exit 1; fi
+          if strings -a build/pub/Payload/SpotiWebLite.app/SpotiWebLite build/pub/Payload/SpotiWebLite.app/Info.plist | grep -niE 'amoo|litespot'; then echo "::error::app still names the origin"; exit 1; fi
+          (cd build/src && zip -qryX ../SpotiWebLite-source.zip SpotiWebLite)
 
       - name: Publish release
         env:
@@ -70,12 +99,16 @@ jobs:
           PLIST
           sed -i '' -e 's/^          //' build/manifest.plist
           plutil -lint build/manifest.plist
-          gh release create "$TAG" "$FILE" build/manifest.plist --title "SpotiWebLite 3.0 (Build ${GITHUB_RUN_NUMBER})" \
-            --notes "Unsigniertes SpotiWebLite-IPA für LiveContainer. Commit ${GITHUB_SHA}" --target "$GITHUB_SHA" --latest=false
+          gh release create "$TAG" "$FILE" build/manifest.plist --title "SpotiWebLite 3.1 (Build ${GITHUB_RUN_NUMBER})" \
+            --notes "Unsigned SpotiWebLite IPA for LiveContainer." --target "$GITHUB_SHA" --latest=false
+          # Public variant + clean source
+          cp build/SpotiWebLite-public.ipa build/pub/SpotiWebLite.ipa
+          gh release create "release-${GITHUB_RUN_NUMBER}" build/pub/SpotiWebLite.ipa build/SpotiWebLite-source.zip \
+            --title "SpotiWebLite 3.1 (${GITHUB_RUN_NUMBER})" --notes "Unsigned IPA for sideloading, plus source." --target "$GITHUB_SHA" --latest=false
           # ... and the always-latest link.
           gh release view spotiweblite-latest >/dev/null 2>&1 || \
             gh release create spotiweblite-latest --title "SpotiWebLite (latest build)" \
-              --notes "Unsigniertes SpotiWebLite-IPA für LiveContainer / Sideloading." --target "$GITHUB_SHA" --latest=false
+              --notes "Unsigned SpotiWebLite IPA for sideloading." --target "$GITHUB_SHA" --latest=false
           gh release upload spotiweblite-latest build/SpotiWebLite.ipa --clobber
           echo "Download: https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/SpotiWebLite-b${GITHUB_RUN_NUMBER}.ipa"
 

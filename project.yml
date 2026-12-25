@@ -1,13 +1,13 @@
 name: SpotiWebLite
 options:
-  bundleIdPrefix: com.amoo71
+  bundleIdPrefix: app.spotiweblite
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "3.0"
+    MARKETING_VERSION: "3.1"
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1"
     SWIFT_OPTIMIZATION_LEVEL: "-O"
@@ -22,7 +22,10 @@ targets:
       - SpotiWebLite
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.amoo71.spotiweblite
+        PRODUCT_BUNDLE_IDENTIFIER: app.spotiweblite.ios
+        # Update feed (base64 of a release-list URL), set at build time. Empty = no update check.
+        SWL_FEED: ""
+        SWL_CHANNEL: "release-"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
     dependencies:
@@ -45,8 +48,12 @@ targets:
         UIBackgroundModes:
           - audio
         CADisableMinimumFrameDurationOnPhone: true
+        SWLAppID: "$(PRODUCT_BUNDLE_IDENTIFIER)"
+        SWLFeed: "$(SWL_FEED)"
+        SWLChannel: "$(SWL_CHANNEL)"
+        SWLRedirect: spotiweblite://callback
         # LiveContainer finds the app by this scheme after an update restart and opens it again
         CFBundleURLTypes:
-          - CFBundleURLName: com.amoo71.spotiweblite
+          - CFBundleURLName: app.spotiweblite.ios
             CFBundleURLSchemes:
               - spotiweblite

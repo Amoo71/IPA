@@ -64,7 +64,7 @@ final class WallpaperStore {
     /// Public catalogs. Formats: Nugget list, Placard/Wallive `items`, CAPlayground `wallpapers` + `base_url`,
     /// Camlo `packs`, 3105 `packages` – and plain GitHub repos (all .tendies files in them).
     static let defaultRepos = [
-        WallpaperRepo(name: "★ Top animated", url: "https://raw.githubusercontent.com/Amoo71/IPA/litespot/SpotiWebLite/Catalogs/animated.json"),
+        WallpaperRepo(name: "★ Top animated", url: "bundled:animated"),
         WallpaperRepo(name: "Apple (official)", url: "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers-apple.json"),
         WallpaperRepo(name: "Nugget / Cowabunga", url: "https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/main/wallpapers-custom.json"),
         WallpaperRepo(name: "CAPlayground", url: "https://raw.githubusercontent.com/CAPlayground/wallpapers/main/wallpapers.json"),
@@ -105,6 +105,11 @@ final class WallpaperStore {
             repos.removeAll(where: Self.isStock)
             saveRepos()
         }
+        // the picks used to be loaded from the web, now they ship with the app
+        if repos.contains(where: { $0.url.hasSuffix("/Catalogs/animated.json") }) {
+            repos.removeAll { $0.url.hasSuffix("/Catalogs/animated.json") }
+            saveRepos()
+        }
         // new built-in repos also reach existing installs – except ones the user removed
         let removed = Set(UserDefaults.standard.stringArray(forKey: "wp.removedDefaults") ?? [])
         let missing = Self.defaultRepos.filter { d in !repos.contains { $0.url == d.url } && !removed.contains(d.url) }
@@ -128,7 +133,7 @@ final class WallpaperStore {
     func reloadRepos() {
         if let d = UserDefaults.standard.data(forKey: "wp.repos"), let list = try? JSONDecoder().decode([WallpaperRepo].self, from: d) {
             // older backups still contain the replaced stock-picture repos and miss the new ones
-            repos = list.filter { !Self.isStock($0) }
+            repos = list.filter { !Self.isStock($0) && !$0.url.hasSuffix("/Catalogs/animated.json") }
             let removed = Set(UserDefaults.standard.stringArray(forKey: "wp.removedDefaults") ?? [])
             repos.append(contentsOf: Self.defaultRepos.filter { d in !repos.contains { $0.url == d.url } && !removed.contains(d.url) })
             catalogs = [:]
@@ -162,6 +167,13 @@ final class WallpaperStore {
     func catalog(_ repo: WallpaperRepo, reload: Bool = false) async throws -> [WallpaperItem] {
         if !reload, let c = catalogs[repo.url] { return c }
         guard let url = URL(string: repo.url) else { return [] }
+        if url.scheme == "bundled" {
+            guard let file = Bundle.main.url(forResource: String(repo.url.dropFirst(8)), withExtension: "json"),
+                  let data = try? Data(contentsOf: file) else { return [] }
+            let items = Self.parseCatalog(data, base: file)
+            catalogs[repo.url] = items
+            return items
+        }
         // a plain GitHub repo without catalog: list its .tendies files
         if let gh = Self.githubRepo(url) {
             var req = URLRequest(url: URL(string: "https://api.github.com/repos/\(gh)/git/trees/HEAD?recursive=1")!)

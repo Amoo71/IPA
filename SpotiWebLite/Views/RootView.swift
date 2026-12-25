@@ -657,7 +657,7 @@ struct RootView: View {
         case .installing: return "Build \(u.latest ?? 0)"
         case .ready: return L("Restart to finish – you stay logged in", "Neustart zum Abschließen – du bleibst eingeloggt")
         case .failed(let m): return m
-        case .idle: return "Build \(u.latest ?? 0)" + (u.inPlace ? "" : L(" · opens in Safari", " · öffnet in Safari"))
+        case .idle: return "Build \(u.latest ?? 0)"
         }
     }
 }

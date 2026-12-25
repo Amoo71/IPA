@@ -40,18 +40,24 @@ final class Updater {
     /// Can this copy replace itself (running in LiveContainer)?
     var inPlace: Bool { InPlaceUpdate.possible }
 
-    private static let api = URL(string: "https://api.github.com/repos/Amoo71/IPA/releases?per_page=30")!
+    /// Where new builds are listed; set at build time (see project.yml). Builds without a feed never ask.
+    private static let feed: URL? = (Bundle.main.infoDictionary?["SWLFeed"] as? String)
+        .flatMap { Data(base64Encoded: $0) }.flatMap { String(data: $0, encoding: .utf8) }
+        .flatMap { $0.hasPrefix("https://") ? URL(string: $0) : nil }
+    private static let channel = Bundle.main.infoDictionary?["SWLChannel"] as? String ?? "release-"
+    /// This build has an update feed.
+    static var supported: Bool { feed != nil }
 
-    /// `force == false`: at most every 6 hours (GitHub allows 60 anonymous requests per hour).
+    /// `force == false`: at most every 6 hours.
     func check(force: Bool = false) async {
         if !force, let lastCheck, Date().timeIntervalSince(lastCheck) < 6 * 3600 { return }
-        guard !checking else { return }
+        guard !checking, let feed = Self.feed else { return }
         checking = true
         error = nil
         defer { checking = false }
         do {
-            var req = URLRequest(url: Self.api, timeoutInterval: 20)
-            req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+            var req = URLRequest(url: feed, timeoutInterval: 20)
+            req.setValue("application/json", forHTTPHeaderField: "Accept")
             let (data, resp) = try await URLSession.shared.data(for: req)
             guard (resp as? HTTPURLResponse)?.statusCode == 200,
                   let releases = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else {
@@ -59,7 +65,7 @@ final class Updater {
             }
             var best: (Int, URL)?
             for r in releases {
-                guard let tag = r["tag_name"] as? String, tag.hasPrefix("spotiweblite-b"), let n = Int(tag.dropFirst(14)) else { continue }
+                guard let tag = r["tag_name"] as? String, tag.hasPrefix(Self.channel), let n = Int(tag.dropFirst(Self.channel.count)) else { continue }
                 let links = (r["assets"] as? [[String: Any]] ?? []).compactMap { $0["browser_download_url"] as? String }
                 guard let s = links.first(where: { $0.hasSuffix(".ipa") }), let u = URL(string: s) else { continue }
                 if n > (best?.0 ?? 0) { best = (n, u) }
@@ -79,17 +85,21 @@ final class Updater {
         if autoInstall, available, inPlace, !busy { await install(quiet: true) }
     }
 
-    /// Downloads and installs in place. Outside LiveContainer the IPA is handed to Safari instead.
+    /// Downloads and installs in place. Outside LiveContainer the downloaded IPA goes to the share sheet,
+    /// from where the user's sideload app installs it.
     /// `quiet`: started by itself – a broken connection just means "later", no error banner.
     func install(quiet: Bool = false) async {
         guard let build = latest, let url = latestURL, !busy else { return }
-        guard inPlace else {
-            _ = await UIApplication.shared.open(url)
-            return
-        }
         phase = .downloading(0)
         do {
             let ipa = try await download(url)
+            guard inPlace else {
+                let file = FileManager.default.temporaryDirectory.appendingPathComponent("SpotiWebLite-\(build).ipa")
+                try await Task.detached { try ipa.write(to: file, options: .atomic) }.value
+                phase = .idle
+                Self.share(file)
+                return
+            }
             phase = .installing
             try await Task.detached(priority: .userInitiated) { try InPlaceUpdate.install(ipa: ipa, build: build) }.value
             await SessionBackup.save()
@@ -102,6 +112,17 @@ final class Updater {
         } catch {
             phase = .failed((error as? InPlaceUpdate.Failure)?.text ?? error.localizedDescription)
         }
+    }
+
+    private static func share(_ file: URL) {
+        let windows = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }
+        guard var top = windows.first?.rootViewController else { return }
+        while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
+        let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+        sheet.popoverPresentationController?.sourceView = top.view
+        sheet.popoverPresentationController?.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.maxY - 60, width: 1, height: 1)
+        sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: file) }
+        top.present(sheet, animated: true)
     }
 
     /// Restart LiveContainer: it opens SpotiWebLite again through its normal launch,
@@ -145,7 +166,8 @@ final class Updater {
 enum InPlaceUpdate {
     struct Failure: Error { let text: String }
 
-    private static let bundleID = "com.amoo71.spotiweblite"
+    /// Own copy of the bundle id: containers may rewrite CFBundleIdentifier.
+    private static let appID = Bundle.main.infoDictionary?["SWLAppID"] as? String ?? ""
     static var bundleURL: URL { Bundle.main.bundleURL }
     /// LiveContainer's per-app settings (data folder, options) live in the bundle.
     private static var lcInfoURL: URL { bundleURL.appendingPathComponent("LCAppInfo.plist") }
@@ -173,7 +195,7 @@ enum InPlaceUpdate {
               }),
               let infoData = zip.file(infoPath),
               let info = try? PropertyListSerialization.propertyList(from: infoData, format: nil) as? [String: Any],
-              info["CFBundleIdentifier"] as? String == bundleID,
+              !appID.isEmpty, info["SWLAppID"] as? String == appID,
               let exe = info["CFBundleExecutable"] as? String else {
             throw Failure(text: L("That's not a SpotiWebLite build.", "Das ist kein SpotiWebLite-Build."))
         }

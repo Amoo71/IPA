@@ -77,20 +77,20 @@ struct WallpaperBrowser: View {
                 }
                 .onDelete { idx in for r in idx.map({ store.repos[$0] }) { store.removeRepo(r) } }
                 Button { repoName = ""; repoURL = ""; showAddRepo = true } label: {
-                    Label(L("Add repo", "Repo hinzufügen"), systemImage: "plus")
+                    Label(L("Add source", "Quelle hinzufügen"), systemImage: "plus")
                 }
                 Button { showImport = true } label: {
                     Label(L("Import .tendies file", ".tendies-Datei importieren"), systemImage: "folder")
                 }
             } header: {
-                Text(L("Repos", "Repos"))
+                Text(L("Sources", "Quellen"))
             } footer: {
                 Text(L("Any public catalog in Nugget format (JSON list) or Placard format ({\"items\": …}) works.",
                        "Jeder öffentliche Katalog im Nugget-Format (JSON-Liste) oder Placard-Format ({\"items\": …}) funktioniert."))
             }
         }
         .navigationTitle("Wallpaper")
-        .alert(L("Add repo", "Repo hinzufügen"), isPresented: $showAddRepo) {
+        .alert(L("Add source", "Quelle hinzufügen"), isPresented: $showAddRepo) {
             TextField(L("Name", "Name"), text: $repoName)
             TextField("https://…/catalog.json", text: $repoURL)
                 .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -172,9 +172,9 @@ private struct RepoGrid: View {
     private func load(reload: Bool) async {
         do {
             items = try await WallpaperStore.shared.catalog(repo, reload: reload)
-            error = items.isEmpty ? L("No wallpapers found in this repo.", "Keine Wallpaper in diesem Repo gefunden.") : nil
+            error = items.isEmpty ? L("No wallpapers found in this source.", "Keine Wallpaper in dieser Quelle gefunden.") : nil
         } catch {
-            self.error = L("Couldn't load the repo.", "Repo konnte nicht geladen werden.")
+            self.error = L("Couldn't load the source.", "Quelle konnte nicht geladen werden.")
         }
         loading = false
     }

@@ -1,0 +1,38 @@
+name: Build IPA
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build unsigned app
+        run: |
+          xcodebuild \
+            -project SpotiWebLite.xcodeproj -scheme SpotiWebLite \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -archivePath "$PWD/build/SpotiWebLite.xcarchive" archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
+
+      - name: Package IPA
+        run: |
+          mkdir -p build/Payload
+          cp -R build/SpotiWebLite.xcarchive/Products/Applications/SpotiWebLite.app build/Payload/
+          cd build && zip -qryX SpotiWebLite.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SpotiWebLite
+          path: build/SpotiWebLite.ipa

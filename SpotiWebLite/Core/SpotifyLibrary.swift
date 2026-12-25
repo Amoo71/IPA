@@ -13,7 +13,7 @@ import Observation
 final class SpotifyAccount {
     static let shared = SpotifyAccount()
 
-    static let redirect = "litespot://callback"
+    static let redirect = Bundle.main.infoDictionary?["SWLRedirect"] as? String ?? "spotiweblite://callback"
     static let scopes = "playlist-read-private playlist-read-collaborative user-library-read user-follow-read "
         + "playlist-modify-private playlist-modify-public user-library-modify user-follow-modify"
 
@@ -93,7 +93,7 @@ final class SpotifyAccount {
         ]
         do {
             let callback: URL = try await withCheckedThrowingContinuation { cont in
-                let s = ASWebAuthenticationSession(url: comps.url!, callbackURLScheme: "litespot") { url, err in
+                let s = ASWebAuthenticationSession(url: comps.url!, callbackURLScheme: URL(string: Self.redirect)?.scheme) { url, err in
                     if let url { cont.resume(returning: url) } else { cont.resume(throwing: err ?? URLError(.cancelled)) }
                 }
                 s.presentationContextProvider = anchor
@@ -101,7 +101,7 @@ final class SpotifyAccount {
                 s.start()
             }
             let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
-            if let e = items.first(where: { $0.name == "error" })?.value { throw LibraryError.message("Spotify meldet: \(e)") }
+            if let e = items.first(where: { $0.name == "error" })?.value { throw LibraryError.message(L("Spotify says: \(e)", "Spotify meldet: \(e)")) }
             guard let code = items.first(where: { $0.name == "code" })?.value else { throw LibraryError.message(L("No sign-in code received.", "Kein Anmeldecode erhalten.")) }
             try await tokenRequest([
                 "grant_type": "authorization_code", "code": code, "redirect_uri": Self.redirect,

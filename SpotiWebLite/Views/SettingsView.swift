@@ -43,13 +43,15 @@ struct SettingsView: View {
 
                 Section {
                     link(L("General", "Allgemein"), "gearshape.fill", .gray, value: look.language.title) { GeneralSettings() }
-                    link("Updates", "arrow.down.circle.fill", .teal, value: updater.available ? "1" : nil) { UpdateSettings() }
+                    if Updater.supported {
+                        link("Updates", "arrow.down.circle.fill", .teal, value: updater.available ? "1" : nil) { UpdateSettings() }
+                    }
                     link(L("Data & troubleshooting", "Daten & Fehlersuche"), "wrench.and.screwdriver.fill", .brown) { DataSettings() }
                 }
 
                 Section {
                 } footer: {
-                    Text("SpotiWebLite 3 · Build \(updater.current)\n" + L("Shows the official Spotify web player with its own interface. Not an official Spotify product.",
+                    Text("SpotiWebLite 3.1 · Build \(updater.current)\n" + L("Shows the official Spotify web player with its own interface. Not an official Spotify product.",
                                                                      "Zeigt den offiziellen Spotify-Webplayer mit eigener Oberfläche. Kein offizielles Spotify-Produkt."))
                         .frame(maxWidth: .infinity)
                         .multilineTextAlignment(.center)
@@ -134,7 +136,7 @@ private struct LookSettings: View {
 
             Section {
                 NavigationLink { WallpaperBrowser() } label: {
-                    LabeledContent(L("Wallpapers from repos", "Wallpaper aus Repos"),
+                    LabeledContent(L("Wallpaper sources", "Wallpaper-Quellen"),
                                    value: look.backgroundSource == .wallpaper ? (WallpaperStore.shared.wallpaper(look.wallpaperID)?.name ?? "–") : L("Off", "Aus"))
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -762,8 +764,8 @@ private struct LibrarySettings: View {
             } header: {
                 Text(L("Look", "Aussehen"))
             } footer: {
-                Text(L("With a repo wallpaper the library shows its home part; its dimming is set under Wallpaper.",
-                       "Mit einem Repo-Wallpaper zeigt die Bibliothek dessen Home-Teil; das Abdunkeln stellst du unter Wallpaper ein."))
+                Text(L("With a wallpaper the library shows its home part; its dimming is set under Wallpaper.",
+                       "Mit einem Wallpaper zeigt die Bibliothek dessen Home-Teil; das Abdunkeln stellst du unter Wallpaper ein."))
             }
             Section {
                 LabeledContent(L("Own Spotify app", "Eigene Spotify-App"), value: account.connected ? L("Connected", "Verbunden") : L("Not connected", "Nicht verbunden"))
@@ -863,7 +865,7 @@ private struct UpdateSettings: View {
                 Text(u.inPlace
                      ? L("The update is downloaded and installed right here. Afterwards only a restart is needed – LiveContainer opens SpotiWebLite again by itself, your login stays.",
                          "Das Update wird direkt hier geladen und installiert. Danach ist nur ein Neustart nötig – LiveContainer öffnet SpotiWebLite von selbst wieder, dein Login bleibt.")
-                     : L("Not running in LiveContainer: the new build opens in Safari.", "Läuft nicht in LiveContainer: der neue Build öffnet sich in Safari."))
+                     : L("The update is downloaded here. Then pick your sideload app (SideStore, AltStore, Feather …) in the share sheet to install it.", "Das Update wird hier geladen. Wähle danach im Teilen-Menü deine Sideload-App (SideStore, AltStore, Feather …) zum Installieren."))
             }
             Section {
                 Toggle(L("Check automatically", "Automatisch prüfen"), isOn: $look.autoUpdate)
@@ -904,8 +906,8 @@ private struct DataSettings: View {
             } header: {
                 Text(L("Settings backup", "Einstellungs-Backup"))
             } footer: {
-                Text(L("Everything you set up – look, bar, glass, lists, player, wallpaper repos, library client ID. It is also saved automatically and carried over through updates and reinstalls.",
-                       "Alles, was du eingestellt hast – Look, Leiste, Glas, Listen, Player, Wallpaper-Repos, Bibliotheks-Client-ID. Wird außerdem automatisch gesichert und bei Updates und Neuinstallationen übernommen."))
+                Text(L("Everything you set up – look, bar, glass, lists, player, wallpaper sources, library client ID. It is also saved automatically and carried over through updates and reinstalls.",
+                       "Alles, was du eingestellt hast – Look, Leiste, Glas, Listen, Player, Wallpaper-Quellen, Bibliotheks-Client-ID. Wird außerdem automatisch gesichert und bei Updates und Neuinstallationen übernommen."))
             }
             Section {
                 Button(cacheCleared ? L("Cache cleared ✓", "Cache geleert ✓") : L("Clear cache", "Cache leeren")) {
