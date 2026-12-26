@@ -75,6 +75,21 @@ final class WebPlayer {
     @ObservationIgnored private var retries = 0
     @ObservationIgnored private var retryTask: Task<Void, Never>?
     @ObservationIgnored private var crashes: [Date] = []
+    /// The app itself may load a page that seems stuck again once per start, never repeatedly.
+    @ObservationIgnored private var usedAutoReload = false
+    @ObservationIgnored private var loadStarted = Date.distantPast
+    /// Closed by iOS while the app was in the background: loaded once when the app comes back.
+    @ObservationIgnored private var reloadOnReturn = false
+    @ObservationIgnored private var resumeAfterCrash = false
+    /// Newest navigation wins; quick ones in between are never sent to the page.
+    @ObservationIgnored private var navTask: Task<Void, Never>?
+    @ObservationIgnored private var navAt = Date.distantPast
+    @ObservationIgnored private var lastOpenAt = Date.distantPast
+    @ObservationIgnored private var lastOpenPath = ""
+    @ObservationIgnored private var playWant = false
+    @ObservationIgnored private var playSentAt = Date.distantPast
+    @ObservationIgnored private var playTask: Task<Void, Never>?
+    @ObservationIgnored private var scriptReload: Task<Void, Never>?
     @ObservationIgnored private var applyTask: Task<Void, Never>?
     private struct Pressed { var playing: Bool?; var liked: Bool?; var shuffle: Bool? }
     @ObservationIgnored private var pressed = Pressed()
@@ -185,8 +200,19 @@ final class WebPlayer {
         }
     }
 
-    /// The tap that didn't get through, once more.
-    func retryOpen() { if let p = lastOpen { open(p) } }
+    /// The tap that didn't get through, once more. The page had its chance to do it by itself, so now (the user
+    /// asked for it) it is loaded freshly – unless music plays or there is no network, that would only make it worse.
+    func retryOpen() {
+        guard let p = lastOpen, Once.allow("retryOpen", every: 1) else { return }
+        guard Net.shared.online, state?.playing != true, _webView?.url?.host == "open.spotify.com" else {
+            lastOpenAt = .distantPast
+            open(p)
+            return
+        }
+        opening = .loading
+        LoadLog.add("retry tapped")
+        webView.evaluateJavaScript("window.__lswHard && window.__lswHard(\(Self.js(p))); 0", completionHandler: nil)
+    }
 
     private func pageReady() {
         ready = true
@@ -194,25 +220,42 @@ final class WebPlayer {
         retryTask?.cancel()
         if failed { failed = false }
         if loading { loading = false }
+        if resumeAfterCrash {               // music was playing when iOS closed the page: go on with it
+            resumeAfterCrash = false
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 2_500_000_000)
+                if let self, !Playback.local, self.state?.playing != true { self.sendPlayback(true) }
+            }
+        }
     }
 
     func retryLoad() {
         guard let wv = _webView else { return }
+        if loading, !failed, Date().timeIntervalSince(loadStarted) < 5 { return }      // already on its way
         retryTask?.cancel()
+        navTask?.cancel()
         failed = false
         ready = false
         loading = true
+        loadStarted = Date()
         let url = wv.url.flatMap { $0.scheme?.hasPrefix("http") == true ? $0 : nil } ?? startURL
         wv.load(Self.request(url))
     }
 
-    /// Network came back: load what is missing, leave a running page alone.
-    func networkBack() { if failed || (!ready && !loading) { retryLoad() } }
+    /// Network came back: load only what never arrived. A page that is there stays untouched –
+    /// switching between Wi-Fi and mobile data must not restart anything.
+    func networkBack() {
+        guard !ready, state == nil || failed, failed || !loading else { return }
+        LoadLog.add("network back")
+        retryLoad()
+    }
 
     fileprivate func loadFailed(_ error: Error) {
         let e = error as NSError
         // cancelled by a newer load / handed over to another handler: not a failure
         if e.code == NSURLErrorCancelled || (e.domain == "WebKitErrorDomain" && e.code == 102) { return }
+        // the old page is still there and working: keep it
+        if ready { loading = false; opening = nil; return }
         loading = false
         failed = true
         retries += 1
@@ -225,12 +268,36 @@ final class WebPlayer {
         }
     }
 
-    /// iOS closed the page's process (memory). Reload – but not in an endless loop.
+    /// iOS closed the page's process (memory). The page is gone, so it has to be loaded again: once.
     fileprivate func pageCrashed() {
         crashes = crashes.filter { Date().timeIntervalSince($0) < 60 } + [Date()]
+        let playing = state?.playing == true
         ready = false
+        loading = false
+        opening = nil
+        if playing { resumeAfterCrash = true }
         if var s = state, s.playing { s.playing = false; state = s; onState?(s) }
-        if crashes.count > 3 { loading = false; failed = true } else { retryLoad() }
+        let away = UIApplication.shared.applicationState == .background
+        LoadLog.add("closed by iOS (memory)" + (away ? ", in background" : ""))
+        if away && !playing { reloadOnReturn = true; return }
+        if crashes.count > 2 { failed = true } else { retryLoad() }
+    }
+
+    /// Loaded, but nothing usable arrived? Looked at once, long after loading; reloads at most once per start.
+    private func checkStuck() {
+        guard !ready, !usedAutoReload, state == nil, webView.url?.host == "open.spotify.com" else { return }
+        retryTask?.cancel()
+        retryTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 25_000_000_000)
+            guard let self, !Task.isCancelled, !self.ready, self.state == nil, Net.shared.online else { return }
+            // ask the page itself: anything to tap on it = it works
+            let n = (try? await self.webView.evaluateJavaScript("document.querySelectorAll('a[href],button,input').length")) as? Int ?? 0
+            guard !Task.isCancelled, !self.ready else { return }
+            if n >= 3 { self.pageReady(); return }
+            self.usedAutoReload = true
+            LoadLog.add("page stayed empty")
+            self.retryLoad()
+        }
     }
 
     private var startURL: URL {
@@ -245,8 +312,23 @@ final class WebPlayer {
     }
 
     func goBack() {
+        guard Once.allow("back", every: 0.35) else { return }
+        navTask?.cancel()
         if webView.canGoBack { webView.goBack() }
         else { webView.evaluateJavaScript("history.length > 1 && history.back(); 0", completionHandler: nil) }
+    }
+
+    /// Sends a navigation at once; when they come faster than `gap`, only the last one is sent.
+    private func navigate(gap: Double, _ work: @escaping @MainActor () -> Void) {
+        navTask?.cancel()
+        let since = Date().timeIntervalSince(navAt)
+        if since >= gap || since < 0 { navAt = Date(); work(); return }
+        navTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64((gap - since) * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            self?.navAt = Date()
+            work()
+        }
     }
 
     // MARK: Navigation (native bar → Spotify's own router)
@@ -273,7 +355,11 @@ final class WebPlayer {
 
     func go(_ item: NavItem) {
         guard item.key != "lib" else { return }      // the library is native (RootView)
-        webView.evaluateJavaScript("window.__lswGo ? window.__lswGo(\(Self.js(item.key))) : 0; 0", completionHandler: nil)
+        guard Once.allow("go." + item.key, every: 0.45) else { return }
+        lastOpenAt = .distantPast
+        navigate(gap: 0.25) { [weak self] in
+            self?.webView.evaluateJavaScript("window.__lswGo ? window.__lswGo(\(Self.js(item.key))) : 0; 0", completionHandler: nil)
+        }
         pendingKey = item.key
         pendingUntil = Date().addingTimeInterval(1.6)
         reportedActive = item.key
@@ -289,13 +375,20 @@ final class WebPlayer {
             guard parts.count >= 3 else { return }
             p = "/" + parts[1...].joined(separator: "/")
         }
+        // tapped again while it is still on its way: one request is enough
+        let age = Date().timeIntervalSince(lastOpenAt)
+        if p == lastOpenPath, age >= 0, age < (autoplay && opening == .loading ? 6 : 0.7) { return }
+        lastOpenPath = p
+        lastOpenAt = Date()
         if autoplay { lastOpen = p; opening = .loading }
         guard ready || webView.url?.host == "open.spotify.com" else {      // page never came up: load the item directly
-            if let u = URL(string: "https://open.spotify.com" + p) { failed = false; loading = true; webView.load(Self.request(u)) }
+            if let u = URL(string: "https://open.spotify.com" + p) { failed = false; loading = true; loadStarted = Date(); retryTask?.cancel(); webView.load(Self.request(u)) }
             opening = nil
             return
         }
-        webView.evaluateJavaScript("window.__lswOpen ? window.__lswOpen(\(Self.js(p)), \(autoplay)) : (location.href = \(Self.js(p))); 0", completionHandler: nil)
+        navigate(gap: 0.35) { [weak self] in
+            self?.webView.evaluateJavaScript("window.__lswOpen ? window.__lswOpen(\(Self.js(p)), \(autoplay)) : (location.href = \(Self.js(p))); 0", completionHandler: nil)
+        }
         path = p
         reportedActive = nil
     }
@@ -312,7 +405,11 @@ final class WebPlayer {
         return i.key == "lib" || t.contains("collection") || t.contains("library") || t.contains("bibliothek")
     }
 
-    func reloadPage() { if webView.url == nil || failed { retryLoad() } else { webView.reload() } }
+    func reloadPage() {
+        guard Once.allow("reload", every: 3) else { return }
+        LoadLog.add("reload tapped")
+        if webView.url == nil || failed { retryLoad() } else { webView.reload() }
+    }
 
     /// Shows a page (artist, search …) without starting anything.
     func show(_ path: String) {
@@ -357,7 +454,31 @@ final class WebPlayer {
 
     // MARK: Playback commands (lock screen → web player)
 
+    /// Play/pause as a wish ("should play"), not as a switch: quick taps can't end up the wrong way round.
+    private func sendPlayback(_ on: Bool) {
+        playWant = on
+        playTask?.cancel()
+        let since = Date().timeIntervalSince(playSentAt)
+        if since >= 0.4 || since < 0 { firePlayback(); return }
+        playTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64((0.4 - since) * 1_000_000_000))
+            if !Task.isCancelled { self?.firePlayback() }
+        }
+    }
+    private func firePlayback() {
+        playSentAt = Date()
+        webView.evaluateJavaScript("window.__lswCmd && window.__lswCmd('\(playWant ? "play" : "pause")', 0); 0", completionHandler: nil)
+    }
+
     func command(_ c: String, _ arg: Int = 0) {
+        // faster than the player can follow: dropped, not queued (otherwise it goes on skipping afterwards)
+        switch c {
+        case "next", "prev": guard Once.allow("cmd.skip", every: 0.35) else { return }
+        case "like": guard Once.allow("cmd.like", every: 0.7) else { return }
+        case "shuffle", "repeat": guard Once.allow("cmd." + c, every: 0.45) else { return }
+        case "toggle" where state == nil: guard Once.allow("cmd.toggle", every: 0.45) else { return }
+        default: break
+        }
         // optimistic: the bar/lock screen move at once instead of waiting for the next snapshot
         if c == "seek", var s = state {
             seekUntil = Date().addingTimeInterval(1.2)
@@ -387,6 +508,8 @@ final class WebPlayer {
                 if !Task.isCancelled { self?.webView.evaluateJavaScript("window.__lswTick && window.__lswTick(); 0", completionHandler: nil) }
             }
         }
+        if c == "play" || c == "pause" { sendPlayback(c == "play"); return }
+        if c == "toggle", let s = state { sendPlayback(s.playing); return }      // state already shows the wish
         webView.evaluateJavaScript("window.__lswCmd && window.__lswCmd('\(c)', \(arg)); 0", completionHandler: nil)
     }
 
@@ -404,6 +527,7 @@ final class WebPlayer {
     func setBackground(_ bg: Bool) {
         if bg { Task { await SessionBackup.save() } }
         guard _webView != nil else { return }
+        if !bg, reloadOnReturn { reloadOnReturn = false; retryLoad(); return }
         webView.evaluateJavaScript("window.__lswBG && window.__lswBG(\(bg)); 0", completionHandler: nil)
     }
 
@@ -447,6 +571,7 @@ final class WebPlayer {
             // mobile page off at the bottom – so load fresh at 100 %.
             navItems = []
             webView.scrollView.setZoomScale(1, animated: false)
+            LoadLog.add("desktop/mobile switched")
             webView.load(URLRequest(url: webView.url ?? startURL))
             return
         }
@@ -454,9 +579,16 @@ final class WebPlayer {
     }
 
     /// Script add-ons only take effect on a fresh page load.
+    /// Several switches in a row = one reload at the end.
     func reloadForScripts() {
         installScripts()
-        webView.reload()
+        scriptReload?.cancel()
+        scriptReload = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            guard !Task.isCancelled else { return }
+            LoadLog.add("add-on changed")
+            self?.webView.reload()
+        }
     }
 
     /// Desktop page scale (e.g. 0.6 → the page lays out 1/0.6 wider and is shrunk to fit).
@@ -512,16 +644,7 @@ final class WebPlayer {
 
     fileprivate func didFinish() {
         if loading { loading = false }
-        // page there but its scripts never arrived (weak network): one more try
-        if !ready, retries == 0, webView.url?.host == "open.spotify.com" {
-            retryTask?.cancel()
-            retryTask = Task { [weak self] in
-                try? await Task.sleep(nanoseconds: 20_000_000_000)
-                guard let self, !Task.isCancelled, !self.ready, Net.shared.online else { return }
-                self.retries += 1
-                self.retryLoad()
-            }
-        }
+        checkStuck()
         if band > 0 { _webView?.evaluateJavaScript("window.__lswSetBand && window.__lswSetBand(\(Int(band))); 0", completionHandler: nil) }
         // the mobile page always runs at 1:1 (left-over scale = cut-off page)
         if !desktop, Appearance.shared.mobileZoom == 1, let sv = _webView?.scrollView, abs(sv.zoomScale - 1) > 0.01 {
@@ -1112,20 +1235,18 @@ final class WebPlayer {
     function opened(v, path){ try { window.webkit.messageHandlers.lsw.postMessage({opn: v, op: path || ''}); } catch(e){} }
     function tryAutoplay(path, oldHead, oldButtons, oldView, onStart){
       if (autoplayCancel) autoplayCancel();
-      var started = Date.now(), done = false, mo = null, pending = null, reached = false;
+      var started = Date.now(), done = false, mo = null, pending = null, reached = false, nudged = false;
       function finish(){ done = true; if (mo) mo.disconnect(); if (pending) clearTimeout(pending); if (autoplayCancel === finish) autoplayCancel = null; }
       autoplayCancel = finish;
       function attempt(){
         if (done) return;
         var age = Date.now() - started;
         if (age > 25000) { finish(); opened(-1); return; }     // slow network: keep waiting, then say so
-        // Spotify's router didn't react at all (old view still there) → real page load. Never while music
-        // plays or without a network: that would only stop the music / show an empty page.
-        if (age > 8000 && oldView && oldView.isConnected && heading() === oldHead && navigator.onLine && !playing()) {
-          finish();
-          try { sessionStorage.setItem('lsw.autoplay', normPath(path)); } catch(e){}
-          location.assign(path);
-          return;
+        // Spotify's router didn't react (old view still there): tell it once more. Never a page load by itself –
+        // that restarted everything while the user was already doing something else.
+        if (!nudged && age > 5000 && oldView && oldView.isConnected && heading() === oldHead && atPath(path)) {
+          nudged = true;
+          window.dispatchEvent(new PopStateEvent('popstate', {state: {}}));
         }
         if (!atPath(path)) { if (reached) { finish(); opened(0); } return; }      // user went on by himself
         reached = true;
@@ -1155,7 +1276,14 @@ final class WebPlayer {
       } catch(e){}
       (function poll(){ if (done) return; attempt(); if (!done) setTimeout(poll, Date.now() - started > 3000 ? 700 : 250); })();
     }
+    // only when the user taps "retry"
+    window.__lswHard = function(path){
+      if (autoplayCancel) autoplayCancel();
+      try { sessionStorage.setItem('lsw.autoplay', normPath(path)); } catch(e){}
+      if (atPath(path)) location.reload(); else location.assign(path);
+    };
     window.__lswOpen = function(path, autoplay, onStart){
+      clearTimeout(rowTimer); rowBusy = false;
       var oldHead = heading(), oldButtons = new Set(document.querySelectorAll('[data-testid="play-button"]'));
       var same = atPath(path), mainEl = q('main'), oldView = same ? null : (mainEl && mainEl.firstElementChild);
       if (!same) { history.pushState({}, '', path); window.dispatchEvent(new PopStateEvent('popstate', {state: {}})); }
@@ -1174,7 +1302,7 @@ final class WebPlayer {
     // --- Song rows: a tap anywhere on a row plays the song ---
     // Spotify's rows contain links (title → single/song page, artist → artist page). On a phone the finger
     // mostly lands on one of them, so the page opened instead of the song starting.
-    var tapPlay = boot.tap !== false, synth = false, rowTok = 0;
+    var tapPlay = boot.tap !== false, synth = false, rowTok = 0, rowTimer = 0, rowBusy = false, rowKey = '', rowAt = 0, rowSent = 0, hit = null, hitKey = '', hitAt = 0, hitX = 0, hitY = 0;
     window.__lswSetTap = function(on){ tapPlay = !!on; };
     function trackPath(h){
       var m = /\/track\/([A-Za-z0-9]{8,})/.exec(h || '') || /highlight=spotify(?::|%3A)track(?::|%3A)([A-Za-z0-9]{8,})/i.exec(h || '');
@@ -1271,16 +1399,28 @@ final class WebPlayer {
       else return false;
       return true;
     }
+    // Same song tapped again while it starts → ignored; several songs quickly → only the last one is started.
     function playRow(row){
-      var info = rowInfo(row), before = snap().t, pb = playBtn(row), tok = ++rowTok, t0 = Date.now(), at = normPath(location.pathname);
+      var info = rowInfo(row), key = info.p || info.t, now = Date.now(), age = now - rowAt;
+      if (key === rowKey && (age < 700 || (rowBusy && age < 6000))) return;
+      rowKey = key; rowAt = now; rowBusy = true;
+      clearTimeout(rowTimer);
+      var wait = 250 - (now - rowSent);
+      if (wait > 0) rowTimer = setTimeout(function(){ if (row.isConnected) startRow(row, info); else rowBusy = false; }, wait);
+      else startRow(row, info);
+    }
+    function startRow(row, info){
+      rowSent = Date.now();
+      var before = snap().t, pb = playBtn(row), tok = ++rowTok, t0 = Date.now(), at = normPath(location.pathname);
       if (autoplayCancel) autoplayCancel();
       remember(info);
       if ((pb && pb.on) || (same(before, info.t) && playing())) {       // runs already → show the player
+        rowBusy = false;
         if (np && !desktop) window.webkit.messageHandlers.lsw.postMessage({open: 'player'});
         return;
       }
       var h = pb ? null : rowHandler(row);
-      if (!pb && !h) { if (info.p) playOnPage(info.p, true); return; }
+      if (!pb && !h) { rowBusy = false; if (info.p) playOnPage(info.p, true); return; }
       opened(1, info.p);
       synth = true;
       try {
@@ -1291,10 +1431,10 @@ final class WebPlayer {
       (function check(){
         if (tok !== rowTok) return;
         var s = snap(), p = row.isConnected ? playBtn(row) : null, age = Date.now() - t0, path = normPath(location.pathname);
-        if ((s.t && s.t !== before) || (p && p.on) || (same(s.t, info.t) && playing())) { opened(0); tick(true); return; }
-        if (path !== at) { if (!landed()) opened(0); return; }
+        if ((s.t && s.t !== before) || (p && p.on) || (same(s.t, info.t) && playing())) { rowBusy = false; opened(0); tick(true); return; }
+        if (path !== at) { rowBusy = false; if (!landed()) opened(0); return; }
         // nothing at all happened → song page. Loading over a weak network counts as "on its way".
-        if (age > (mediaAt > t0 ? 12000 : 2200)) { if (info.p) playOnPage(info.p, true); else opened(-1); return; }
+        if (age > (mediaAt > t0 ? 12000 : 2200)) { rowBusy = false; if (info.p) playOnPage(info.p, true); else opened(-1); return; }
         setTimeout(check, 200);
       })();
     }
@@ -1320,6 +1460,16 @@ final class WebPlayer {
     window.addEventListener('click', function(ev){
       var t = ev.target;
       if (synth || !t || !t.closest) return;
+      // double hit on the same link/button (finger bounces, impatient taps while loading): only the first counts
+      if (ev.isTrusted) {
+        var c = t.closest('a,button,[role="button"]'), now = Date.now();
+        if (c) {
+          var ck = (c.getAttribute('href') || '') + '|' + (c.getAttribute('aria-label') || '');
+          var again = now - hitAt < 350 && (c === hit || (ck !== '|' && ck === hitKey && Math.abs(ev.clientX - hitX) < 24 && Math.abs(ev.clientY - hitY) < 24));
+          if (again) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
+          hit = c; hitKey = ck; hitAt = now; hitX = ev.clientX; hitY = ev.clientY;
+        }
+      }
       if (held && Date.now() < heldUntil && held.contains(t)) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
       if (!tapPlay || modalOn || !ev.isTrusted) return;
       var row = songRow(t);
@@ -1327,11 +1477,28 @@ final class WebPlayer {
       var b = t.closest('button,[role="button"],input,[role="checkbox"]');
       if (b && b !== row && row.contains(b) && b.getBoundingClientRect().width < row.getBoundingClientRect().width * 0.6) return;   // heart, menu …
       var link = t.closest('a');
-      if (!desktop && !(link && (row.contains(link) || link.contains(row)))) { remember(rowInfo(row)); watchRow(t); return; }   // Spotify plays it itself
+      if (!desktop && !(link && (row.contains(link) || link.contains(row)))) {   // Spotify plays it itself
+        var ri = rowInfo(row), rk = ri.p || ri.t, rn = Date.now();
+        if (rk && rk === rowKey && rn - rowAt < 700) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
+        rowKey = rk; rowAt = rn;
+        remember(ri); watchRow(t); return;
+      }
       ev.preventDefault(); ev.stopImmediatePropagation();
       fast = Math.max(fast, 5);
       playRow(row);
     }, true);
+
+    // Safety net: a link inside the player that Spotify's own code didn't handle would load the whole site again
+    // (music stops). Such links are opened inside the running page instead.
+    window.addEventListener('click', function(ev){
+      if (ev.defaultPrevented || !ev.target || !ev.target.closest) return;
+      var a = ev.target.closest('a[href]');
+      if (!a || a.target === '_blank' || a.hasAttribute('download') || a.origin !== location.origin) return;
+      if (!/^\/(track|album|artist|playlist|show|episode|search|collection|genre|section|user|queue)?(\/|$)/.test(normPath(a.pathname))) return;
+      ev.preventDefault();
+      history.pushState({}, '', a.pathname + a.search);
+      window.dispatchEvent(new PopStateEvent('popstate', {state: {}}));
+    });
 
     // --- Hold a heart / + : pick a playlist (short tap stays Spotify's "like") ---
     var held = null, heldUntil = 0, holdT = 0;
@@ -1597,6 +1764,7 @@ final class WebPlayer {
     };
 
     window.__lswGo = function(h){
+      clearTimeout(rowTimer); rowBusy = false; rowTok++;
       if (autoplayCancel) { autoplayCancel(); opened(0); }      // user went elsewhere: the old tap must not start later
       var n = q('[data-lsw-nav]'), t = null;
       if (n && h.charAt(0) === '#') t = clickables(n)[parseInt(h.slice(1), 10)] || null;
@@ -1810,7 +1978,7 @@ final class WebPlayer {
         s.ns = n ? Math.round(window.innerHeight - n.getBoundingClientRect().top) : 0;
         var mod = checkModal();
         s.ov = mod ? false : (overlayOpen(n) || npvOpen());      // a dialog never takes our bar away
-        s.rdy = !!q('main');
+        s.rdy = !!(n || s.t || q('main') || document.querySelectorAll('a[href],button').length >= 3);     // anything usable on it
         sendTC();
         var lb = likeBtn(); s.lk = lb ? isOn(lb) : null;
         var sb = q('[data-testid="control-button-shuffle"]'); s.sh = sb ? isOn(sb) : null;
@@ -1948,6 +2116,7 @@ private final class WebDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, W
             _ = await UIApplication.shared.open(url)   // external links → Safari
             return .cancel
         }
+        if navigationAction.navigationType == .reload, navigationAction.targetFrame?.isMainFrame == true { LoadLog.add("page reload") }
         return .allow
     }
 

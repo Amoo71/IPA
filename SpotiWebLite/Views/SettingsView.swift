@@ -51,7 +51,7 @@ struct SettingsView: View {
 
                 Section {
                 } footer: {
-                    Text("SpotiWebLite 3.1 · Build \(updater.current)\n" + L("Shows the official Spotify web player with its own interface. Not an official Spotify product.",
+                    Text("SpotiWebLite 3.2 · Build \(updater.current)\n" + L("Shows the official Spotify web player with its own interface. Not an official Spotify product.",
                                                                      "Zeigt den offiziellen Spotify-Webplayer mit eigener Oberfläche. Kein offizielles Spotify-Produkt."))
                         .frame(maxWidth: .infinity)
                         .multilineTextAlignment(.center)
@@ -930,6 +930,18 @@ private struct DataSettings: View {
             } footer: {
                 Text(L("Copies the HTML outline of the current Spotify page (elements, labels, positions – no passwords or cookies) to paste into a chat.",
                        "Kopiert den HTML-Aufbau der aktuellen Spotify-Seite (Elemente, Beschriftungen, Positionen – keine Passwörter oder Cookies) zum Einfügen in einen Chat."))
+            }
+            Section {
+                let log = LoadLog.lines
+                if log.isEmpty { Text(L("Nothing yet", "Noch nichts")).foregroundStyle(.secondary) }
+                ForEach(Array(log.prefix(8).enumerated()), id: \.offset) { Text($0.element).font(.caption.monospaced()).foregroundStyle(.secondary) }
+                if !log.isEmpty {
+                    Button(L("Copy log", "Protokoll kopieren")) { UIPasteboard.general.string = LoadLog.lines.joined(separator: "\n") }
+                }
+            } header: {
+                Text(L("Page reloads", "Neu geladen"))
+            } footer: {
+                Text(L("When and why Spotify's page was loaded again. Stays on this device.", "Wann und warum Spotifys Seite neu geladen wurde. Bleibt auf diesem Gerät."))
             }
         }
         .navigationTitle(L("Data", "Daten"))

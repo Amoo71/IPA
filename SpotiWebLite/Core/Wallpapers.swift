@@ -166,6 +166,14 @@ final class WallpaperStore {
 
     func catalog(_ repo: WallpaperRepo, reload: Bool = false) async throws -> [WallpaperItem] {
         if !reload, let c = catalogs[repo.url] { return c }
+        return try await catalogJobs.run(repo.url) { try await self.fetchCatalog(repo, reload: reload) }
+    }
+    @ObservationIgnored private let catalogJobs = SingleFlight<[WallpaperItem]>()
+    @ObservationIgnored private let installJobs = SingleFlight<InstalledWallpaper>()
+    /// The wallpaper tapped last: an older, slower download must not replace it afterwards.
+    @ObservationIgnored var wanted: String?
+
+    private func fetchCatalog(_ repo: WallpaperRepo, reload: Bool) async throws -> [WallpaperItem] {
         guard let url = URL(string: repo.url) else { return [] }
         if url.scheme == "bundled" {
             guard let file = Bundle.main.url(forResource: String(repo.url.dropFirst(8)), withExtension: "json"),
@@ -278,10 +286,12 @@ final class WallpaperStore {
     @discardableResult
     func install(_ item: WallpaperItem) async throws -> InstalledWallpaper {
         if let w = installed.first(where: { $0.source == item.package.absoluteString }) { return w }
-        busy = item.id
-        defer { busy = nil }
-        let (data, _) = try await URLSession.shared.data(from: item.package)
-        return try await add(data, name: item.name, source: item.package.absoluteString, thumb: item.thumb?.absoluteString)
+        return try await installJobs.run(item.package.absoluteString) {
+            self.busy = item.id
+            defer { if self.busy == item.id { self.busy = nil } }
+            let (data, _) = try await URLSession.shared.data(from: item.package)
+            return try await self.add(data, name: item.name, source: item.package.absoluteString, thumb: item.thumb?.absoluteString)
+        }
     }
 
     @discardableResult

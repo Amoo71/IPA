@@ -231,12 +231,14 @@ private struct WallpaperDetail: View {
                 }
 
                 Button {
+                    guard !busy else { return }
+                    busy = true
+                    WallpaperStore.shared.wanted = item.id
                     Task {
-                        busy = true
                         do {
                             let w = try await WallpaperStore.shared.install(item)
                             installed = w
-                            WallpaperStore.shared.use(w)
+                            if WallpaperStore.shared.wanted == item.id { WallpaperStore.shared.use(w) }
                         } catch {
                             self.error = error.localizedDescription
                         }

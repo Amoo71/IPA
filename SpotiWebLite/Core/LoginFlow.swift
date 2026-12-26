@@ -53,6 +53,7 @@ final class LoginFlow: NSObject {
     // MARK: Actions
 
     func start(user: String, password: String) {
+        guard Once.allow("login", every: 1.5) else { return }
         self.user = user.trimmingCharacters(in: .whitespacesAndNewlines)
         pass = password
         code = ""

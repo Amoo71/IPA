@@ -76,6 +76,7 @@ final class SpotifyAccount {
 
     func connect() async {
         let id = clientID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !busy else { return }
         guard id.count >= 20 else { error = L("Please enter your Client ID from the Spotify dashboard.", "Bitte deine Client ID aus dem Spotify-Dashboard eintragen."); return }
         busy = true
         error = nil
@@ -334,7 +335,7 @@ final class LibraryStore {
     }
 
     func refresh() async {
-        guard SpotifyAccount.shared.canLoad, !loading else { return }
+        guard SpotifyAccount.shared.canLoad, !loading, Once.allow("lib.refresh", every: 4) else { return }
         guard Net.shared.online else {
             error = L("No internet – this is your saved library.", "Kein Internet – das ist deine gespeicherte Bibliothek.")
             return
@@ -385,7 +386,10 @@ final class LibraryStore {
         if let failure {
             // weak network with a saved library on screen: no red error, it is retried by itself
             if failure is URLError, !items.isEmpty { pausedUntil = Date().addingTimeInterval(30); updated = nil }
-            else { self.error = failure.localizedDescription }
+            else {
+                self.error = failure.localizedDescription
+                pausedUntil = max(pausedUntil, Date().addingTimeInterval(60))     // opening the library again isn't a new try
+            }
         }
     }
 
@@ -484,6 +488,11 @@ final class LibraryStore {
     func resolve(_ t: PickTrack, artists wantArtists: Bool = false) async throws -> TrackInfo {
         let key = t.title.lowercased() + "|" + t.artist.lowercased()
         if let r = resolved[key], !wantArtists || !r.artists.isEmpty { return r }
+        return try await lookups.run(key + (wantArtists ? "|a" : "")) { try await self.find(t, key, artists: wantArtists) }
+    }
+    @ObservationIgnored private let lookups = SingleFlight<TrackInfo>()
+
+    private func find(_ t: PickTrack, _ key: String, artists wantArtists: Bool) async throws -> TrackInfo {
         func keep(_ i: TrackInfo) -> TrackInfo {
             if resolved.count > 200 { resolved.removeAll() }
             resolved[key] = i
@@ -557,7 +566,18 @@ final class LibraryStore {
     }
 
     /// One request with the user's own developer app. Returns the status and body.
+    @ObservationIgnored private let flights = SingleFlight<(Int, Data)>()
+    /// Spotify said "slow down": nothing is sent until then (asking on only makes it longer).
+    @ObservationIgnored private var blockedUntil = Date.distantPast
+
+    /// The same request is never sent twice at the same time – a second tap waits for the first answer.
     private func call(_ method: String, _ url: URL, body: [String: Any]? = nil) async throws -> (Int, Data) {
+        if Date() < blockedUntil { return (429, Data()) }
+        let b = body.flatMap { try? JSONSerialization.data(withJSONObject: $0, options: .sortedKeys) }.map { String(decoding: $0, as: UTF8.self) } ?? ""
+        return try await flights.run(method + " " + url.absoluteString + " " + b) { try await self.perform(method, url, body: body) }
+    }
+
+    private func perform(_ method: String, _ url: URL, body: [String: Any]? = nil) async throws -> (Int, Data) {
         let bodyText = try body.map { String(decoding: try JSONSerialization.data(withJSONObject: $0), as: UTF8.self) }
         var ownError: Error?
         var ownStatus = 0
@@ -585,6 +605,7 @@ final class LibraryStore {
                             try await Task.sleep(nanoseconds: UInt64((wait + 0.2) * 1_000_000_000))
                             continue
                         }
+                        blockedUntil = Date().addingTimeInterval(min(max(wait, 15), 900))
                     }
                     if ownStatus == 401, !renewed {             // access token died early: fetch a new one once
                         renewed = true
@@ -605,6 +626,9 @@ final class LibraryStore {
             if status == 403 || status == 401 {
                 throw LibraryError.message(L("Spotify didn't allow this – e.g. you can only change your own playlists.",
                                              "Spotify hat das nicht erlaubt – z. B. kannst du nur eigene Playlists ändern."))
+            }
+            if status == 429 {
+                throw LibraryError.message(L("Spotify is slowing down requests – try again in a minute.", "Spotify bremst gerade – in einer Minute nochmal."))
             }
             throw LibraryError.message(L("Spotify error \(status).", "Spotify-Fehler \(status)."))
         }

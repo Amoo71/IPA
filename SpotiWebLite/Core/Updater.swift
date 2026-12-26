@@ -51,7 +51,7 @@ final class Updater {
     /// `force == false`: at most every 6 hours.
     func check(force: Bool = false) async {
         if !force, let lastCheck, Date().timeIntervalSince(lastCheck) < 6 * 3600 { return }
-        guard !checking, let feed = Self.feed else { return }
+        guard !checking, let feed = Self.feed, Once.allow("upd.check", every: 5) else { return }
         checking = true
         error = nil
         defer { checking = false }

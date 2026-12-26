@@ -164,7 +164,7 @@ struct NowPlayingView: View {
         Task {
             let info = try? await LibraryStore.shared.resolve(PickTrack(s), artists: true)
             findingArtist = false
-            guard web.showPlayer else { return }             // closed meanwhile
+            guard web.showPlayer, Playback.state?.title == s.title else { return }     // closed or next song meanwhile
             if let a = info?.artists, !a.isEmpty { go(a) } else { search() }
         }
     }

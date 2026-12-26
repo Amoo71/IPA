@@ -26,6 +26,7 @@ struct PickTrack: Identifiable, Equatable {
 final class PlaylistPicker {
     static let shared = PlaylistPicker()
     var track: PickTrack?
+    @ObservationIgnored private var saving: Set<String> = []
 
     /// Last used playlists come first.
     private(set) var recent: [String] = UserDefaults.standard.stringArray(forKey: "pl.recent") ?? [] {
@@ -40,6 +41,9 @@ final class PlaylistPicker {
 
     /// Favourite through the library access – for pages without a heart button.
     func favourite(_ t: PickTrack, _ on: Bool) async {
+        guard !saving.contains(t.id) else { return }
+        saving.insert(t.id)
+        defer { saving.remove(t.id) }
         do {
             let info = try await LibraryStore.shared.resolve(t)
             if on {
@@ -205,6 +209,7 @@ struct PlaylistPickerSheet: View {
     }
 
     private func run(_ id: String, _ work: @escaping () async throws -> Void) {
+        guard adding == nil else { return }
         adding = id
         error = nil
         Task {
