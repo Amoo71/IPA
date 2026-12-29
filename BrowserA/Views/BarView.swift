@@ -250,7 +250,7 @@ struct ModePicker: View {
 
 /// Things that float above the page: video button, game offer, login help.
 struct PageExtras: View {
-    let tab: Tab
+    private var tab: Tab { Browser.shared.current }
     private var b: Browser { .shared }
     private var look: Appearance { .shared }
 

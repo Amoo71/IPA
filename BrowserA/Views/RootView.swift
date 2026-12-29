@@ -17,6 +17,8 @@ struct RootView: View {
     @Environment(\.colorScheme) private var scheme
     @State private var covered = false                 // hides private tabs in the app switcher
     @State private var locked = false
+    @State private var area = Area(size: UIScreen.main.bounds.size, insets: .init(top: 59, leading: 0, bottom: 34, trailing: 0))
+    private struct Area: Equatable { var size: CGSize; var insets: EdgeInsets }
 
     private var b: Browser { .shared }
     private var look: Appearance { .shared }
@@ -24,12 +26,12 @@ struct RootView: View {
 
     var body: some View {
         let tab = b.current, full = b.gaming || b.player
-        GeometryReader { geo in
-            let top = geo.safeAreaInsets.top, bottom = geo.safeAreaInsets.bottom
-            let wide = geo.size.width > geo.size.height
-            ZStack {
+        let wide = area.size.width > area.size.height
+        // measured on the side: with a GeometryReader around everything, SwiftUI skipped updates of the layers inside
+        ZStack {
+                Color.clear.onGeometryChange(for: Area.self) { Area(size: $0.size, insets: $0.safeAreaInsets) } action: { area = $0 }
                 backdrop(tab, full)
-                page(tab, top: top, bottom: bottom, full: full, side: (geo.safeAreaInsets.leading, geo.safeAreaInsets.trailing))
+                page(tab, top: area.insets.top, bottom: area.insets.bottom, full: full, side: (area.insets.leading, area.insets.trailing))
                 if !full {
                     ZStack {
                         BarView(tab: tab)
@@ -38,18 +40,17 @@ struct RootView: View {
                     }
                     .ignoresSafeArea(.container, edges: .bottom)
                     .transition(.opacity)
-                    PageExtras(tab: tab)
+                    PageExtras()
                 }
                 if b.player { PlayerView(tab: tab).transition(.opacity) }
                 if b.gaming { GameOverlay(tab: tab).transition(.opacity) }
-                if let m = b.mini, !b.player, !b.gaming { MiniPlayer(tab: m, area: geo.size).transition(.scale(scale: 0.6).combined(with: .opacity)) }
+                if let m = b.mini, !b.player, !b.gaming { MiniPlayer(tab: m, area: area.size).transition(.scale(scale: 0.6).combined(with: .opacity)) }
                 if b.showTabs { TabsView().transition(.opacity.combined(with: .scale(scale: 1.04))) }
                 if b.editing { SearchPanel().transition(.opacity) }
                 if !Note.x("v") { VaultCards() }
                 if locked, tab.isPrivate { lockScreen }
                 if covered, tab.isPrivate { Color.black.ignoresSafeArea() }
                 if !Note.x("t") { ToastView() }
-            }
         }
         .ignoresSafeArea(.keyboard, edges: Note.x("e") ? [] : .all)
         .background(Color.black.ignoresSafeArea())

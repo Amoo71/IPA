@@ -14,7 +14,7 @@ final class UITests: XCTestCase {
     }
     func start(_ args: [String] = [], keep: Bool = false) {
         app.launchEnvironment["BA_FRESH"] = keep ? "0" : "1"
-        app.launchArguments = ["-ap.language", "en", "-ap.autoupdate", "0"] + args
+        app.launchArguments = ["-ap.language", "en", "-ap.autoupdate", "<false/>", "-ap.pwfaceid", "<false/>"] + args
         app.launchEnvironment["BA_LOG"] = "1"
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
@@ -81,7 +81,7 @@ final class UITests: XCTestCase {
     }
 
     func test4Game() {
-        start(["-ap.gamepad", "1", "-ap.gamefps", "1"])
+        start(["-ap.gamepad", "<true/>", "-ap.gamefps", "<true/>"])
         open(site + "/game"); sleep(3)
         shot("40-game-page")
         if tap("Play in full screen", wait: 8) || tap("Game mode", wait: 1) { sleep(4); shot("41-game")
@@ -92,7 +92,7 @@ final class UITests: XCTestCase {
     }
 
     func test5Download() {
-        start(["-ap.dlunzip", "1"])
+        start(["-ap.dlunzip", "<true/>"])
         open(site + "/file")
         app.webViews.links.firstMatch.tap(); sleep(5); shot("50-after-download")
         menu("Downloads"); sleep(1); shot("51-downloads")
@@ -136,10 +136,10 @@ final class UITests: XCTestCase {
     }
 
     func test8Looks() {
-        start(["-ap.barstyle", "dockedTop", "-ap.theme", "lava", "-ap.glasspages", "1", "-ap.darkwhen", "off"])
+        start(["-ap.barstyle", "dockedTop", "-ap.theme", "lava", "-ap.glasspages", "<true/>", "-ap.darkwhen", "off"])
         shot("80-docked-top"); open("https://example.com"); shot("81-glass-page")
         app.terminate()
-        start(["-ap.devicemode", "windows", "-ap.barstyle", "floatingTop", "-ap.barrounded", "1"])
+        start(["-ap.devicemode", "windows", "-ap.barstyle", "floatingTop", "-ap.barrounded", "<true/>"])
         open("https://www.whatismybrowser.com/"); sleep(4); shot("82-desktop")
         app.terminate()
         start(["-ap.barstyle", "dockedBottom", "-ap.theme", "rain"]); open("https://www.youtube.com"); sleep(5); shot("83-youtube")
