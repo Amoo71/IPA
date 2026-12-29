@@ -29,14 +29,16 @@ jobs:
         run: scripts/build-torrent.sh iphonesimulator 2>&1 | tail -20
       - name: Interface test
         env:
-          ONLY: ${{ vars.BA_ONLY }}
+          MSG: ${{ github.event.head_commit.message }}
         run: |
           python3 scripts/uitest/site.py 8932 > site.log 2>&1 &
           xcodegen generate --spec project-test.yml
           D=$(xcrun simctl list devices available | grep -E "iPhone 1[67] Pro \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
           xcrun simctl boot $D || true; xcrun simctl bootstatus $D
+          # "[only test3Video test6Vault]" in the commit message runs just these
+          ONLY=$(printf '%s' "$MSG" | sed -nE 's/.*\[only ([^]]*)\].*/\1/p' | tr ' ' '\n' | sed '/^$/d; s#^#-only-testing:BrowserAUITests/UITests/#' | tr '\n' ' ')
           set -o pipefail
-          xcodebuild test -project BrowserA.xcodeproj -scheme Test -configuration Release -destination "id=$D" -resultBundlePath out.xcresult \
+          xcodebuild test $ONLY -project BrowserA.xcodeproj -scheme Test -configuration Release -destination "id=$D" -resultBundlePath out.xcresult \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES 2>&1 | tee xcodebuild.log | grep -E "error:|Test Case|passed|failed|BUILD|Undefined" || true
           xcrun xcresulttool export attachments --path out.xcresult --output-path shots || true
           mkdir -p shots/crash; cp ~/Library/Logs/DiagnosticReports/BrowserA* shots/crash/ 2>/dev/null || true

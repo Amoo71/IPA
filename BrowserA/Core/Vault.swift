@@ -295,6 +295,7 @@ final class Vault {
         let title: String
         let user: String
         let choices: [Passkey]
+        let request: String
         let answer: (Passkey?, Bool) -> Void
     }
     var ask: Ask?
@@ -304,7 +305,8 @@ final class Vault {
         func no(_ e: String, _ t: String = "") -> [String: Any] { ["error": e, "text": t] }
         func data(_ k: String) -> Data { (m[k] as? String).flatMap { Data(base64Encoded: $0) } ?? Data() }
         let o = frame.securityOrigin, host = o.host
-        if m["op"] as? String == "cancel" { ask?.answer(nil, false); return [:] }
+        let request = m["n"] as? String ?? ""
+        if m["op"] as? String == "cancel" { if ask?.request == request { ask?.answer(nil, false) }; return [:] }
         guard Appearance.shared.passkeys, o.protocol == "https" || host == "localhost", !host.isEmpty else { return no("SecurityError") }
         let origin = o.protocol + "://" + host + (o.port == 0 || o.port == 443 ? "" : ":\(o.port)")
         let rp = (m["rp"] as? String).flatMap { $0.isEmpty ? nil : $0.lowercased() } ?? host
@@ -316,7 +318,7 @@ final class Vault {
             let exclude = Set((m["exclude"] as? [String] ?? []).compactMap { Data(base64Encoded: $0) })
             if passkeys.contains(where: { $0.rp == rp && exclude.contains($0.id) }) { return no("InvalidStateError", "A passkey for this account exists already.") }
             let name = m["name"] as? String ?? ""
-            let (_, ok) = await choose(rp: rp, title: m["rpName"] as? String ?? rp, user: name, choices: [])
+            let (_, ok) = await choose(rp: rp, title: m["rpName"] as? String ?? rp, user: name, choices: [], request: request)
             guard ok, await unlock(L("Create a passkey for \(rp)", "Passkey für \(rp) erstellen")), load(),
                   let made = try? PasskeyCore.create(rp: rp, origin: origin, challenge: data("challenge"), alg: alg) else { return no("NotAllowedError") }
             let user = data("user")
@@ -332,7 +334,7 @@ final class Vault {
         let allow = (m["allow"] as? [String] ?? []).compactMap { Data(base64Encoded: $0) }
         let fits = passkeys.filter { $0.rp == rp && (allow.isEmpty || allow.contains($0.id)) }
         if fits.isEmpty { return no("NotAllowedError") }
-        let (picked, ok) = await choose(rp: rp, title: rp, user: "", choices: fits)
+        let (picked, ok) = await choose(rp: rp, title: rp, user: "", choices: fits, request: request)
         guard ok, let p = picked, await unlock(L("Sign in to \(rp)", "Bei \(rp) anmelden")),
               let r = try? PasskeyCore.sign(rp: rp, origin: origin, challenge: data("challenge"), alg: p.alg, key: p.key) else { return no("NotAllowedError") }
         if let i = passkeys.firstIndex(where: { $0.id == p.id }) { passkeys[i].used = Date(); save() }
@@ -340,11 +342,12 @@ final class Vault {
                 "sig": r.sig.base64EncodedString(), "user": p.userID.base64EncodedString()]
     }
 
-    private func choose(rp: String, title: String, user: String, choices: [Passkey]) async -> (Passkey?, Bool) {
+    private func choose(rp: String, title: String, user: String, choices: [Passkey], request: String) async -> (Passkey?, Bool) {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)      // the keyboard would cover the question
         ask?.answer(nil, false)                 // a newer request replaces an open one
         return await withCheckedContinuation { c in
             var done = false
-            ask = Ask(rp: rp, title: title, user: user, choices: choices) { [weak self] p, ok in
+            ask = Ask(rp: rp, title: title, user: user, choices: choices, request: request) { [weak self] p, ok in
                 guard !done else { return }
                 done = true
                 self?.ask = nil

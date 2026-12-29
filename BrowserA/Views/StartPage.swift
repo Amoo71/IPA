@@ -315,7 +315,7 @@ struct TabsView: View {
                     HStack(spacing: 12) {
                         HStack { Image(systemName: "magnifyingglass").opacity(0.6); TextField(L("Search tabs", "Tabs suchen"), text: $query).autocorrectionDisabled() }
                             .padding(.horizontal, 16).frame(height: 52).glass(Capsule(), interactive: true, surface: .bar)
-                        Button { tick(); b.newTab() } label: { Image(systemName: "plus").font(.title2.weight(.semibold)).frame(width: 52, height: 52) }
+                        Button { tick(); b.newTab() } label: { Image(systemName: "plus").font(.title2.weight(.semibold)).frame(width: 52, height: 52) }.accessibilityLabel(L("New tab", "Neuer Tab"))
                             .buttonStyle(BubbleButtonStyle()).glass(Circle(), interactive: true, tint: Color.brand.opacity(0.5), surface: .buttons)
                         Button { withAnimation(look.spring) { b.showTabs = false } } label: { Image(systemName: "checkmark").font(.title3.weight(.semibold)).frame(width: 52, height: 52) }
                             .buttonStyle(BubbleButtonStyle()).glass(Circle(), interactive: true, surface: .buttons)

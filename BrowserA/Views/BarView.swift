@@ -257,6 +257,7 @@ struct PageExtras: View {
     var body: some View {
         let video = tab.video != nil && look.playerPill && b.miniID == nil && !b.collapsed
         let fill = Autofill.shared.offer.flatMap { $0.tab == tab.id ? $0 : nil }
+        let _ = Note.add("extras video \(tab.video != nil) pill \(look.playerPill) mini \(String(describing: b.miniID)) collapsed \(b.collapsed) fill \(fill != nil) → \(video)")
         VStack(spacing: 8) {
             Spacer()
             if b.gameOffer == tab.id {

@@ -3,7 +3,7 @@ import XCTest
 final class UITests: XCTestCase {
     let app = XCUIApplication()
     let site = "http://127.0.0.1:8932"
-    override func setUp() { continueAfterFailure = true }
+    override func setUp() { continueAfterFailure = true; XCUIDevice.shared.orientation = .portrait }
 
     func start(_ args: [String] = []) {
         app.launchArguments = ["-ap.language", "en", "-ap.autoupdate", "0"] + args
@@ -35,6 +35,7 @@ final class UITests: XCTestCase {
     func test1Start() {
         start()
         shot("01-start")
+        if !app.buttons["Search or address"].firstMatch.waitForExistence(timeout: 3) { tap("Tabs"); app.buttons["New tab"].firstMatch.tap(); sleep(2); shot("01-new-tab") }
         tap("Search or address"); sleep(3)
         shot("02-search")
         app.typeText("127.0.0.1:8932/light\n"); sleep(4)
@@ -53,7 +54,7 @@ final class UITests: XCTestCase {
 
     func test2Tabs() {
         start()
-        open(site + "/light"); open("https://example.com"); open("https://en.wikipedia.org/wiki/Liquid"); sleep(3)
+        open(site + "/light"); app.swipeUp(); sleep(1); shot("04-collapsed"); app.swipeDown(); sleep(1); shot("05-expanded"); open("https://example.com"); open("https://en.wikipedia.org/wiki/Liquid"); sleep(3)
         shot("20-wikipedia")
         tap("Tabs"); sleep(1); shot("21-tabs")
         sleep(3); app.terminate(); start(); sleep(6); shot("22-restored")
@@ -77,7 +78,7 @@ final class UITests: XCTestCase {
         shot("40-game-page")
         if tap("Play in full screen", wait: 8) || tap("Game mode", wait: 1) { sleep(4); shot("41-game")
             XCUIDevice.shared.orientation = .landscapeLeft; sleep(4); shot("42-game-landscape")
-            app.coordinate(withNormalizedOffset: .init(dx: 0.12, dy: 0.65)).press(forDuration: 0.6); app.staticTexts["E"].firstMatch.tap(); sleep(1); shot("43-game-keys")
+            app.coordinate(withNormalizedOffset: .init(dx: 0.12, dy: 0.65)).press(forDuration: 0.6); sleep(1); shot("43-game-keys")
             tap("Game menu"); shot("44-game-menu"); XCUIDevice.shared.orientation = .portrait; sleep(2) }
         XCTAssertTrue(app.state == .runningForeground)
     }
@@ -102,6 +103,7 @@ final class UITests: XCTestCase {
             u.tap(); u.typeText("ba\(Int.random(in: 10000...99999))\n"); sleep(2)
             app.webViews.buttons["Register"].firstMatch.tap(); sleep(3); shot("60-passkey-ask")
             tap("Create"); sleep(4); shot("61-passkey-made")
+            XCTAssertTrue(app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'success'")).firstMatch.waitForExistence(timeout: 5), "registered")
             app.webViews.buttons["Authenticate"].firstMatch.tap(); sleep(3); shot("62-passkey-use")
             app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'ba'")).firstMatch.tap(); sleep(4); shot("63-passkey-in")
         } else { shot("60-no-field"); XCTFail("webauthn.io") }

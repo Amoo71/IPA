@@ -120,10 +120,12 @@
       }});
       return c;
     };
+    var count = 0;
     var ask = function(msg, signal){
+      msg.n = Date.now() + '.' + (++count);
       if (signal && signal.aborted) return Promise.reject(signal.reason || new DOMException('Aborted', 'AbortError'));
       return new Promise(function(ok, no){
-        if (signal) signal.addEventListener('abort', function(){ post({op: 'cancel'}); no(signal.reason || new DOMException('Aborted', 'AbortError')); });
+        if (signal) signal.addEventListener('abort', function(){ post({op: 'cancel', n: msg.n}); no(signal.reason || new DOMException('Aborted', 'AbortError')); });
         post(msg).then(function(r){ r && !r.error ? ok(r) : no(new DOMException((r && r.text) || 'The operation was not allowed.', (r && r.error) || 'NotAllowedError')); },
                        function(){ no(new DOMException('The operation was not allowed.', 'NotAllowedError')); });
       });
