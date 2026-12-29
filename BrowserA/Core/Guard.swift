@@ -28,15 +28,3 @@ final class SingleFlight<Value> {
         return try await t.value
     }
 }
-
-/// Short on-device list of when and why Spotify's page was loaded again (Settings → Data).
-@MainActor
-enum LoadLog {
-    static var lines: [String] { UserDefaults.standard.stringArray(forKey: "web.log") ?? [] }
-
-    static func add(_ text: String) {
-        let f = DateFormatter()
-        f.dateFormat = "dd.MM. HH:mm:ss"
-        UserDefaults.standard.set(Array(([f.string(from: Date()) + "  " + text] + lines).prefix(25)), forKey: "web.log")
-    }
-}

@@ -22,8 +22,8 @@ struct AddonMenuView: View {
                     ToolbarItem(placement: .confirmationAction) { Button(L("Done", "Fertig")) { dismiss() } }
                     if addon.kind == .extensionPack || addon.isUserScript == true {
                         ToolbarItem(placement: .topBarLeading) {
-                            Button { WebPlayer.shared.reloadPage() } label: { Image(systemName: "arrow.clockwise") }
-                                .accessibilityLabel(L("Reload Spotify", "Spotify neu laden"))
+                            Button { Browser.shared.current.reload() } label: { Image(systemName: "arrow.clockwise") }
+                                .accessibilityLabel(L("Reload page", "Seite neu laden"))
                         }
                     }
                 }
@@ -75,15 +75,15 @@ struct AddonMenuView: View {
                 if !loaded {
                     ProgressView()
                 } else if commands.compactMap({ $0 }).isEmpty {
-                    Text(L("This script has no menu commands (or hasn't started yet – reload Spotify).",
-                           "Dieses Skript hat keine Menübefehle (oder ist noch nicht gestartet – Spotify neu laden)."))
+                    Text(L("This script has no menu commands (or hasn't started yet – reload the page).",
+                           "Dieses Skript hat keine Menübefehle (oder ist noch nicht gestartet – Seite neu laden)."))
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(Array(commands.enumerated()), id: \.offset) { i, name in
                         if let name {
                             Button {
                                 Task {
-                                    _ = await ExtensionBridge.call(WebPlayer.shared.webView,
+                                    _ = await ExtensionBridge.call(Browser.shared.current.web ?? WKWebView(),
                                                                    "var l = window.__baGM && window.__baGM[id]; if (l && l[i]) l[i].fn();",
                                                                    ["id": addon.key, "i": i])
                                     ran = name
@@ -103,7 +103,7 @@ struct AddonMenuView: View {
             }
         }
         .task {
-            let r = await ExtensionBridge.call(WebPlayer.shared.webView,
+            let r = await ExtensionBridge.call(Browser.shared.current.web ?? WKWebView(),
                                                "var l = (window.__baGM && window.__baGM[id]) || []; return l.map(function(c){ return c ? c.name : null; });",
                                                ["id": addon.key])
             commands = (r as? [Any])?.map { $0 as? String } ?? []
@@ -220,7 +220,7 @@ extension Color {
     /// "#RGB", "#RRGGBB", "#RRGGBBAA" or "rgb(a)(…)" → Color.
     init?(cssHex s: String) {
         let t = s.trimmingCharacters(in: .whitespaces).lowercased()
-        if t.hasPrefix("rgb"), let c = WebPlayer.parseCSSColor(t) { self = c; return }
+        if t.hasPrefix("rgb"), let c = Color.css(t) { self = c; return }
         var h = t.hasPrefix("#") ? String(t.dropFirst()) : t
         if h.count == 3 { h = h.map { "\($0)\($0)" }.joined() }
         guard h.count == 6 || h.count == 8, let v = UInt64(h, radix: 16) else { return nil }
@@ -230,6 +230,13 @@ extension Color {
         let b = Double((v >> (hasAlpha ? 8 : 0)) & 0xFF) / 255
         let a = hasAlpha ? Double(v & 0xFF) / 255 : 1
         self = Color(red: r, green: g, blue: b).opacity(a)
+    }
+
+    /// "rgb(r, g, b)" / "rgba(r, g, b, a)"
+    static func css(_ s: String) -> Color? {
+        let n = s.split(whereSeparator: { !"0123456789.".contains($0) }).compactMap { Double($0) }
+        guard n.count >= 3 else { return nil }
+        return Color(red: n[0] / 255, green: n[1] / 255, blue: n[2] / 255).opacity(n.count >= 4 ? n[3] : 1)
     }
 
     var cssHex: String {

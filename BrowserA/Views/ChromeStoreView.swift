@@ -73,7 +73,7 @@ final class StoreBrowser {
         let cfg = WKWebViewConfiguration()
         cfg.websiteDataStore = .nonPersistent()     // nothing kept after closing
         let wv = WKWebView(frame: .zero, configuration: cfg)
-        wv.customUserAgent = WebPlayer.desktopUA
+        wv.customUserAgent = DeviceMode.windows.userAgent
         wv.allowsBackForwardNavigationGestures = true
         webView = wv
         observers.append(wv.observe(\.url, options: [.initial, .new]) { [weak self] view, _ in
@@ -100,9 +100,9 @@ final class StoreBrowser {
         busy = true
         defer { busy = false }
         // Same public download endpoint Chrome itself uses for extension packages.
-        guard let url = URL(string: "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=131.0.0.0&acceptformat=crx2,crx3&x=id%3D\(id)%26uc") else { return }
+        guard let url = URL(string: "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=159.0.0.0&acceptformat=crx2,crx3&x=id%3D\(id)%26uc") else { return }
         var req = URLRequest(url: url)
-        req.setValue(WebPlayer.desktopUA, forHTTPHeaderField: "User-Agent")
+        req.setValue(DeviceMode.windows.userAgent, forHTTPHeaderField: "User-Agent")
         do {
             let (data, response) = try await URLSession.shared.data(for: req)
             if let http = response as? HTTPURLResponse, http.statusCode >= 400 || data.isEmpty {

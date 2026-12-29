@@ -18,6 +18,8 @@ final class ImageCache {
         return URLSession(configuration: c)
     }()
 
+    func clear() { mem.removeAllObjects(); session.configuration.urlCache?.removeAllCachedResponses() }
+
     init() { mem.totalCostLimit = 60 << 20 }
 
     /// Same picture at different sizes (list row vs. big player) is cached per size.

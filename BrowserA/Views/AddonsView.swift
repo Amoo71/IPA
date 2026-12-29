@@ -21,8 +21,8 @@ struct AddonsView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Image(systemName: "puzzlepiece.extension").font(.largeTitle).foregroundStyle(Color.brand)
                         Text(L("No add-ons yet", "Noch keine Add-ons")).font(.headline)
-                        Text(L("Tap + → Chrome Web Store and install extensions like on a computer. Or add a Spotify theme (CSS / .user.css), a userscript (.user.js) or a .zip/.crx file.",
-                               "Tippe auf + → Chrome Web Store und installiere Erweiterungen wie am PC. Oder füge ein Spotify-Theme (CSS / .user.css), ein Userskript (.user.js) oder eine .zip/.crx-Datei hinzu."))
+                        Text(L("Tap + → Chrome Web Store and install extensions like on a computer. Or add a website theme (CSS / .user.css), a userscript (.user.js) or a .zip/.crx/.xpi file.",
+                               "Tippe auf + → Chrome Web Store und installiere Erweiterungen wie am PC. Oder füge ein Website-Theme (CSS / .user.css), ein Userskript (.user.js) oder eine .zip/.crx/.xpi-Datei hinzu."))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -34,19 +34,19 @@ struct AddonsView: View {
                         .onDelete { idx in for id in idx.map({ store.addons[$0].id }) { store.remove(id) } }
                         .onMove { from, to in store.move(from: from, to: to) }
                 } footer: {
-                    Text(L("Tap the slider icon to open an add-on's menu. Script add-ons reload Spotify once; themes apply instantly.",
-                           "Regler-Symbol öffnet das Menü eines Add-ons. Skript-Add-ons laden Spotify einmal neu, Themes wirken sofort."))
+                    Text(L("Tap the slider icon to open an add-on's menu. Script add-ons reload the page once; themes apply instantly.",
+                           "Regler-Symbol öffnet das Menü eines Add-ons. Skript-Add-ons laden die Seite einmal neu, Themes wirken sofort."))
                 }
             }
 
             Section {
-                Label(L("Scripts and extensions can access your Spotify page. Only install add-ons from sources you trust.",
-                        "Skripte und Erweiterungen haben Zugriff auf deine Spotify-Seite. Installiere nur Add-ons aus Quellen, denen du vertraust."),
+                Label(L("Scripts and extensions can access the websites you visit. Only install add-ons from sources you trust.",
+                        "Skripte und Erweiterungen haben Zugriff auf die Websites, die du besuchst. Installiere nur Add-ons aus Quellen, denen du vertraust."),
                       systemImage: "exclamationmark.shield")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                Label(L("Chrome extensions: content scripts, CSS and their menu (popup/options) work. Background scripts don't exist on iOS.",
-                        "Chrome-Erweiterungen: Inhalts-Skripte, CSS und ihr Menü (Popup/Optionen) laufen. Hintergrund-Skripte gibt es auf iOS nicht."),
+                Label(L("With iOS 18.4 and later extensions run fully: background scripts, menus and blocking rules. On older systems only their page scripts, CSS and menu work.",
+                        "Ab iOS 18.4 laufen Erweiterungen vollständig: Hintergrund-Skripte, Menüs und Blockier-Regeln. Auf älteren Systemen nur Seiten-Skripte, CSS und Menü."),
                       systemImage: "info.circle")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -117,13 +117,13 @@ struct AddonsView: View {
             Image(systemName: a.icon).foregroundStyle(Color.brand).frame(width: 26)
             VStack(alignment: .leading, spacing: 2) {
                 Text(a.name).lineLimit(1)
-                Text(a.note ?? a.kindTitle).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text(WebExtHost.problem(a.key) ?? a.note ?? a.kindTitle).font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
             .contentShape(Rectangle())
             .onTapGesture { editing = a }
             Spacer()
             if a.hasMenu {
-                Button { menu = a } label: {
+                Button { if !(a.kind == .extensionPack && WebExtHost.press(a.key)) { menu = a } } label: {
                     Image(systemName: "slider.horizontal.3")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(Color.brand)

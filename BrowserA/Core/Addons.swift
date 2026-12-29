@@ -9,6 +9,9 @@ struct Addon: Codable, Identifiable, Hashable {
     struct Script: Codable, Hashable {
         var code: String
         var atStart: Bool
+        /// Match patterns; nil = every site.
+        var on: [String]? = nil
+        var off: [String]? = nil
     }
 
     var id = UUID()
@@ -27,6 +30,8 @@ struct Addon: Codable, Identifiable, Hashable {
     var manifest: String? = nil      // small manifest JSON for chrome.runtime.getManifest()
     var messages: [String: String]? = nil
     var isUserScript: Bool? = nil
+    /// CSS of an extension: where it applies.
+    var cssOn: [String]? = nil
 
     /// Lower-case id used in URLs and in the page.
     var key: String { id.uuidString.lowercased() }
@@ -62,7 +67,7 @@ struct StyleVar: Codable, Hashable, Identifiable {
 }
 
 enum AddonError: LocalizedError {
-    case unreadable, html, badZip, noManifest, noSpotifyContent, status(Int)
+    case unreadable, html, badZip, noManifest, status(Int)
 
     var errorDescription: String? {
         switch self {
@@ -72,7 +77,6 @@ enum AddonError: LocalizedError {
                              "Das ist eine Webseite, keine Add-on-Datei. Nimm den direkten Link zur .user.css-, .user.js-, .css-, .js-, .zip- oder .crx-Datei.")
         case .badZip: return L("The archive is damaged or not a ZIP/CRX.", "Das Archiv ist beschädigt oder kein ZIP/CRX.")
         case .noManifest: return L("No manifest.json found – is this a Chrome extension?", "Keine manifest.json gefunden – ist das eine Chrome-Erweiterung?")
-        case .noSpotifyContent: return L("This extension has nothing for open.spotify.com.", "Die Erweiterung enthält nichts für open.spotify.com.")
         }
     }
 }
@@ -101,28 +105,43 @@ final class AddonStore {
         }
     }
 
-    var enabledCSS: String {
-        addons.filter { $0.enabled && !$0.css.isEmpty }.map(\.css).joined(separator: "\n")
+    /// For the page script: every style with the addresses it is for.
+    var styles: [[String: Any]] {
+        addons.filter { $0.enabled && !($0.kind == .extensionPack && WebExtHost.available) }.compactMap { a in
+            if let raw = a.raw {
+                let p = AddonParser.sections(AddonParser.fillVars(raw, vars: a.vars ?? []))
+                return p.isEmpty ? nil : ["p": p.map { ["t": $0.tests, "c": $0.css] }]
+            }
+            guard !a.css.isEmpty else { return nil }
+            var o: [String: Any] = ["p": [["t": [[String]](), "c": a.css] as [String: Any]]]
+            if let m = a.cssOn { o["m"] = m }
+            return o
+        }
     }
 
     var enabledCount: Int { addons.filter(\.enabled).count }
 
-    /// Scripts to inject into Spotify, each wrapped for its add-on (own chrome API / GM menu).
+    /// Scripts for the pages they are made for, each wrapped for its add-on (own chrome API / GM menu).
     var injectedScripts: [Addon.Script] {
         var out: [Addon.Script] = []
+        func only(_ s: Addon.Script, _ code: String) -> String {
+            let on = PageScripts.json(s.on ?? []), off = PageScripts.json(s.off ?? [])
+            return "(function(){ if (!window.__baMatch || !window.__baMatch(\(on), \(off))) return;\n\(code)\n})();"
+        }
         for a in addons where a.enabled && !a.scripts.isEmpty {
             switch a.kind {
             case .extensionPack:
+                if WebExtHost.available { continue }          // runs in WebKit's own extension engine
                 let shim = ExtensionBridge.shim(for: a, inPopup: false)
                 for s in a.scripts {
                     let code = shim + "\n(function(chrome, browser){\n" + s.code
                         + "\n}).call(window, window.__baExt['\(a.key)'].api, window.__baExt['\(a.key)'].api);"
-                    out.append(.init(code: code, atStart: s.atStart))
+                    out.append(.init(code: only(s, code), atStart: s.atStart))
                 }
             case .script:
                 for s in a.scripts {
-                    let pre = a.isUserScript == true ? "var __baId = '\(a.key)';\n" + AddonParser.gmShim : ""
-                    out.append(.init(code: "(function(){\n\(pre)\n\(s.code)\n})();", atStart: s.atStart))
+                    let pre = a.isUserScript == true ? "var baId = '\(a.key)';\n" + AddonParser.gmShim : ""
+                    out.append(.init(code: only(s, pre + "\n" + s.code), atStart: s.atStart))
                 }
             case .style:
                 break
@@ -155,6 +174,7 @@ final class AddonStore {
         let a = addons[i]
         addons.remove(at: i)
         try? FileManager.default.removeItem(at: zipURL(a.key))
+        try? FileManager.default.removeItem(at: dir.appendingPathComponent("addons/\(a.key)"))
         zips[a.key] = nil
         ExtensionStorage.shared.removeAll(a.key)
         changed(reload: a.enabled && !a.scripts.isEmpty)
@@ -170,12 +190,28 @@ final class AddonStore {
 
     private func changed(reload: Bool) {
         if let d = try? JSONEncoder().encode(addons) { try? d.write(to: file, options: .atomic) }
-        if reload { WebPlayer.shared.reloadForScripts() } else { WebPlayer.shared.applyLookSoon() }
+        WebExtHost.sync()
+        if reload { Browser.shared.reloadForScripts() } else { Browser.shared.applyLook() }
     }
 
     // MARK: Extension package files (popup / options / getURL)
 
     private func zipURL(_ key: String) -> URL { dir.appendingPathComponent("addons/\(key).zip") }
+
+    /// The unpacked package (WebKit's extension engine reads it from a folder).
+    func folder(_ key: String) -> URL? {
+        let to = dir.appendingPathComponent("addons/\(key)", isDirectory: true), fm = FileManager.default
+        if fm.fileExists(atPath: to.appendingPathComponent("manifest.json").path) { return to }
+        guard let d = try? Data(contentsOf: zipURL(key)), let zip = try? ZipArchive(d) else { return nil }
+        let root = to.standardizedFileURL.path + "/"
+        for p in zip.paths where !p.hasSuffix("/") {
+            let u = to.appendingPathComponent(p).standardizedFileURL
+            guard u.path.hasPrefix(root), let f = zip.file(p) else { continue }
+            try? fm.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? f.write(to: u)
+        }
+        return fm.fileExists(atPath: to.appendingPathComponent("manifest.json").path) ? to : nil
+    }
 
     func extensionFile(_ key: String, _ path: String) -> Data? {
         if zips[key] == nil, let d = try? Data(contentsOf: zipURL(key)) { zips[key] = try? ZipArchive(d) }
@@ -205,6 +241,7 @@ final class AddonStore {
         if a.kind == .extensionPack {
             try? data.write(to: zipURL(a.key), options: .atomic)
             zips[a.key] = nil
+            try? FileManager.default.removeItem(at: dir.appendingPathComponent("addons/\(a.key)"))      // unpacked again from the new package
         }
         upsert(a)
         return a
@@ -226,7 +263,7 @@ enum AddonParser {
     static func parse(_ data: Data, filename: String) throws -> Addon {
         let lower = filename.lowercased()
         let head = [UInt8](data.prefix(4))
-        if lower.hasSuffix(".zip") || lower.hasSuffix(".crx") || head == [0x50, 0x4B, 0x03, 0x04] || head == [0x43, 0x72, 0x32, 0x34] {
+        if lower.hasSuffix(".zip") || lower.hasSuffix(".crx") || lower.hasSuffix(".xpi") || head == [0x50, 0x4B, 0x03, 0x04] || head == [0x43, 0x72, 0x32, 0x34] {
             return try parseExtension(data, filename: filename)
         }
         guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
@@ -250,19 +287,11 @@ enum AddonParser {
 
     static func baseName(_ filename: String) -> String {
         var n = (filename as NSString).lastPathComponent
-        for ext in [".user.css", ".user.js", ".css", ".js", ".zip", ".crx"] where n.lowercased().hasSuffix(ext) {
+        for ext in [".user.css", ".user.js", ".css", ".js", ".zip", ".crx", ".xpi"] where n.lowercased().hasSuffix(ext) {
             n = String(n.dropLast(ext.count))
             break
         }
         return n.isEmpty ? "Add-on" : n
-    }
-
-    /// Does a match/include pattern cover open.spotify.com?
-    static func matchesSpotify(_ pattern: String) -> Bool {
-        let p = pattern.trimmingCharacters(in: .whitespaces).lowercased()
-        if p == "<all_urls>" || p == "*" || p.hasPrefix("*://*/") || p.hasPrefix("http*://*/") { return true }
-        if p.hasPrefix("https://*/") || p.hasPrefix("http://*/") { return true }
-        return p.contains("spotify")
     }
 
     /// Lines like `@key value` between `==Block==` and `==/Block==`.
@@ -310,13 +339,11 @@ enum AddonParser {
         let m = metadata(text, block: "UserScript")
         let name = m.first { $0.key == "name" }?.value ?? baseName(filename)
         let patterns = m.filter { $0.key == "match" || $0.key == "include" }.map(\.value)
+        let not = m.filter { $0.key == "exclude" || $0.key == "exclude-match" }.map(\.value)
         var notes: [String] = []
-        if !patterns.isEmpty && !patterns.contains(where: matchesSpotify) {
-            notes.append(L("Header says it isn't made for open.spotify.com", "Skript ist laut Kopf nicht für open.spotify.com gedacht"))
-        }
         if m.contains(where: { $0.key == "require" }) { notes.append(L("@require libraries are not loaded", "@require-Bibliotheken werden nicht geladen")) }
         let atStart = m.contains { $0.key == "run-at" && $0.value.contains("document-start") }
-        var a = Addon(name: name, kind: .script, scripts: [.init(code: text, atStart: atStart)],
+        var a = Addon(name: name, kind: .script, scripts: [.init(code: text, atStart: atStart, on: patterns.isEmpty ? nil : patterns, off: not.isEmpty ? nil : not)],
                       note: notes.isEmpty ? nil : notes.joined(separator: " · "))
         a.isUserScript = true
         return a
@@ -344,15 +371,14 @@ enum AddonParser {
         return a
     }
 
-    /// Applies variable values and keeps only the Spotify parts of `@-moz-document` blocks.
-    static func buildStyle(_ raw: String, vars: [StyleVar]) -> String {
+    static func buildStyle(_ raw: String, vars: [StyleVar]) -> String { fillVars(raw, vars: vars) }
+
+    /// Puts the user's values into a style.
+    static func fillVars(_ raw: String, vars: [StyleVar]) -> String {
         var css = raw
         for v in vars { css = css.replacingOccurrences(of: "/*[[\(v.name)]]*/", with: v.value) }
-        css = unwrapMozDocument(css)
         let pre = metadata(raw, block: "UserStyle").first { $0.key == "preprocessor" }?.value.lowercased() ?? "default"
-        if pre == "default", !vars.isEmpty {
-            css = ":root { " + vars.map { "--\($0.name): \($0.value);" }.joined(separator: " ") + " }\n" + css
-        }
+        if pre == "default", !vars.isEmpty { css = ":root { " + vars.map { "--\($0.name): \($0.value);" }.joined(separator: " ") + " }\n" + css }
         return css
     }
 
@@ -402,26 +428,31 @@ enum AddonParser {
         return nil
     }
 
-    static func unwrapMozDocument(_ css: String) -> String {
-        let c = Array(css)
-        let token = Array("@-moz-document")
-        var out: [Character] = []
-        var i = 0
+    struct Section { var tests: [[String]]; var css: String }
+
+    /// Splits a style into parts with the addresses each is for (`@-moz-document url-prefix("…"), domain("…")`).
+    static func sections(_ css: String) -> [Section] {
+        let c = Array(css), token = Array("@-moz-document")
+        var out: [Section] = [], plain: [Character] = [], i = 0
         while i < c.count {
             if c[i] == "@", i + token.count <= c.count, Array(c[i..<(i + token.count)]) == token,
-               let open = c[(i + token.count)...].firstIndex(of: "{"),
-               let close = matchingBrace(c, open) {
-                let condition = String(c[(i + token.count)..<open]).lowercased()
-                if condition.contains("spotify") || condition.contains("regexp(\".*\")") || condition.contains("url-prefix(\"\")") {
-                    out.append(contentsOf: c[(open + 1)..<close])
-                }
+               let open = c[(i + token.count)...].firstIndex(of: "{"), let close = matchingBrace(c, open) {
+                out.append(Section(tests: conditions(String(c[(i + token.count)..<open])), css: String(c[(open + 1)..<close])))
                 i = close + 1
-            } else {
-                out.append(c[i])
-                i += 1
-            }
+            } else { plain.append(c[i]); i += 1 }
         }
-        return String(out)
+        let rest = String(plain)
+        if !rest.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { out.insert(Section(tests: [], css: rest), at: 0) }
+        return out
+    }
+    private static func conditions(_ s: String) -> [[String]] {
+        guard let re = try? NSRegularExpression(pattern: #"(url-prefix|url|domain|regexp)\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|([^)]*))\s*\)"#) else { return [] }
+        let kinds = ["url-prefix": "prefix", "url": "url", "domain": "domain", "regexp": "re"]
+        return re.matches(in: s, range: NSRange(s.startIndex..., in: s)).compactMap { m in
+            guard let k = Range(m.range(at: 1), in: s) else { return nil }
+            let v = (2...4).compactMap { Range(m.range(at: $0), in: s) }.first.map { String(s[$0]) } ?? ""
+            return [kinds[String(s[k])] ?? "url", String(s[k]) == "regexp" ? v.replacingOccurrences(of: "\\\\", with: "\\") : v]
+        }
     }
 
     private static func matchingBrace(_ c: [Character], _ open: Int) -> Int? {
@@ -463,42 +494,29 @@ enum AddonParser {
         var name = manifest["name"] as? String ?? baseName(filename)
         if name.hasPrefix("__MSG_") { name = msg(name, messages) ?? baseName(filename) }
 
-        var css: [String] = []
-        var startCode: [String] = [], endCode: [String] = []
+        var css: [String] = [], cssOn: [String] = [], scripts: [Addon.Script] = []
         var budget = 3_000_000   // max bytes of images/fonts inlined into CSS
         for cs in manifest["content_scripts"] as? [[String: Any]] ?? [] {
-            let matches = (cs["matches"] as? [String] ?? []) + (cs["include_globs"] as? [String] ?? [])
-            guard matches.contains(where: matchesSpotify) else { continue }
-            let atStart = (cs["run_at"] as? String) == "document_start"
+            let on = cs["matches"] as? [String] ?? [], off = cs["exclude_matches"] as? [String]
             for p in cs["css"] as? [String] ?? [] {
-                if let d = zip.file(p), let s = String(data: stripBOM(d), encoding: .utf8) {
-                    css.append(inlineAssets(s, cssPath: p, zip: zip, budget: &budget))
-                }
+                if let d = zip.file(p), let s = String(data: stripBOM(d), encoding: .utf8) { css.append(inlineAssets(s, cssPath: p, zip: zip, budget: &budget)); cssOn += on }
             }
-            for p in cs["js"] as? [String] ?? [] {
-                if let d = zip.file(p), let s = String(data: stripBOM(d), encoding: .utf8) {
-                    if atStart { startCode.append(s) } else { endCode.append(s) }
-                }
-            }
+            let code = (cs["js"] as? [String] ?? []).compactMap { zip.file($0).flatMap { String(data: stripBOM($0), encoding: .utf8) } }
+            if !code.isEmpty { scripts.append(.init(code: code.joined(separator: "\n;\n"), atStart: (cs["run_at"] as? String) == "document_start", on: on, off: off)) }
         }
         let action = (manifest["action"] ?? manifest["browser_action"] ?? manifest["page_action"]) as? [String: Any]
         let popup = (action?["default_popup"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         let options = ((manifest["options_ui"] as? [String: Any])?["page"] as? String) ?? manifest["options_page"] as? String
 
-        guard !css.isEmpty || !startCode.isEmpty || !endCode.isEmpty || popup != nil else { throw AddonError.noSpotifyContent }
-
-        var scripts: [Addon.Script] = []
-        if !startCode.isEmpty { scripts.append(.init(code: startCode.joined(separator: "\n;\n"), atStart: true)) }
-        if !endCode.isEmpty { scripts.append(.init(code: endCode.joined(separator: "\n;\n"), atStart: false)) }
-
         var notes: [String] = []
-        if manifest["background"] != nil { notes.append(L("background part not available on iOS", "Hintergrund-Teil gibt es auf iOS nicht")) }
+        if manifest["background"] != nil, !WebExtHost.available { notes.append(L("its background part needs iOS 18.4", "der Hintergrund-Teil braucht iOS 18.4")) }
         let small: [String: Any] = ["name": name, "version": manifest["version"] as? String ?? "1",
                                     "manifest_version": manifest["manifest_version"] as? Int ?? 3]
         let mjson = (try? JSONSerialization.data(withJSONObject: small)).flatMap { String(data: $0, encoding: .utf8) }
 
         var a = Addon(name: name, kind: .extensionPack, css: css.joined(separator: "\n"), scripts: scripts,
                       note: notes.isEmpty ? nil : notes.joined(separator: " · "))
+        a.cssOn = cssOn.isEmpty ? nil : cssOn
         a.popup = popup
         a.options = options
         a.manifest = mjson

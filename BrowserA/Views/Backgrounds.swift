@@ -25,7 +25,7 @@ struct ThemeBackground: View {
 
     var body: some View {
         let look = Appearance.shared
-        // also rests while the iPhone is hot, so it doesn't throttle and Spotify stays smooth
+        // also rests while the iPhone is hot, so it doesn't throttle and pages stay smooth
         let stop = paused || phase != .active || (lowPower && look.pauseInLowPower) || hot
         Group {
             if look.backgroundSource == .wallpaper, let w = WallpaperStore.shared.wallpaper(look.wallpaperID) {

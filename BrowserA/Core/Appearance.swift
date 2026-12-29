@@ -550,6 +550,7 @@ final class Appearance {
     var pwFaceID: Bool = Store.bool("pwfaceid", true) { didSet { Store.set(pwFaceID, "pwfaceid") } }
     // Cleaner
     var nukeKeepLogins: Bool = Store.bool("nukekeeplogins", true) { didSet { Store.set(nukeKeepLogins, "nukekeeplogins") } }
+    var nukeFiles: Bool = Store.bool("nukefiles", false) { didSet { Store.set(nukeFiles, "nukefiles") } }
     var nukeConfirm: Bool = Store.bool("nukeconfirm", true) { didSet { Store.set(nukeConfirm, "nukeconfirm") } }
     var cleanAuto: Bool = Store.bool("cleanauto", true) { didSet { Store.set(cleanAuto, "cleanauto") } }
 
@@ -723,6 +724,7 @@ final class Appearance {
         pwLockMinutes = Store.double("pwlockminutes", 5.0)
         pwFaceID = Store.bool("pwfaceid", true)
         nukeKeepLogins = Store.bool("nukekeeplogins", true)
+        nukeFiles = Store.bool("nukefiles", false)
         nukeConfirm = Store.bool("nukeconfirm", true)
         cleanAuto = Store.bool("cleanauto", true)
         barLeft = Appearance.buttons("barleft", [.back])

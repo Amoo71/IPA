@@ -2,7 +2,7 @@ import Foundation
 import WebKit
 import UIKit
 
-// MARK: - chrome.storage for extensions, shared by their content scripts (in Spotify) and their menu pages
+// MARK: - chrome.storage for extensions, shared by their content scripts and their menu pages
 
 @MainActor
 final class ExtensionStorage {
@@ -98,7 +98,7 @@ final class ExtensionBridge: NSObject, WKScriptMessageHandlerWithReply {
             return (nil, "bad message")
         }
         let area = body["area"] as? String ?? "local"
-        let fromSpotify = message.webView === WebPlayer.shared.webView
+        let fromPage = message.webView !== menuWebView
         let store = ExtensionStorage.shared
         switch op {
         case "get":
@@ -116,13 +116,14 @@ final class ExtensionBridge: NSObject, WKScriptMessageHandlerWithReply {
             await broadcastChanges(key, ch, area)
             return (NSNull(), nil)
         case "send":
-            // menu page → content scripts in Spotify; content script → open menu page
+            // menu page → content scripts in the page; content script → open menu page
             let msg = body["msg"] ?? NSNull()
-            if fromSpotify {
+            if fromPage {
                 guard let menu = menuWebView, menuKey == key else { return (NSNull(), nil) }
                 return (await Self.call(menu, "return await window.__baExtMessage(id, msg);", ["id": key, "msg": msg]) ?? NSNull(), nil)
             }
-            return (await Self.call(WebPlayer.shared.webView, "return window.__baExtMessage ? await window.__baExtMessage(id, msg) : null;",
+            guard let page = Browser.shared.current.web else { return (NSNull(), nil) }
+            return (await Self.call(page, "return window.__baExtMessage ? await window.__baExtMessage(id, msg) : null;",
                                     ["id": key, "msg": msg]) ?? NSNull(), nil)
         case "open":
             if let s = body["url"] as? String { open(s, key: key) }
@@ -131,7 +132,7 @@ final class ExtensionBridge: NSObject, WKScriptMessageHandlerWithReply {
             if let page = AddonStore.shared.addon(key: key)?.options { onNavigateMenu?(page) }
             return (NSNull(), nil)
         case "reload":
-            WebPlayer.shared.reloadPage()
+            Browser.shared.current.reload()
             return (NSNull(), nil)
         case "close":
             onClose?()
@@ -142,9 +143,9 @@ final class ExtensionBridge: NSObject, WKScriptMessageHandlerWithReply {
     }
 
     private func open(_ s: String, key: String) {
-        if let u = URL(string: s), let host = u.host?.lowercased(), u.scheme?.hasPrefix("http") == true {
-            if host.hasSuffix("spotify.com") { WebPlayer.shared.webView.load(URLRequest(url: u)); onClose?() }
-            else { UIApplication.shared.open(u) }
+        if let u = URL(string: s), u.scheme?.hasPrefix("http") == true {
+            Browser.shared.newTab(u)
+            onClose?()
         } else {
             onNavigateMenu?(s)          // a page inside the extension
         }
@@ -154,7 +155,7 @@ final class ExtensionBridge: NSObject, WKScriptMessageHandlerWithReply {
         guard !changes.isEmpty else { return }
         let js = "if (window.__baExtChanged) window.__baExtChanged(id, changes, area);"
         let args: [String: Any] = ["id": key, "changes": changes, "area": area]
-        _ = await Self.call(WebPlayer.shared.webView, js, args)
+        if let page = Browser.shared.current.web { _ = await Self.call(page, js, args) }
         if let menu = menuWebView, menuKey == key { _ = await Self.call(menu, js, args) }
     }
 
@@ -201,7 +202,7 @@ final class ExtensionBridge: NSObject, WKScriptMessageHandlerWithReply {
     var onChanged = ev(), onMessage = ev();
     var storage = { local: area('local'), sync: area('sync'), session: area('session'), managed: area('managed'), onChanged: onChanged };
     function url(p){ return 'baext://' + ID + '/' + String(p || '').replace(/^\//, ''); }
-    var tab = { id: 1, index: 0, windowId: 1, active: true, highlighted: true, url: 'https://open.spotify.com/', title: 'Spotify', status: 'complete' };
+    var tab = { id: 1, index: 0, windowId: 1, active: true, highlighted: true, url: location.href, title: document.title, status: 'complete' };
     var api = {
       runtime: { id: ID, lastError: undefined, onMessage: onMessage, onInstalled: ev(), onStartup: ev(), onConnect: ev(), onMessageExternal: ev(), onSuspend: ev(),
         getURL: url, getManifest: function(){ return MANIFEST; }, getPlatformInfo: function(f){ return wrap(Promise.resolve({os: 'ios', arch: 'arm'}), f); },
