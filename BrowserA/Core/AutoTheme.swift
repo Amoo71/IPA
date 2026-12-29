@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Auto theme: accent colour, gradient and Spotify's accent follow the background –
+/// Auto theme: accent colour, gradient follow the background –
 /// the chosen repo wallpaper or the animated theme.
 @MainActor
 enum AutoTheme {

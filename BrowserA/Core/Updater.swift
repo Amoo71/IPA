@@ -41,10 +41,10 @@ final class Updater {
     var inPlace: Bool { InPlaceUpdate.possible }
 
     /// Where new builds are listed; set at build time (see project.yml). Builds without a feed never ask.
-    private static let feed: URL? = (Bundle.main.infoDictionary?["SWLFeed"] as? String)
+    private static let feed: URL? = (Bundle.main.infoDictionary?["BAFeed"] as? String)
         .flatMap { Data(base64Encoded: $0) }.flatMap { String(data: $0, encoding: .utf8) }
         .flatMap { $0.hasPrefix("https://") ? URL(string: $0) : nil }
-    private static let channel = Bundle.main.infoDictionary?["SWLChannel"] as? String ?? "release-"
+    private static let channel = Bundle.main.infoDictionary?["BAChannel"] as? String ?? "release-"
     /// This build has an update feed.
     static var supported: Bool { feed != nil }
 
@@ -94,7 +94,7 @@ final class Updater {
         do {
             let ipa = try await download(url)
             guard inPlace else {
-                let file = FileManager.default.temporaryDirectory.appendingPathComponent("SpotiWebLite-\(build).ipa")
+                let file = FileManager.default.temporaryDirectory.appendingPathComponent("BrowserA-\(build).ipa")
                 try await Task.detached { try ipa.write(to: file, options: .atomic) }.value
                 phase = .idle
                 Self.share(file)
@@ -102,7 +102,6 @@ final class Updater {
             }
             phase = .installing
             try await Task.detached(priority: .userInitiated) { try InPlaceUpdate.install(ipa: ipa, build: build) }.value
-            await SessionBackup.save()
             pendingBuild = build
             UserDefaults.standard.set(build, forKey: "upd.pending")
             phase = .ready
@@ -125,13 +124,12 @@ final class Updater {
         top.present(sheet, animated: true)
     }
 
-    /// Restart LiveContainer: it opens SpotiWebLite again through its normal launch,
+    /// Restart LiveContainer: it opens BrowserA again through its normal launch,
     /// which patches and signs the new build first.
     func restart() async {
-        await SessionBackup.save()
-        if LiveContainer.setPageForNextLaunch("spotiweblite://updated"), LiveContainer.restartIntoUI() { return }
-        phase = .failed(L("Close LiveContainer completely and open SpotiWebLite again.",
-                          "Schließe LiveContainer komplett und öffne SpotiWebLite wieder."))
+        if LiveContainer.setPageForNextLaunch("browsera://updated"), LiveContainer.restartIntoUI() { return }
+        phase = .failed(L("Close LiveContainer completely and open BrowserA again.",
+                          "Schließe LiveContainer komplett und öffne BrowserA wieder."))
     }
 
     /// Reads the download off the main thread (byte by byte on the main actor froze the UI),
@@ -167,13 +165,13 @@ enum InPlaceUpdate {
     struct Failure: Error { let text: String }
 
     /// Own copy of the bundle id: containers may rewrite CFBundleIdentifier.
-    private static let appID = Bundle.main.infoDictionary?["SWLAppID"] as? String ?? ""
+    private static let appID = Bundle.main.infoDictionary?["BAAppID"] as? String ?? ""
     static var bundleURL: URL { Bundle.main.bundleURL }
     /// LiveContainer's per-app settings (data folder, options) live in the bundle.
     private static var lcInfoURL: URL { bundleURL.appendingPathComponent("LCAppInfo.plist") }
     private static var parent: URL { bundleURL.deletingLastPathComponent() }
-    private static var staging: URL { parent.appendingPathComponent(".spotiweblite-update", isDirectory: true) }
-    private static var backup: URL { parent.appendingPathComponent(".spotiweblite-old", isDirectory: true) }
+    private static var staging: URL { parent.appendingPathComponent(".browsera-update", isDirectory: true) }
+    private static var backup: URL { parent.appendingPathComponent(".browsera-old", isDirectory: true) }
 
     static var possible: Bool {
         let fm = FileManager.default
@@ -195,9 +193,9 @@ enum InPlaceUpdate {
               }),
               let infoData = zip.file(infoPath),
               let info = try? PropertyListSerialization.propertyList(from: infoData, format: nil) as? [String: Any],
-              !appID.isEmpty, info["SWLAppID"] as? String == appID,
+              !appID.isEmpty, info["BAAppID"] as? String == appID,
               let exe = info["CFBundleExecutable"] as? String else {
-            throw Failure(text: L("That's not a SpotiWebLite build.", "Das ist kein SpotiWebLite-Build."))
+            throw Failure(text: L("That's not a BrowserA build.", "Das ist kein BrowserA-Build."))
         }
         if let v = info["CFBundleVersion"] as? String, Int(v) != build {
             throw Failure(text: L("Unexpected build number.", "Unerwartete Build-Nummer."))
@@ -283,83 +281,3 @@ enum LiveContainer {
     }
 }
 
-// MARK: - Login handover: Spotify session cookies survive reinstalls/updates
-
-enum SessionBackup {
-    private static var file: URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent(".spotiweblite-session")
-    }
-
-    @MainActor
-    static func save() async {
-        let cookies = await WKWebsiteDataStore.default().httpCookieStore.allCookies()
-            .filter { $0.domain.lowercased().contains("spotify.com") }
-        guard cookies.contains(where: { $0.name == "sp_dc" }) else { return }     // only when logged in
-        let list: [[String: Any]] = cookies.map { c in
-            var o: [String: Any] = ["name": c.name, "value": c.value, "domain": c.domain, "path": c.path,
-                                    "secure": c.isSecure, "httpOnly": c.isHTTPOnly]
-            if let e = c.expiresDate { o["expires"] = e.timeIntervalSince1970 }
-            if let s = c.sameSitePolicy { o["sameSite"] = s.rawValue }
-            return o
-        }
-        guard let data = try? JSONSerialization.data(withJSONObject: list) else { return }
-        try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        Keychain.set(data.base64EncodedString(), for: "session")
-    }
-
-    /// Forget the saved login (after logging out).
-    static func clear() {
-        try? FileManager.default.removeItem(at: file)
-        Keychain.set(nil, for: "session")
-    }
-
-    /// Restores the login if the web view has none (e.g. right after an update).
-    @MainActor
-    static func restoreIfNeeded() async {
-        let store = WKWebsiteDataStore.default().httpCookieStore
-        let existing = await store.allCookies()
-        guard !existing.contains(where: { $0.name == "sp_dc" && $0.domain.contains("spotify.com") }) else { return }
-        let data = (try? Data(contentsOf: file)) ?? Keychain.get("session").flatMap { Data(base64Encoded: $0) }
-        guard let data, let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return }
-        for o in list {
-            guard let name = o["name"] as? String, let value = o["value"] as? String, let domain = o["domain"] as? String else { continue }
-            var p: [HTTPCookiePropertyKey: Any] = [.name: name, .value: value, .domain: domain, .path: o["path"] as? String ?? "/"]
-            if let e = o["expires"] as? Double {
-                guard e > Date().timeIntervalSince1970 else { continue }
-                p[.expires] = Date(timeIntervalSince1970: e)
-            }
-            if o["secure"] as? Bool == true { p[.secure] = "TRUE" }
-            if o["httpOnly"] as? Bool == true { p[HTTPCookiePropertyKey("HttpOnly")] = "TRUE" }
-            if let s = o["sameSite"] as? String { p[.sameSitePolicy] = s }
-            if let cookie = HTTPCookie(properties: p) { await store.setCookie(cookie) }
-        }
-    }
-}
-
-// MARK: - Sleep timer
-
-@MainActor
-@Observable
-final class SleepTimer {
-    static let shared = SleepTimer()
-    private(set) var endDate: Date?
-    @ObservationIgnored private var task: Task<Void, Never>?
-
-    func start(minutes: Int) {
-        task?.cancel()
-        let end = Date().addingTimeInterval(Double(minutes) * 60)
-        endDate = end
-        task = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: UInt64(minutes) * 60 * 1_000_000_000)
-            guard !Task.isCancelled else { return }
-            Playback.command("pause")              // Spotify or an own file, whichever plays
-            self?.endDate = nil
-        }
-    }
-
-    func cancel() {
-        task?.cancel()
-        task = nil
-        endDate = nil
-    }
-}

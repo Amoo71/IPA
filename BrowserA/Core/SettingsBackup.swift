@@ -3,15 +3,15 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// All settings in one file: every look/bar/glass/list/player option, wallpaper repos,
-/// the library's client ID and remembered login name.
+/// site settings, favourites and bookmarks.
 /// - saved automatically (Documents + Keychain) whenever the app goes to the background
 /// - restored by itself on a fresh install (before anything reads the settings)
 /// - exported / imported as a .json file
 enum SettingsBackup {
     private static let prefix = "ap."
-    private static let extraKeys = ["wp.repos", "wp.removedDefaults", "sp.clientID", "login.user", "web.lastPath", "lib.pinned"]
+    private static let extraKeys = ["wp.repos", "wp.removedDefaults", "sites", "favs", "books"]
     private static var file: URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent(".spotiweblite-settings.json")
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent(".browsera-settings.json")
     }
 
     // MARK: Snapshot
@@ -24,7 +24,7 @@ enum SettingsBackup {
             else if JSONSerialization.isValidJSONObject([v]) { values[k] = v }
         }
         let doc: [String: Any] = [
-            "app": "SpotiWebLite",
+            "app": "BrowserA",
             "format": 1,
             "build": Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "0") ?? 0,
             "saved": ISO8601DateFormatter().string(from: Date()),
@@ -37,9 +37,9 @@ enum SettingsBackup {
     @discardableResult
     static func write(_ data: Data) throws -> Int {
         guard let doc = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              doc["app"] as? String == "SpotiWebLite",
+              doc["app"] as? String == "BrowserA",
               let values = doc["settings"] as? [String: Any] else {
-            throw Failure(text: L("That's not a SpotiWebLite settings file.", "Das ist keine SpotiWebLite-Einstellungsdatei."))
+            throw Failure(text: L("That's not a BrowserA settings file.", "Das ist keine BrowserA-Einstellungsdatei."))
         }
         let d = UserDefaults.standard
         var n = 0
@@ -51,7 +51,6 @@ enum SettingsBackup {
             }
             n += 1
         }
-        if let id = values["sp.clientID"] as? String, !id.isEmpty { Keychain.set(id, for: "sp.clientID") }
         return n
     }
 
@@ -83,8 +82,9 @@ enum SettingsBackup {
         let n = try write(data)
         Appearance.shared.reloadFromStore()
         WallpaperStore.shared.reloadRepos()
-        SpotifyAccount.shared.reloadClientID()
-        WebPlayer.shared.applyLook()
+        SiteStore.shared.reload()
+        Places.shared.reload()
+        Browser.shared.applyLook()
         AutoTheme.apply()
         autoSave()
         return n

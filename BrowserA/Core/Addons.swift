@@ -116,12 +116,12 @@ final class AddonStore {
                 let shim = ExtensionBridge.shim(for: a, inPopup: false)
                 for s in a.scripts {
                     let code = shim + "\n(function(chrome, browser){\n" + s.code
-                        + "\n}).call(window, window.__lswExt['\(a.key)'].api, window.__lswExt['\(a.key)'].api);"
+                        + "\n}).call(window, window.__baExt['\(a.key)'].api, window.__baExt['\(a.key)'].api);"
                     out.append(.init(code: code, atStart: s.atStart))
                 }
             case .script:
                 for s in a.scripts {
-                    let pre = a.isUserScript == true ? "var __lswId = '\(a.key)';\n" + AddonParser.gmShim : ""
+                    let pre = a.isUserScript == true ? "var __baId = '\(a.key)';\n" + AddonParser.gmShim : ""
                     out.append(.init(code: "(function(){\n\(pre)\n\(s.code)\n})();", atStart: s.atStart))
                 }
             case .style:
@@ -290,16 +290,16 @@ enum AddonParser {
     static let gmShim = """
     var unsafeWindow = window;
     function GM_addStyle(c){ var s = document.createElement('style'); s.textContent = c; (document.head || document.documentElement).appendChild(s); return s; }
-    function GM_getValue(k, d){ var v = localStorage.getItem('lsw.gm.' + __lswId + '.' + k); if (v == null) return d; try { return JSON.parse(v); } catch(e){ return d; } }
-    function GM_setValue(k, v){ localStorage.setItem('lsw.gm.' + __lswId + '.' + k, JSON.stringify(v)); }
-    function GM_deleteValue(k){ localStorage.removeItem('lsw.gm.' + __lswId + '.' + k); }
-    function GM_listValues(){ var p = 'lsw.gm.' + __lswId + '.', o = []; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k.indexOf(p) === 0) o.push(k.slice(p.length)); } return o; }
+    function GM_getValue(k, d){ var v = localStorage.getItem('ba.gm.' + __baId + '.' + k); if (v == null) return d; try { return JSON.parse(v); } catch(e){ return d; } }
+    function GM_setValue(k, v){ localStorage.setItem('ba.gm.' + __baId + '.' + k, JSON.stringify(v)); }
+    function GM_deleteValue(k){ localStorage.removeItem('ba.gm.' + __baId + '.' + k); }
+    function GM_listValues(){ var p = 'ba.gm.' + __baId + '.', o = []; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k.indexOf(p) === 0) o.push(k.slice(p.length)); } return o; }
     function GM_log(){ console.log.apply(console, arguments); }
     function GM_openInTab(u){ window.open(u, '_blank'); }
     function GM_setClipboard(t){ try { navigator.clipboard.writeText(String(t)); } catch(e){} }
-    function GM_registerMenuCommand(name, fn){ var m = window.__lswGM = window.__lswGM || {}; var l = m[__lswId] = m[__lswId] || []; l.push({name: String(name), fn: fn}); return l.length - 1; }
-    function GM_unregisterMenuCommand(i){ var l = window.__lswGM && window.__lswGM[__lswId]; if (l && l[i]) l[i] = null; }
-    var GM_info = { script: {}, scriptHandler: 'SpotiWebLite', version: '1' };
+    function GM_registerMenuCommand(name, fn){ var m = window.__baGM = window.__baGM || {}; var l = m[__baId] = m[__baId] || []; l.push({name: String(name), fn: fn}); return l.length - 1; }
+    function GM_unregisterMenuCommand(i){ var l = window.__baGM && window.__baGM[__baId]; if (l && l[i]) l[i] = null; }
+    var GM_info = { script: {}, scriptHandler: 'BrowserA', version: '1' };
     var GM = { addStyle: function(c){ return Promise.resolve(GM_addStyle(c)); }, getValue: function(k, d){ return Promise.resolve(GM_getValue(k, d)); },
                setValue: function(k, v){ GM_setValue(k, v); return Promise.resolve(); }, deleteValue: function(k){ GM_deleteValue(k); return Promise.resolve(); },
                listValues: function(){ return Promise.resolve(GM_listValues()); }, registerMenuCommand: GM_registerMenuCommand, openInTab: GM_openInTab,

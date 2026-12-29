@@ -120,9 +120,9 @@ final class ExtensionBridge: NSObject, WKScriptMessageHandlerWithReply {
             let msg = body["msg"] ?? NSNull()
             if fromSpotify {
                 guard let menu = menuWebView, menuKey == key else { return (NSNull(), nil) }
-                return (await Self.call(menu, "return await window.__lswExtMessage(id, msg);", ["id": key, "msg": msg]) ?? NSNull(), nil)
+                return (await Self.call(menu, "return await window.__baExtMessage(id, msg);", ["id": key, "msg": msg]) ?? NSNull(), nil)
             }
-            return (await Self.call(WebPlayer.shared.webView, "return window.__lswExtMessage ? await window.__lswExtMessage(id, msg) : null;",
+            return (await Self.call(WebPlayer.shared.webView, "return window.__baExtMessage ? await window.__baExtMessage(id, msg) : null;",
                                     ["id": key, "msg": msg]) ?? NSNull(), nil)
         case "open":
             if let s = body["url"] as? String { open(s, key: key) }
@@ -152,7 +152,7 @@ final class ExtensionBridge: NSObject, WKScriptMessageHandlerWithReply {
 
     private func broadcastChanges(_ key: String, _ changes: [String: Any], _ area: String) async {
         guard !changes.isEmpty else { return }
-        let js = "if (window.__lswExtChanged) window.__lswExtChanged(id, changes, area);"
+        let js = "if (window.__baExtChanged) window.__baExtChanged(id, changes, area);"
         let args: [String: Any] = ["id": key, "changes": changes, "area": area]
         _ = await Self.call(WebPlayer.shared.webView, js, args)
         if let menu = menuWebView, menuKey == key { _ = await Self.call(menu, js, args) }
@@ -183,9 +183,9 @@ final class ExtensionBridge: NSObject, WKScriptMessageHandlerWithReply {
     private static let shimTemplate = #"""
     (function(){
     var ID = '__ID__', POPUP = __POPUP__, MANIFEST = __MANIFEST__, MESSAGES = __MESSAGES__;
-    var X = window.__lswExt = window.__lswExt || {};
+    var X = window.__baExt = window.__baExt || {};
     if (X[ID]) return;
-    var h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.lswext;
+    var h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.baext;
     function call(o){ o.id = ID; try { return h ? Promise.resolve(h.postMessage(o)) : Promise.resolve(undefined); } catch(e){ return Promise.resolve(undefined); } }
     function wrap(p, f){ if (typeof f === 'function') p.then(function(v){ try { f(v); } catch(e){ console.error(e); } }); return p; }
     function ev(){ var L = []; return { addListener: function(f){ if (L.indexOf(f) < 0) L.push(f); }, removeListener: function(f){ var i = L.indexOf(f); if (i >= 0) L.splice(i, 1); },
@@ -200,7 +200,7 @@ final class ExtensionBridge: NSObject, WKScriptMessageHandlerWithReply {
       setAccessLevel: function(){ return Promise.resolve(); }, onChanged: ev() }; }
     var onChanged = ev(), onMessage = ev();
     var storage = { local: area('local'), sync: area('sync'), session: area('session'), managed: area('managed'), onChanged: onChanged };
-    function url(p){ return 'lswext://' + ID + '/' + String(p || '').replace(/^\//, ''); }
+    function url(p){ return 'baext://' + ID + '/' + String(p || '').replace(/^\//, ''); }
     var tab = { id: 1, index: 0, windowId: 1, active: true, highlighted: true, url: 'https://open.spotify.com/', title: 'Spotify', status: 'complete' };
     var api = {
       runtime: { id: ID, lastError: undefined, onMessage: onMessage, onInstalled: ev(), onStartup: ev(), onConnect: ev(), onMessageExternal: ev(), onSuspend: ev(),
@@ -230,14 +230,14 @@ final class ExtensionBridge: NSObject, WKScriptMessageHandlerWithReply {
     };
     api.browserAction = api.action; api.pageAction = api.action;
     X[ID] = { api: api, onChanged: onChanged, onMessage: onMessage, storage: storage };
-    if (!window.__lswExtChanged) {
-      window.__lswExtChanged = function(id, changes, areaName){
-        var e = window.__lswExt[id]; if (!e) return;
+    if (!window.__baExtChanged) {
+      window.__baExtChanged = function(id, changes, areaName){
+        var e = window.__baExt[id]; if (!e) return;
         e.onChanged._all().forEach(function(f){ try { f(changes, areaName); } catch(x){} });
         var a = e.storage[areaName]; if (a) a.onChanged._all().forEach(function(f){ try { f(changes); } catch(x){} });
       };
-      window.__lswExtMessage = function(id, msg){
-        var e = window.__lswExt[id]; if (!e) return Promise.resolve(null);
+      window.__baExtMessage = function(id, msg){
+        var e = window.__baExt[id]; if (!e) return Promise.resolve(null);
         return new Promise(function(res){
           var done = false, wait = false;
           function reply(v){ if (!done) { done = true; res(v === undefined ? null : v); } }
@@ -255,7 +255,7 @@ final class ExtensionBridge: NSObject, WKScriptMessageHandlerWithReply {
     """#
 }
 
-// MARK: - lswext://<add-on>/<path> → files from the installed extension package
+// MARK: - baext://<add-on>/<path> → files from the installed extension package
 
 @MainActor
 final class ExtensionFiles: NSObject, WKURLSchemeHandler {

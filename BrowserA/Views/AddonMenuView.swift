@@ -84,7 +84,7 @@ struct AddonMenuView: View {
                             Button {
                                 Task {
                                     _ = await ExtensionBridge.call(WebPlayer.shared.webView,
-                                                                   "var l = window.__lswGM && window.__lswGM[id]; if (l && l[i]) l[i].fn();",
+                                                                   "var l = window.__baGM && window.__baGM[id]; if (l && l[i]) l[i].fn();",
                                                                    ["id": addon.key, "i": i])
                                     ran = name
                                 }
@@ -104,7 +104,7 @@ struct AddonMenuView: View {
         }
         .task {
             let r = await ExtensionBridge.call(WebPlayer.shared.webView,
-                                               "var l = (window.__lswGM && window.__lswGM[id]) || []; return l.map(function(c){ return c ? c.name : null; });",
+                                               "var l = (window.__baGM && window.__baGM[id]) || []; return l.map(function(c){ return c ? c.name : null; });",
                                                ["id": addon.key])
             commands = (r as? [Any])?.map { $0 as? String } ?? []
             loaded = true
@@ -125,10 +125,10 @@ private struct ExtensionPageView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         let cfg = WKWebViewConfiguration()
-        cfg.setURLSchemeHandler(ExtensionFiles.shared, forURLScheme: "lswext")
+        cfg.setURLSchemeHandler(ExtensionFiles.shared, forURLScheme: "baext")
         cfg.userContentController.addUserScript(WKUserScript(source: ExtensionBridge.shim(for: addon, inPopup: true),
                                                              injectionTime: .atDocumentStart, forMainFrameOnly: false))
-        cfg.userContentController.addScriptMessageHandler(ExtensionBridge.shared, contentWorld: .page, name: "lswext")
+        cfg.userContentController.addScriptMessageHandler(ExtensionBridge.shared, contentWorld: .page, name: "baext")
         let wv = WKWebView(frame: .zero, configuration: cfg)
         if #available(iOS 16.4, *) { wv.isInspectable = true }
         let bridge = ExtensionBridge.shared
@@ -147,11 +147,11 @@ private struct ExtensionPageView: UIViewRepresentable {
     private func load(_ wv: WKWebView, _ context: Context) {
         context.coordinator.loadedPath = path
         let clean = path.hasPrefix("/") ? String(path.dropFirst()) : path
-        if let url = URL(string: "lswext://\(addon.key)/\(clean)") { wv.load(URLRequest(url: url)) }
+        if let url = URL(string: "baext://\(addon.key)/\(clean)") { wv.load(URLRequest(url: url)) }
     }
 
     static func dismantleUIView(_ wv: WKWebView, coordinator: Coordinator) {
-        wv.configuration.userContentController.removeScriptMessageHandler(forName: "lswext", contentWorld: .page)
+        wv.configuration.userContentController.removeScriptMessageHandler(forName: "baext", contentWorld: .page)
         let bridge = ExtensionBridge.shared
         if bridge.menuWebView === wv {
             bridge.menuWebView = nil

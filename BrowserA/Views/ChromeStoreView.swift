@@ -3,7 +3,7 @@ import WebKit
 import Observation
 
 /// Browse the Chrome Web Store like on a PC; on an extension's page a glass button
-/// downloads its package (.crx) and installs it as a SpotiWebLite add-on.
+/// downloads its package (.crx) and installs it as a BrowserA add-on.
 struct ChromeStoreView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var store = StoreBrowser()
@@ -24,7 +24,7 @@ struct ChromeStoreView: View {
                             } else {
                                 Image(systemName: "plus.circle.fill")
                             }
-                            Text(L("Add to SpotiWebLite", "Zu SpotiWebLite hinzufügen")).fontWeight(.bold)
+                            Text(L("Add to BrowserA", "Zu BrowserA hinzufügen")).fontWeight(.bold)
                         }
                         .foregroundStyle(Color.brand)
                         .padding(.horizontal, 22)

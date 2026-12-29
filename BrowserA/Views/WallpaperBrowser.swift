@@ -1,8 +1,8 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Wallpapers from public PosterBoard repos (.tendies): the Lock part shows behind Spotify,
-/// the Home (unlocked) part behind the library.
+/// Wallpapers from public PosterBoard repos (.tendies): the Lock part shows on the start page,
+/// the Home (unlocked) part in the tab overview.
 struct WallpaperBrowser: View {
     private var store: WallpaperStore { .shared }
     @State private var showAddRepo = false
@@ -21,12 +21,12 @@ struct WallpaperBrowser: View {
                 }
                 .pickerStyle(.segmented)
                 if look.backgroundSource == .wallpaper {
-                    sliderRow(L("Dim (main view)", "Abdunkeln (Hauptansicht)"), $look.wallpaperDim, 0...0.7)
-                    sliderRow(L("Dim (library)", "Abdunkeln (Bibliothek)"), $look.libraryWallpaperDim, 0...0.9)
+                    sliderRow(L("Dim (start page)", "Abdunkeln (Startseite)"), $look.wallpaperDim, 0...0.7)
+                    sliderRow(L("Dim (tab overview)", "Abdunkeln (Tab-Übersicht)"), $look.libraryWallpaperDim, 0...0.9)
                 }
             } footer: {
-                Text(L("The lock-screen part shows in the main view, the slid-up (home) part behind the library. Needs the Glass look – it's switched on automatically.",
-                       "Der Sperrbildschirm-Teil ist in der Hauptansicht zu sehen, der hochgeschobene (Home-)Teil hinter der Bibliothek. Braucht den Glass-Look – er wird automatisch eingeschaltet."))
+                Text(L("Shown on the start page, behind glass pages and in the tab overview (there with its slid-up Home part).",
+                       "Zu sehen auf der Startseite, hinter Glas-Seiten und in der Tab-Übersicht (dort mit dem hochgeschobenen Home-Teil)."))
             }
 
             if !store.installed.isEmpty {
@@ -219,8 +219,8 @@ private struct WallpaperDetail: View {
                 }
                 if installed != nil {
                     Picker("", selection: $unlocked) {
-                        Text(L("Lock (main view)", "Sperre (Hauptansicht)")).tag(false)
-                        Text(L("Home (library)", "Home (Bibliothek)")).tag(true)
+                        Text(L("Lock (start page)", "Sperre (Startseite)")).tag(false)
+                        Text(L("Home (tabs)", "Home (Tabs)")).tag(true)
                     }
                     .pickerStyle(.segmented)
                 }

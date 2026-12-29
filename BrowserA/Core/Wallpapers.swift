@@ -99,17 +99,6 @@ final class WallpaperStore {
             repos.removeAll { $0.url.contains("zylovehh/wallive-catalog") }
             saveRepos()
         }
-        // these two were mostly plain stock pictures → replaced by animated ones only
-        if !UserDefaults.standard.bool(forKey: "wp.migr.stock") {
-            UserDefaults.standard.set(true, forKey: "wp.migr.stock")
-            repos.removeAll(where: Self.isStock)
-            saveRepos()
-        }
-        // the picks used to be loaded from the web, now they ship with the app
-        if repos.contains(where: { $0.url.hasSuffix("/Catalogs/animated.json") }) {
-            repos.removeAll { $0.url.hasSuffix("/Catalogs/animated.json") }
-            saveRepos()
-        }
         // new built-in repos also reach existing installs – except ones the user removed
         let removed = Set(UserDefaults.standard.stringArray(forKey: "wp.removedDefaults") ?? [])
         let missing = Self.defaultRepos.filter { d in !repos.contains { $0.url == d.url } && !removed.contains(d.url) }
@@ -120,10 +109,6 @@ final class WallpaperStore {
         }
     }
 
-    private static func isStock(_ r: WallpaperRepo) -> Bool {
-        r.url.contains("nguyenls3005-cell/LSNguyen-repo") || r.url.contains("jhao941/iPhone-Duo.tendies")
-    }
-
     func folder(_ w: InstalledWallpaper) -> URL { dir.appendingPathComponent(w.id, isDirectory: true) }
     func wallpaper(_ id: String?) -> InstalledWallpaper? { installed.first { $0.id == id } }
 
@@ -132,8 +117,7 @@ final class WallpaperStore {
     /// After importing settings.
     func reloadRepos() {
         if let d = UserDefaults.standard.data(forKey: "wp.repos"), let list = try? JSONDecoder().decode([WallpaperRepo].self, from: d) {
-            // older backups still contain the replaced stock-picture repos and miss the new ones
-            repos = list.filter { !Self.isStock($0) && !$0.url.hasSuffix("/Catalogs/animated.json") }
+            repos = list
             let removed = Set(UserDefaults.standard.stringArray(forKey: "wp.removedDefaults") ?? [])
             repos.append(contentsOf: Self.defaultRepos.filter { d in !repos.contains { $0.url == d.url } && !removed.contains(d.url) })
             catalogs = [:]
@@ -343,7 +327,6 @@ final class WallpaperStore {
         let look = Appearance.shared
         look.wallpaperID = w.id
         look.backgroundSource = .wallpaper
-        if look.webTheme != .glass { look.webTheme = .glass }
     }
 
     private func save() {
