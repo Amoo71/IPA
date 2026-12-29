@@ -5,6 +5,13 @@ final class UITests: XCTestCase {
     let site = "http://127.0.0.1:8932"
     override func setUp() { continueAfterFailure = true; XCUIDevice.shared.orientation = .portrait }
 
+    /// Which part breaks animations?
+    func testX() {
+        for (n, x, a) in [("none", "", [String]()), ("noglass", "d", []), ("nosafe", "a", []), ("noedges", "b", []), ("noboard", "e", []), ("nocards", "vt", []), ("oled", "", ["-ap.theme", "oled"]), ("all", "dabevt", ["-ap.theme", "oled"])] {
+            app.launchEnvironment["BA_X"] = x
+            start(a); tap("Search or address"); sleep(3); shot("x-\(n)"); app.terminate()
+        }
+    }
     func start(_ args: [String] = [], keep: Bool = false) {
         app.launchEnvironment["BA_FRESH"] = keep ? "0" : "1"
         app.launchArguments = ["-ap.language", "en", "-ap.autoupdate", "0"] + args

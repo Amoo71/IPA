@@ -151,7 +151,7 @@ struct BarView: View {
 @MainActor
 enum SafeArea {
     static var insets: UIEdgeInsets { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.safeAreaInsets ?? .zero }
-    static var bottom: CGFloat { insets.bottom }
+    static var bottom: CGFloat { Note.x("a") ? 34 : insets.bottom }
 }
 
 /// One button of the bar, with a second function on long press.

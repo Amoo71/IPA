@@ -5,6 +5,9 @@ import os
 enum Note {
     static let on = ProcessInfo.processInfo.environment["BA_LOG"] == "1"
     static let fresh = ProcessInfo.processInfo.environment["BA_FRESH"] == "1"
+    /// Parts of the interface switched off, to find out which one causes a problem.
+    private static let off = ProcessInfo.processInfo.environment["BA_X"] ?? ""
+    static func x(_ c: Character) -> Bool { off.contains(c) }
     private static let log = Logger(subsystem: "app.browsera", category: "test")
     static func add(_ s: @autoclosure () -> String) { if on { let t = s(); log.notice("BA: \(t, privacy: .public)") } }
 }

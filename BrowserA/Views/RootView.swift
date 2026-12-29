@@ -45,20 +45,19 @@ struct RootView: View {
                 if let m = b.mini, !b.player, !b.gaming { MiniPlayer(tab: m, area: geo.size).transition(.scale(scale: 0.6).combined(with: .opacity)) }
                 if b.showTabs { TabsView().transition(.opacity.combined(with: .scale(scale: 1.04))) }
                 if b.editing { SearchPanel().transition(.opacity) }
-                VaultCards()
+                if !Note.x("v") { VaultCards() }
                 if locked, tab.isPrivate { lockScreen }
                 if covered, tab.isPrivate { Color.black.ignoresSafeArea() }
-                ToastView()
+                if !Note.x("t") { ToastView() }
+                if Note.x("v") { EmptyView() } 
             }
         }
-        .ignoresSafeArea(.keyboard)
+        .ignoresSafeArea(.keyboard, edges: Note.x("e") ? [] : .all)
         .background(Color.black.ignoresSafeArea())
         .foregroundStyle(.white)
         .tint(Color.brand)
         // game and film: no clock, no home line – the picture goes right under the island
-        .statusBarHidden(full)
-        .persistentSystemOverlays(full ? .hidden : .automatic)
-        .defersSystemGestures(on: b.gaming ? .all : [])
+        .modifier(Edges(full: full, game: b.gaming, off: Note.x("b")))
         .sheet(item: Binding(get: { panels.sheet }, set: { panels.sheet = $0 })) { s in SheetHost(sheet: s) }
         .sheet(item: Binding(get: { panels.share }, set: { panels.share = $0 })) { s in ShareSheet(items: s.items).presentationDetents([.medium, .large]) }
         .onChange(of: look.webSignature) { _, _ in b.applyLook() }
@@ -151,6 +150,13 @@ struct RootView: View {
             SettingsBackup.autoSave()
         @unknown default: break
         }
+    }
+}
+
+private struct Edges: ViewModifier {
+    let full: Bool, game: Bool, off: Bool
+    func body(content: Content) -> some View {
+        if off { content } else { content.statusBarHidden(full).persistentSystemOverlays(full ? .hidden : .automatic).defersSystemGestures(on: game ? .all : []) }
     }
 }
 

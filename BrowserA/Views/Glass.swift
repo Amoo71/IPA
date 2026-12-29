@@ -55,7 +55,7 @@ struct GlassBackground<S: Shape>: ViewModifier {
     @ViewBuilder
     private func glassed(_ content: Content) -> some View {
         #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, *), !Note.x("d") {
             if let id, let namespace {
                 content.glassEffect(glass, in: shape).glassEffectID(id, in: namespace)
             } else {
@@ -119,7 +119,7 @@ struct GlassContainer<Content: View>: View {
 
     var body: some View {
         #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, *), !Note.x("d") {
             GlassEffectContainer(spacing: spacing ?? CGFloat(Appearance.shared.glassMorph)) { content }
         } else {
             content

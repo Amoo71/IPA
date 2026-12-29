@@ -37,10 +37,11 @@ jobs:
           xcrun simctl boot $D || true; xcrun simctl bootstatus $D
           # "[only test3Video test6Vault]" in the commit message runs just these
           ONLY=$(printf '%s' "$MSG" | sed -nE 's/.*\[only ([^]]*)\].*/\1/p' | tr ' ' '\n' | sed '/^$/d; s#^#-only-testing:BrowserAUITests/UITests/#' | tr '\n' ' ')
+          mkdir -p shots; (for i in $(seq 60); do sleep 15; P=$(pgrep -x BrowserA | tail -1); [ -n "$P" ] && sample $P 1 -file /tmp/s.txt >/dev/null 2>&1 && head -90 /tmp/s.txt | cut -c1-200 > shots/sample-$i.txt; done) &
           set -o pipefail
           xcodebuild test $ONLY -project BrowserA.xcodeproj -scheme Test -configuration Release -destination "id=$D" -resultBundlePath out.xcresult \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES 2>&1 | tee xcodebuild.log | grep -E "error:|Test Case|passed|failed|BUILD|Undefined" || true
-          xcrun xcresulttool export attachments --path out.xcresult --output-path shots || true
+          xcrun xcresulttool export attachments --path out.xcresult --output-path shots2 || true; cp shots2/* shots/ || true
           mkdir -p shots/crash; cp ~/Library/Logs/DiagnosticReports/BrowserA* shots/crash/ 2>/dev/null || true
           ls shots | head -80
       - name: Keep pictures
