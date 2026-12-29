@@ -210,7 +210,50 @@ final class AddonStore {
             try? fm.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? f.write(to: u)
         }
+        Self.adapt(to)
         return fm.fileExists(atPath: to.appendingPathComponent("manifest.json").path) ? to : nil
+    }
+
+    /// Chrome runs an extension's background part as a service worker; iOS wants a background page.
+    /// The same scripts are listed for that instead, including the ones they pull in with importScripts().
+    private static func adapt(_ dir: URL) {
+        let file = dir.appendingPathComponent("manifest.json")
+        guard let d = try? Data(contentsOf: file), var text = String(data: d, encoding: .utf8) else { return }
+        if text.hasPrefix("\u{FEFF}") { text.removeFirst() }
+        guard var m = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any], var bg = m["background"] as? [String: Any] else { return }
+        if let main = bg["service_worker"] as? String {
+            bg["service_worker"] = nil
+            if bg["scripts"] == nil, bg["page"] == nil {
+                if bg["type"] as? String == "module" { bg["scripts"] = [main] } else {
+                    let shim = "ba-background.js"
+                    try? "self.importScripts = self.importScripts || function(){}; self.skipWaiting = self.skipWaiting || function(){ return Promise.resolve(); };".write(to: dir.appendingPathComponent(shim), atomically: true, encoding: .utf8)
+                    var list: [String] = []
+                    func add(_ p: String, _ depth: Int) {
+                        let path = p.hasPrefix("/") ? String(p.dropFirst()) : p
+                        guard !list.contains(path), depth < 5 else { return }
+                        if let s = try? String(contentsOf: dir.appendingPathComponent(path), encoding: .utf8),
+                           let call = try? NSRegularExpression(pattern: "importScripts\\(([^)]*)\\)"), let str = try? NSRegularExpression(pattern: "['\"`]([^'\"`]+)['\"`]") {
+                            let folder = (path as NSString).deletingLastPathComponent
+                            for c in call.matches(in: s, range: NSRange(s.startIndex..., in: s)) {
+                                guard let r = Range(c.range(at: 1), in: s) else { continue }
+                                let args = String(s[r])
+                                for a in str.matches(in: args, range: NSRange(args.startIndex..., in: args)) {
+                                    guard let n = Range(a.range(at: 1), in: args) else { continue }
+                                    let v = String(args[n])
+                                    add(v.hasPrefix("/") || folder.isEmpty ? v : ((folder as NSString).appendingPathComponent(v) as NSString).standardizingPath, depth + 1)
+                                }
+                            }
+                        }
+                        list.append(path)
+                    }
+                    add(main, 0)
+                    bg["scripts"] = [shim] + list
+                }
+            }
+        }
+        bg["persistent"] = m["manifest_version"] as? Int == 2 ? false : nil
+        m["background"] = bg
+        if let out = try? JSONSerialization.data(withJSONObject: m) { try? out.write(to: file) }
     }
 
     func extensionFile(_ key: String, _ path: String) -> Data? {

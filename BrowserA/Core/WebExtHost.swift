@@ -102,7 +102,7 @@ final class WebExt: NSObject, WKWebExtensionControllerDelegate {
                 try controller.load(c)
                 contexts[a.key] = c
                 if e.hasBackgroundContent { c.loadBackgroundContent { err in Note.add("extension background \(err?.localizedDescription ?? "loaded")") } }
-                if Note.on { Task { try? await Task.sleep(nanoseconds: 9_000_000_000); Note.add("extension errors \(c.errors)") } }
+                if Note.on { Task { try? await Task.sleep(nanoseconds: 9_000_000_000); Note.add("extension errors \(c.errors.map { ($0 as NSError).localizedDescription + " " + String(describing: ($0 as NSError).userInfo) }) has background \(e.hasBackgroundContent)") } }
                 problems[a.key] = nil
             } catch { problems[a.key] = error.localizedDescription }
         }
