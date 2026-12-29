@@ -24,6 +24,8 @@ struct RootView: View {
     private var look: Appearance { .shared }
     private var panels: Panels { .shared }
 
+    private var limits: [Double] { [look.btUpKB, look.btDownKB, look.btActive, look.btSeed ? 1 : 0] }
+
     var body: some View {
         let tab = b.current, full = b.gaming || b.player
         let wide = area.size.width > area.size.height
@@ -62,21 +64,33 @@ struct RootView: View {
         .sheet(item: Binding(get: { panels.share }, set: { panels.share = $0 })) { s in ShareSheet(items: s.items).presentationDetents([.medium, .large]) }
         .onChange(of: look.webSignature) { _, _ in b.applyLook() }
         .onChange(of: SiteStore.shared.sites) { _, _ in b.applyLook() }
-        .onChange(of: look.btUpKB + look.btDownKB + look.btActive + (look.btSeed ? 1_000_000 : 0)) { _, _ in Torrents.shared.limits() }
+        .onChange(of: limits) { _, _ in Torrents.shared.limits() }
         .onChange(of: phase) { _, p in changed(p) }
         .task {
-            if Note.on, let l = ProcessInfo.processInfo.environment["BA_ADDONS"] {
-                for u in l.split(separator: " ").compactMap({ URL(string: String($0)) }) {
-                    do { let a = try await AddonStore.shared.importURL(u); Note.add("addon \(a.name) \(a.kind) \(a.note ?? "")") } catch { Note.add("addon failed \(u) \(error)") }
-                }
-                try? await Task.sleep(nanoseconds: 3_000_000_000)
-                for a in AddonStore.shared.addons { Note.add("addon \(a.name) running \(WebExtHost.running(a.key)) \(WebExtHost.problem(a.key) ?? "")") }
-            }
+            if Note.on { await testAddons() }
             if AddonStore.shared.enabledCount > 0 { WebExtHost.sync() }
             Torrents.shared.start()
             if look.autoUpdate, Updater.supported { await Updater.shared.checkAndPrepare(autoInstall: look.autoInstallUpdates) }
             try? await Task.sleep(nanoseconds: 8_000_000_000)
             await Cleaner.shared.auto()
+        }
+    }
+
+    /// Only for the interface test.
+    private func testAddons() async {
+        guard let l = ProcessInfo.processInfo.environment["BA_ADDONS"] else { return }
+        let store = AddonStore.shared
+        for s in l.split(separator: " ") {
+            guard let u = URL(string: String(s)) else { continue }
+            do {
+                let a = try await store.importURL(u)
+                Note.add("addon \(a.name) \(a.note ?? "")")
+            } catch { Note.add("addon failed \(u.absoluteString) \(error)") }
+        }
+        try? await Task.sleep(nanoseconds: 3_000_000_000)
+        for a in store.addons {
+            let run = WebExtHost.running(a.key), p = WebExtHost.problem(a.key) ?? ""
+            Note.add("addon \(a.name) running \(run) \(p)")
         }
     }
 
