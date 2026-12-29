@@ -110,11 +110,11 @@ final class Cleaner {
     func clean() async {
         guard !working else { return }
         working = true
-        let before = await Task.detached { FileStore.size(Self.home) }.value
+        let before = await Task.detached { () -> Int64 in FileStore.size(Self.home) }.value
         for k in chosen { await run(k) }
         chosen.remove(.history)
         await scan()
-        let after = await Task.detached { FileStore.size(Self.home) }.value
+        let after = await Task.detached { () -> Int64 in FileStore.size(Self.home) }.value
         freed = max(0, before - after)
         working = false
         if Appearance.shared.haptics { UINotificationFeedbackGenerator().notificationOccurred(.success) }
@@ -154,7 +154,8 @@ final class Cleaner {
         UserDefaults.standard.set(Date(), forKey: "clean.last")
         guard last != .distantPast else { return }
         await run(.temp); await run(.parts)
-        if await Task.detached({ FileStore.size(Self.caches) }).value > 600_000_000 { await run(.cache); await run(.images) }
+        let big = await Task.detached { () -> Int64 in FileStore.size(Self.caches) }.value
+        if big > 600_000_000 { await run(.cache); await run(.images) }
     }
 
     // MARK: Nuke
