@@ -131,7 +131,7 @@ final class Cleaner {
         case .temp: await Self.empty(FileManager.default.temporaryDirectory)
         case .parts:
             let keep = Set(Downloads.shared.list.filter { $0.state != .done }.map { $0.part.path })
-            await Task.detached {
+            await Task.detached { () -> Void in
                 guard let e = FileManager.default.enumerator(at: FileStore.root, includingPropertiesForKeys: nil) else { return }
                 for u in e.allObjects.compactMap({ $0 as? URL }) where u.pathExtension == "part" && !keep.contains(u.path) { try? FileManager.default.removeItem(at: u) }
             }.value

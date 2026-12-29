@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   build:
+    concurrency: { group: browsera, cancel-in-progress: true }
     runs-on: macos-26
     timeout-minutes: 90
     steps:

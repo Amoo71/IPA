@@ -7,7 +7,7 @@ import WebKit
 /// Needs iOS 18.4; on older systems the simple version in ExtensionBridge is used.
 @MainActor
 enum WebExtHost {
-    static var available: Bool { if #available(iOS 18.4, *) { return true }; return false }
+    nonisolated static var available: Bool { if #available(iOS 18.4, *) { return true }; return false }
 
     static func attach(_ c: WKWebViewConfiguration) { if #available(iOS 18.4, *) { c.webExtensionController = WebExt.shared.controller } }
     static func opened(_ t: Tab) { if #available(iOS 18.4, *) { WebExt.shared.controller.didOpenTab(WebExt.tab(t)) } }
