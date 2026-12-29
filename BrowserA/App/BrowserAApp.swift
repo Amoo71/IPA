@@ -24,6 +24,7 @@ struct BrowserAApp: App {
 
     /// Links, magnet links and files from other apps.
     static func open(_ u: URL) {
+        if ["http", "https", "browsera"].contains(u.scheme?.lowercased() ?? "") { Panels.shared.sheet = nil }
         switch u.scheme?.lowercased() {
         case "magnet": Torrents.shared.add(u.absoluteString)
         case "http", "https": Browser.shared.newTab(u)

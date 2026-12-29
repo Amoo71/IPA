@@ -123,7 +123,7 @@ final class Browser {
         let i = tabs.firstIndex { $0.id == (parent ?? current).id } ?? tabs.count - 1
         tabs.insert(t, at: i + 1)
         WebExtHost.opened(t)
-        if background { t.wake(); trim(); Toast.show(L("Opened in the background", "Im Hintergrund geöffnet"), icon: "plus.square.on.square") } else { select(t.id) }
+        if background { t.wake(); trim(); Toast.show(L("Opened in the background", "Im Hintergrund geöffnet"), icon: "plus.square.on.square") } else { select(t.id); showTabs = false }
         touch()
         return t
     }
