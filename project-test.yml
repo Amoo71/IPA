@@ -1,0 +1,22 @@
+include:
+  - path: project.yml
+targets:
+  BrowserAUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - scripts/uitest/UITests.swift
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: app.browsera.uitests
+    dependencies:
+      - target: BrowserA
+schemes:
+  Test:
+    build:
+      targets:
+        BrowserA: all
+        BrowserAUITests: [test]
+    test:
+      targets: [BrowserAUITests]

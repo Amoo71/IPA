@@ -1,0 +1,45 @@
+name: Test BrowserA
+
+on:
+  push:
+    branches: [browsera]
+  workflow_dispatch:
+
+concurrency: { group: browsera-test, cancel-in-progress: true }
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          which ninja || brew install ninja
+          xcrun simctl list devices available | grep -iE "iphone|-- iOS"
+      - id: bt
+        uses: actions/cache@v4
+        with:
+          path: Vendor/libbatorrent.a
+          key: bt-sim-${{ runner.os }}-${{ hashFiles('scripts/build-torrent.sh', 'scripts/torrent/CMakeLists.txt', 'BrowserA/Torrent/TorrentCore.*') }}
+      - if: steps.bt.outputs.cache-hit != 'true'
+        run: scripts/build-torrent.sh iphonesimulator 2>&1 | tail -20
+      - name: Interface test
+        run: |
+          python3 scripts/uitest/site.py 8932 > site.log 2>&1 &
+          xcodegen generate --spec project-test.yml
+          D=$(xcrun simctl list devices available | grep -E "iPhone 1[67] Pro \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot $D || true; xcrun simctl bootstatus $D
+          set -o pipefail
+          xcodebuild test -project BrowserA.xcodeproj -scheme Test -configuration Release -destination "id=$D" -resultBundlePath out.xcresult \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO 2>&1 | tee xcodebuild.log | grep -E "error:|Test Case|passed|failed|BUILD|Undefined" || true
+          xcrun xcresulttool export attachments --path out.xcresult --output-path shots || true
+          mkdir -p shots/crash; cp ~/Library/Logs/DiagnosticReports/BrowserA* shots/crash/ 2>/dev/null || true
+          ls shots | head -80
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: |
+            shots
+            xcodebuild.log
