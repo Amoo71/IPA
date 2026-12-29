@@ -209,6 +209,7 @@ final class Tab: Identifiable {
     // MARK: Page events
 
     func committed() {
+        Note.add("committed \(url?.absoluteString ?? "")")
         frames = [:]; frame = nil
         if video != nil { video = nil }
         if !game.isEmpty { game = "" }
@@ -244,6 +245,7 @@ final class Tab: Identifiable {
             let best = frames.values.max { a, b in (a.0.playing ? 2 : 0) + (a.0.duration > b.0.duration ? 1 : 0) < (b.0.playing ? 2 : 0) + (b.0.duration > a.0.duration ? 1 : 0) }
             let was = playing
             frame = best?.1
+            Note.add("video frames \(frames.count) has \(d["has"] as? Bool ?? false) best \(best != nil) had \(video != nil) current \(Browser.shared.currentID == id)")
             if best?.0 != video { video = best?.0 }
             if playing, !was { Browser.shared.started(self) }
         case "inmini": inlineMini = d["on"] as? Bool ?? false

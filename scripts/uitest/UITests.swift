@@ -38,7 +38,7 @@ final class UITests: XCTestCase {
         shot("01-start")
         if !app.buttons["Search or address"].firstMatch.waitForExistence(timeout: 3) { tap("Tabs"); app.buttons["New tab"].firstMatch.tap(); sleep(2); shot("01-new-tab") }
         tap("Search or address"); sleep(3)
-        shot("02-search")
+        shot("02-search"); sleep(10); shot("02-search-later")
         app.typeText("127.0.0.1:8932/light\n"); sleep(4)
         shot("03-light-darkened")
         app.swipeUp(); sleep(1); shot("04-collapsed")
@@ -57,7 +57,7 @@ final class UITests: XCTestCase {
         start()
         open(site + "/light"); app.swipeUp(); sleep(1); shot("04-collapsed"); app.swipeDown(); sleep(1); shot("05-expanded"); open("https://example.com"); open("https://en.wikipedia.org/wiki/Liquid"); sleep(3)
         shot("20-wikipedia")
-        tap("Tabs"); sleep(1); shot("21-tabs")
+        tap("Tabs"); sleep(1); shot("21-tabs"); sleep(8); shot("21-tabs-later")
         sleep(3); app.terminate(); start(keep: true); sleep(6); shot("22-restored")
         XCTAssertTrue(app.state == .runningForeground)
     }
@@ -78,7 +78,7 @@ final class UITests: XCTestCase {
         open(site + "/game"); sleep(3)
         shot("40-game-page")
         if tap("Play in full screen", wait: 8) || tap("Game mode", wait: 1) { sleep(4); shot("41-game")
-            XCUIDevice.shared.orientation = .landscapeLeft; sleep(4); shot("42-game-landscape")
+            XCUIDevice.shared.orientation = .landscapeLeft; sleep(4); shot("42-game-landscape"); sleep(8); shot("42-game-landscape-later")
             app.coordinate(withNormalizedOffset: .init(dx: 0.12, dy: 0.65)).press(forDuration: 0.6); sleep(1); shot("43-game-keys")
             tap("Game menu"); shot("44-game-menu"); XCUIDevice.shared.orientation = .portrait; sleep(2) }
         XCTAssertTrue(app.state == .runningForeground)
@@ -101,7 +101,7 @@ final class UITests: XCTestCase {
         open("https://webauthn.io/"); sleep(4)
         let u = app.webViews.textFields.firstMatch
         if u.waitForExistence(timeout: 15) {
-            u.tap(); u.typeText("ba\(Int.random(in: 10000...99999))\n"); sleep(2)
+            u.tap(); u.typeText("ba\(Int.random(in: 10000...99999))"); sleep(2)
             app.webViews.buttons["Register"].firstMatch.tap(); sleep(3); shot("60-passkey-ask")
             tap("Create"); sleep(4); shot("61-passkey-made")
             XCTAssertTrue(app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'success'")).firstMatch.waitForExistence(timeout: 5), "registered")
