@@ -23,6 +23,8 @@ final class UITests: XCTestCase {
         e.tap(); sleep(1); return true
     }
 
+    func menu(_ n: String) { tap("Menu"); app.swipeUp(); sleep(1); tap(n); sleep(1) }
+
     func test1Start() {
         start()
         shot("01-start")
@@ -77,7 +79,7 @@ final class UITests: XCTestCase {
         start(["-ap.dlunzip", "1"])
         open(site + "/file")
         app.webViews.links.firstMatch.tap(); sleep(5); shot("50-after-download")
-        tap("Menu"); tap("Downloads"); sleep(1); shot("51-downloads")
+        menu("Downloads"); sleep(1); shot("51-downloads")
         app.segmentedControls.buttons["Files"].tap(); sleep(2); shot("52-files")
         app.segmentedControls.buttons["Torrents"].tap(); sleep(1)
         let f = app.textFields["Magnet link"]
@@ -102,14 +104,14 @@ final class UITests: XCTestCase {
             n.tap(); n.typeText("tomsmith"); let p = app.webViews.secureTextFields.firstMatch; p.tap(); p.typeText("SuperSecretPassword!\n"); sleep(4); shot("64-login-saved")
             open("https://the-internet.herokuapp.com/login"); sleep(4); shot("65-login-filled")
         }
-        tap("Menu"); tap("Passwords"); sleep(2); shot("66-passwords")
+        menu("Passwords"); sleep(2); shot("66-passwords")
         XCTAssertTrue(app.state == .runningForeground)
     }
 
     func test7Nuke() {
         start()
         open("https://example.com")
-        tap("Menu"); tap("Cleaner"); sleep(4); shot("70-cleaner"); app.swipeUp(); sleep(1); shot("71-cleaner-end")
+        menu("Cleaner"); sleep(4); shot("70-cleaner"); app.swipeUp(); sleep(1); shot("71-cleaner-end")
         tap("Nuke"); sleep(1); shot("72-nuke-ask")
         app.alerts.buttons["Delete everything"].tap(); sleep(3); shot("73-nuked")
         tap("Done"); shot("74-empty")
