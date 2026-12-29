@@ -65,10 +65,10 @@ struct RootView: View {
         .onChange(of: look.btUpKB + look.btDownKB + look.btActive + (look.btSeed ? 1_000_000 : 0)) { _, _ in Torrents.shared.limits() }
         .onChange(of: phase) { _, p in changed(p) }
         .task {
+            if AddonStore.shared.enabledCount > 0 { WebExtHost.sync() }
             Torrents.shared.start()
             if look.autoUpdate, Updater.supported { await Updater.shared.checkAndPrepare(autoInstall: look.autoInstallUpdates) }
             try? await Task.sleep(nanoseconds: 8_000_000_000)
-            WebExtHost.sync()
             await Cleaner.shared.auto()
         }
     }

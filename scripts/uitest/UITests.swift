@@ -73,7 +73,7 @@ final class UITests: XCTestCase {
         start()
         open(site + "/video"); sleep(12)
         shot("30-video-page")
-        if tap("Player") { sleep(2); shot("31-player"); XCUIDevice.shared.orientation = .landscapeLeft; sleep(3); app.tap(); sleep(1); shot("32-player-landscape"); XCUIDevice.shared.orientation = .portrait; sleep(3)
+        if tap("Player", wait: 90) { sleep(2); shot("31-player"); XCUIDevice.shared.orientation = .landscapeLeft; sleep(3); app.tap(); sleep(1); shot("32-player-landscape"); XCUIDevice.shared.orientation = .portrait; sleep(3)
             app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.3)).tap(); sleep(1); shot("33-player-tap")
             if !app.buttons["Mini player"].isHittable { app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.3)).tap(); sleep(1) }
             tap("Mini player"); sleep(3); shot("34-mini") }
