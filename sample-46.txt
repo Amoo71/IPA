@@ -1,0 +1,90 @@
+Analysis of sampling BrowserA (pid 42689) every 1 millisecond
+Process:         BrowserA [42689]
+Path:            /Users/USER/Library/Developer/CoreSimulator/Devices/8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F/data/Containers/Bundle/Application/4917A639-E0EC-4437-AD74-2884DE68AAFF/BrowserA.app/BrowserA
+Load Address:    0x102c68000
+Identifier:      app.browsera.ios
+Version:         1.0 (1)
+Code Type:       ARM64
+Platform:        iOS Simulator
+Parent Process:  launchd_sim [2087]
+Target Type:     live task
+
+Date/Time:       2026-12-29 08:46:12.762 +0000
+Launch Time:     2026-12-29 08:45:34.350 +0000
+OS Version:      macOS 26.7.3 (25G342)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+----
+
+Call graph:
+    85 Thread_116452   DispatchQueue_1: com.apple.main-thread  (serial)
+    + 85 start  (in dyld) + 6992  [0x103b104e4]
+    +   85 start_sim  (in dyld_sim) + 20  [0x1039cb0e4]
+    +     85 main  (in BrowserA) + 36  [0x102d11260]  BrowserAApp.swift:0
+    +       85 static App.main()  (in SwiftUI) + 148  [0x1d2c5f094]
+    +         85 runApp<A>(_:)  (in SwiftUI) + 180  [0x1d2ecdd18]
+    +           85 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 164  [0x1d2ecdfa4]
+    +             85 UIApplicationMain  (in UIKitCore) + 120  [0x186b9f910]
+    +               85 -[UIApplication _run]  (in UIKitCore) + 776  [0x1864a54cc]
+    +                 85 GSEventRunModal  (in GraphicsServices) + 116  [0x1933599c0]
+    +                   85 _CFRunLoopRunSpecificWithOptions  (in CoreFoundation) + 496  [0x18041c904]
+    +                     66 __CFRunLoopRun  (in CoreFoundation) + 1128  [0x180421978]
+    +                     ! 66 __CFRunLoopServiceMachPort  (in CoreFoundation) + 156  [0x1804227c0]
+    +                     !   66 mach_msg  (in libsystem_kernel.dylib) + 20  [0x103c48ef0]
+    +                     !     66 mach_msg_overwrite  (in libsystem_kernel.dylib) + 484  [0x103c50c44]
+    +                     !       66 mach_msg2_internal  (in libsystem_kernel.dylib) + 72  [0x103c59e84]
+    +                     !         66 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x103c48b70]
+    +                     16 __CFRunLoopRun  (in CoreFoundation) + 760  [0x180421808]
+    +                     ! 16 __CFRunLoopDoSources0  (in CoreFoundation) + 220  [0x180422634]
+    +                     !   16 __CFRunLoopDoSource0  (in CoreFoundation) + 168  [0x180422ea4]
+    +                     !     16 __CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE0_PERFORM_FUNCTION__  (in CoreFoundation) + 24  [0x180422f5c]
+    +                     !       16 UC::DriverCore::continueProcessing()  (in UpdateCycle) + 80  [0x2343d22c0]
+    +                     !         16 schedulerStepScheduledMainSectionContinue  (in UIKitCore) + 56  [0x1863b6064]
+    +                     !           16 _UIUpdateSequenceRunNext  (in UIKitCore) + 120  [0x18590339c]
+    +                     !             13 __setupUpdateSequence_block_invoke_2  (in UIKitCore) + 372  [0x1863b5c0c]
+    +                     !             : 13 _UIApplicationFlushCATransaction  (in UIKitCore) + 48  [0x1864a3b50]
+    +                     !             :   13 CA::Transaction::flush_as_runloop_observer(bool)  (in QuartzCore) + 68  [0x18cefa1a4]
+    +                     !             :     13 CA::Transaction::commit()  (in QuartzCore) + 632  [0x18cef88f0]
+    +                     !             :       13 CA::Context::commit_transaction(CA::Transaction*, double, double*)  (in QuartzCore) + 560  [0x18cecacc8]
+    +                     !             :         13 CA::Layer::layout_and_display_if_needed(CA::Transaction*)  (in QuartzCore) + 464  [0x18cfb2aac]
+    +                     !             :           13 -[RBLayer display]  (in RenderBox) + 176  [0x1c94af250]
+    +                     !             :             13 -[RBLayer displayWithBounds:callback:]  (in RenderBox) + 2912  [0x1c94afdcc]
+    +                     !             :               13 _dispatch_semaphore_wait_slow  (in libdispatch.dylib) + 128  [0x1801883c0]
+    +                     !             :                 13 _dispatch_sema4_wait  (in libdispatch.dylib) + 24  [0x180187d60]
+    +                     !             :                   13 semaphore_wait_trap  (in libsystem_kernel.dylib) + 8  [0x103c48aec]
+    +                     !             3 CA::Display::DisplayLink::dispatch_deferred_display_links(unsigned int)  (in QuartzCore) + 340  [0x18cdefee4]
+    +                     !               3 CA::Display::DisplayLink::dispatch_items(unsigned long long, unsigned long long, unsigned long long)  (in QuartzCore) + 804  [0x18cde87dc]
+    +                     !                 3 CA::Display::DisplayLinkItem::dispatch_(CA::SignPost::Interval<(CA::SignPost::CAEventCode)835322056>&)  (in QuartzCore) + 56  [0x18cdecdf8]
+    +                     !                   3 @objc ViewGraphDisplayLink.displayLinkTimer(_:)  (in SwiftUICore) + 56  [0x1d3a4bf20]
+    +                     !                     3 ViewGraphDisplayLink.displayLinkTimer(_:)  (in SwiftUICore) + 288  [0x1d3a4ba34]
+    +                     !                       3 ViewGraphHost.displayLinkTimer(timestamp:targetTimestamp:isAsyncThread:)  (in SwiftUICore) + 336  [0x1d3a49c34]
+    +                     !                         3 ViewGraphRootValueUpdater.render(interval:updateDisplayList:targetTimestamp:)  (in SwiftUICore) + 460  [0x1d43be2c0]
+    +                     !                           2 closure #1 in ViewGraphRootValueUpdater.render(interval:updateDisplayList:targetTimestamp:)  (in SwiftUICore) + 712  [0x1d43bfbc0]
+    +                     !                           | 1 ViewGraph.updateOutputs(at:)  (in SwiftUICore) + 52  [0x1d43c5a58]
+    +                     !                           | + 1 ViewGraph.beginNextUpdate(at:)  (in SwiftUICore) + 120  [0x1d43cab7c]
+    +                     !                           | +   1 AG::Graph::value_set(AG::data::ptr<AG::Node>, AGSwiftMetadata const*, void const*)  (in AttributeGraph) + 160  [0x1c42d3158]
+    +                     !                           | +     1 AG::Graph::propagate_dirty(AG::AttributeID)  (in AttributeGraph) + 308  [0x1c42ca9d4]
+    +                     !                           | 1 ViewGraph.updateOutputs(at:)  (in SwiftUICore) + 156  [0x1d43c5ac0]
+    +                     !                           |   1 specialized GraphHost.runTransaction(_:do:id:)  (in SwiftUICore) + 324  [0x1d3f37cfc]
+    +                     !                           |     1 AG::Subgraph::update(unsigned int)  (in AttributeGraph) + 792  [0x1c42da4f0]
+    +                     !                           1 closure #1 in ViewGraphRootValueUpdater.render(interval:updateDisplayList:targetTimestamp:)  (in SwiftUICore) + 2356  [0x1d43c022c]
+    +                     !                             1 protocol witness for ViewGraphRenderHost.renderDisplayList(_:asynchronously:time:nextTime:targetTimestamp:version:maxVersion:) in conformance 
+    +                     !                               1 ViewGraph.renderDisplayList(_:asynchronously:time:nextTime:targetTimestamp:version:maxVersion:)  (in SwiftUICore) + 1520  [0x1d3df4bd0]
+    +                     !                                 1 ???  (in UIKitCore)  load address 0x185289000 + 0x152430  [0x1853db430]
+    +                     !                                   1 +[UIView(Animation) performWithoutAnimation:]  (in UIKitCore) + 68  [0x186aa608c]
+    +                     !                                     1 ???  (in UIKitCore)  load address 0x185289000 + 0xac284  [0x185335284]
+    +                     !                                       1 ???  (in UIKitCore)  load address 0x185289000 + 0xac264  [0x185335264]
+    +                     !                                         1 ???  (in UIKitCore)  load address 0x185289000 + 0x152500  [0x1853db500]
+    +                     !                                           1 closure #1 in renderOnMainThread #1 () in ViewGraph.renderDisplayList(_:asynchronously:time:nextTime:targetTimestamp:version:max
+    +                     !                                             1 DisplayList.ViewUpdater.render(rootView:from:time:version:maxVersion:environment:)  (in SwiftUICore) + 3884  [0x1d3eabc24]
+    +                     !                                               1 -[CALayer(CALayerPrivate) setNeedsLayoutOnGeometryChange:]  (in QuartzCore) + 0  [0x18cfaf3b8]
+    +                     3 __CFRunLoopRun  (in CoreFoundation) + 2100  [0x180421d44]
+    +                       3 __CFRunLoopDoSource1  (in CoreFoundation) + 476  [0x180422c78]
+    +                         3 __CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE1_PERFORM_FUNCTION__  (in CoreFoundation) + 56  [0x180423628]
+    +                           3 __CFMachPortPerform  (in CoreFoundation) + 164  [0x1803e6c50]
+    +                             3 UC::DriverCore::continueProcessing()  (in UpdateCycle) + 80  [0x2343d22c0]
+    +                               3 schedulerStepScheduledMainSectionContinue  (in UIKitCore) + 56  [0x1863b6064]
+    +                                 3 _UIUpdateSequenceRunNext  (in UIKitCore) + 120  [0x18590339c]
+    +                                   2 CA::Display::DisplayLink::dispatch_deferred_display_links(unsigned int)  (in QuartzCore) + 340  [0x18cdefee4]
+    +                                   : 2 CA::Display::DisplayLink::dispatch_items(unsigned long long, unsigned long long, unsigned long long)  (in QuartzCore) + 804  [0x18cde87dc]
+    +                                   :   2 CA::Display::DisplayLinkItem::dispatch_(CA::SignPost::Interval<(CA::SignPost::CAEventCode)835322056>&)  (in QuartzCore) + 56  [0x18cdecdf8]

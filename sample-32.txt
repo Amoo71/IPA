@@ -1,0 +1,90 @@
+Analysis of sampling BrowserA (pid 24367) every 1 millisecond
+Process:         BrowserA [24367]
+Path:            /Users/USER/Library/Developer/CoreSimulator/Devices/8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F/data/Containers/Bundle/Application/4917A639-E0EC-4437-AD74-2884DE68AAFF/BrowserA.app/BrowserA
+Load Address:    0x104c00000
+Identifier:      app.browsera.ios
+Version:         1.0 (1)
+Code Type:       ARM64
+Platform:        iOS Simulator
+Parent Process:  launchd_sim [2087]
+Target Type:     live task
+
+Date/Time:       2026-12-29 08:39:04.336 +0000
+Launch Time:     2026-12-29 08:38:46.536 +0000
+OS Version:      macOS 26.7.3 (25G342)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+
+Physical footprint:         67.1M
+Physical footprint (peak):  67.3M
+Idle exit:                  untracked
+----
+
+Call graph:
+    642 Thread_71489   DispatchQueue_1: com.apple.main-thread  (serial)
+    + 642 start  (in dyld) + 6992  [0x105b104e4]
+    +   642 start_sim  (in dyld_sim) + 20  [0x105c530e4]
+    +     642 main  (in BrowserA) + 36  [0x104ca9260]  BrowserAApp.swift:0
+    +       642 static App.main()  (in SwiftUI) + 148  [0x1d2c5f094]
+    +         642 runApp<A>(_:)  (in SwiftUI) + 180  [0x1d2ecdd18]
+    +           642 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 164  [0x1d2ecdfa4]
+    +             642 UIApplicationMain  (in UIKitCore) + 120  [0x186b9f910]
+    +               642 -[UIApplication _run]  (in UIKitCore) + 776  [0x1864a54cc]
+    +                 642 GSEventRunModal  (in GraphicsServices) + 116  [0x1933599c0]
+    +                   642 _CFRunLoopRunSpecificWithOptions  (in CoreFoundation) + 496  [0x18041c904]
+    +                     642 __CFRunLoopRun  (in CoreFoundation) + 1128  [0x180421978]
+    +                       642 __CFRunLoopServiceMachPort  (in CoreFoundation) + 156  [0x1804227c0]
+    +                         642 mach_msg  (in libsystem_kernel.dylib) + 20  [0x10595cef0]
+    +                           642 mach_msg_overwrite  (in libsystem_kernel.dylib) + 484  [0x105964c44]
+    +                             642 mach_msg2_internal  (in libsystem_kernel.dylib) + 72  [0x10596de84]
+    +                               642 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x10595cb70]
+    642 Thread_72100
+    + 642 start_wqthread  (in libsystem_pthread.dylib) + 8  [0x105a85a28]
+    +   642 _pthread_wqthread  (in libsystem_pthread.dylib) + 364  [0x105a86c74]
+    +     642 __workq_kernreturn  (in libsystem_kernel.dylib) + 8  [0x10595e698]
+    642 Thread_72139: caulk.messenger.shared:17
+    + 642 thread_start  (in libsystem_pthread.dylib) + 8  [0x105a85a34]
+    +   642 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x105a8a63c]
+    +     642 caulk::thread_proxy<std::tuple<caulk::thread::attributes, void (caulk::concurrent::details::worker_thread::*)(), std::tuple<caulk::concurrent::details::worker_thread*>>>(void*)  (in caul
+    +       642 caulk::concurrent::details::worker_thread::run()  (in caulk) + 28  [0x1bbf29dfc]
+    +         642 caulk::semaphore::timed_wait(double)  (in caulk) + 220  [0x1bbf220f8]
+    +           642 semaphore_wait_trap  (in libsystem_kernel.dylib) + 8  [0x10595caec]
+    642 Thread_72140: caulk.messenger.shared:high
+    + 642 thread_start  (in libsystem_pthread.dylib) + 8  [0x105a85a34]
+    +   642 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x105a8a63c]
+    +     642 caulk::thread_proxy<std::tuple<caulk::thread::attributes, void (caulk::concurrent::details::worker_thread::*)(), std::tuple<caulk::concurrent::details::worker_thread*>>>(void*)  (in caul
+    +       642 caulk::concurrent::details::worker_thread::run()  (in caulk) + 28  [0x1bbf29dfc]
+    +         642 caulk::semaphore::timed_wait(double)  (in caulk) + 220  [0x1bbf220f8]
+    +           642 semaphore_wait_trap  (in libsystem_kernel.dylib) + 8  [0x10595caec]
+    642 Thread_72153   DispatchQueue_1594: com.apple.cfnetwork.ats.metrics  (serial)
+    + 642 start_wqthread  (in libsystem_pthread.dylib) + 8  [0x105a85a28]
+    +   642 _pthread_wqthread  (in libsystem_pthread.dylib) + 288  [0x105a86c28]
+    +     642 _dispatch_workloop_worker_thread  (in libdispatch.dylib) + 692  [0x18019a608]
+    +       642 _dispatch_root_queue_drain_deferred_wlh  (in libdispatch.dylib) + 288  [0x18019aec0]
+    +         642 _dispatch_lane_invoke  (in libdispatch.dylib) + 396  [0x1801901e8]
+    +           642 _dispatch_lane_serial_drain  (in libdispatch.dylib) + 984  [0x18018f724]
+    +             642 _dispatch_client_callout  (in libdispatch.dylib) + 12  [0x1801a0e98]
+    +               642 _dispatch_call_block_and_release  (in libdispatch.dylib) + 24  [0x1801866a0]
+    +                 642 invocation function for block in StrictSecurityPolicy::reportATSExceptionEvent(__CFString const*) const  (in CFNetwork) + 32  [0x184f0fc64]
+    +                   642 SecTrustReportNetworkingAnalytics  (in Security) + 428  [0x1821b28cc]
+    +                     642 securityd_send_sync_and_do  (in Security) + 80  [0x1820b7980]
+    +                       642 security_fw_send_message_with_reply_sync_inner  (in Security) + 88  [0x1820b6e60]
+    +                         642 xpc_connection_send_message_with_reply_sync  (in libxpc.dylib) + 252  [0x1800cf918]
+    +                           642 dispatch_mach_send_with_result_and_wait_for_reply  (in libdispatch.dylib) + 56  [0x1801a2adc]
+    +                             642 _dispatch_mach_send_and_wait_for_reply  (in libdispatch.dylib) + 564  [0x1801a2740]
+    +                               642 mach_msg  (in libsystem_kernel.dylib) + 20  [0x10595cef0]
+    +                                 642 mach_msg_overwrite  (in libsystem_kernel.dylib) + 484  [0x105964c44]
+    +                                   642 mach_msg2_internal  (in libsystem_kernel.dylib) + 72  [0x10596de84]
+    +                                     642 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x10595cb70]
+    642 Thread_72154: JavaScriptCore libpas scavenger
+    + 642 thread_start  (in libsystem_pthread.dylib) + 8  [0x105a85a34]
+    +   642 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x105a8a63c]
+    +     642 scavenger_thread_main  (in JavaScriptCore) + 1348  [0x19c38ba08]
+    +       642 _pthread_cond_wait  (in libsystem_pthread.dylib) + 972  [0x105a8ab00]
+    +         642 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x10596002c]
+    642 Thread_72160: com.apple.uikit.eventfetch-thread
+    + 642 thread_start  (in libsystem_pthread.dylib) + 8  [0x105a85a34]
+    +   642 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x105a8a63c]
+    +     642 __NSThread__start__  (in Foundation) + 716  [0x181154edc]
+    +       642 -[UIEventFetcher threadMain]  (in UIKitCore) + 404  [0x1861d7ad4]
+    +         642 -[NSRunLoop(NSRunLoop) runUntilDate:]  (in Foundation) + 60  [0x18112fc68]

@@ -1,0 +1,90 @@
+Analysis of sampling BrowserA (pid 30406) every 1 millisecond
+Process:         BrowserA [30406]
+Path:            /Users/USER/Library/Developer/CoreSimulator/Devices/8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F/data/Containers/Bundle/Application/4917A639-E0EC-4437-AD74-2884DE68AAFF/BrowserA.app/BrowserA
+Load Address:    0x102fec000
+Identifier:      BrowserA
+Version:         ???
+Code Type:       ARM64
+Platform:        iOS Simulator
+Parent Process:  launchd_sim [2087]
+Target Type:     live task
+
+Date/Time:       2026-12-29 08:40:57.931 +0000
+Launch Time:     2026-12-29 08:40:56.364 +0000
+OS Version:      macOS 26.7.3 (25G342)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+
+Physical footprint:         17.5M
+Physical footprint (peak):  17.5M
+Idle exit:                  untracked
+----
+
+Call graph:
+    437 Thread_85786: Main Thread   DispatchQueue_<multiple>
+      437 start  (in dyld) + 6904  [0x10404c48c]
+        437 dyld4::start(dyld4::KernelArgs*, void*, void*, unsigned long long)::$_1::operator()() const  (in dyld) + 320  [0x10404cb30]
+          437 dyld4::prepare(dyld4::APIs&, mach_o::UnsafeHeader const*)  (in dyld) + 340  [0x10404cca0]
+            437 dyld4::prepareSim(dyld4::RuntimeState&, char const*)  (in dyld) + 1300  [0x10404e840]
+              437 _dyld_sim_prepare  (in dyld_sim) + 856  [0x103e93058]
+                189 dyld4::prepare(dyld4::APIs&, mach_o::UnsafeHeader const*)  (in dyld_sim) + 2236  [0x103e93a50]
+                + 188 dyld4::RuntimeState::notifyDebuggerLoad(std::span<dyld4::Loader const*, 18446744073709551615ul> const&)  (in dyld_sim) + 408  [0x103e9d7b4]
+                + ! 188 dyld4::ExternallyViewableState::addImages(lsl::Allocator&, lsl::Allocator&, std::span<dyld4::ExternallyViewableState::ImageInfo, 18446744073709551615ul> const&)  (in dyld_sim) 
+                + !   188 dyld4::ExternallyViewableState::triggerNotifications(dyld_image_mode, unsigned int, dyld_image_info const*)  (in dyld_sim) + 532  [0x103e9fea0]
+                + !     188 dyld4::ExternallyViewableState::notifyMonitorOfImageListChangesSim(bool, unsigned int, mach_header const**, char const**)  (in dyld) + 792  [0x10406636c]
+                + !       183 invocation function for block in dyld4::ExternallyViewableState::notifyMonitorOfImageListChangesSim(bool, unsigned int, mach_header const**, char const**)  (in dyld) + 28
+                + !       : 183 dyld4::ExternallyViewableState::triggerNotifications(dyld_image_mode, unsigned int, dyld_image_info const*)  (in dyld) + 296  [0x104067524]
+                + !       :   183 dyld4::RemoteNotificationResponder::blockOnSynchronousEvent(unsigned int)  (in dyld) + 48  [0x1040adc90]
+                + !       :     183 dyld4::RemoteNotificationResponder::sendMessage(int, unsigned int, mach_msg_header_t*)  (in dyld) + 244  [0x1040ad904]
+                + !       :       183 mach_msg_overwrite  (in dyld) + 244  [0x1040c718c]
+                + !       :         183 mach_msg2_internal  (in dyld) + 76  [0x1040c6fe4]
+                + !       :           183 mach_msg2_trap  (in dyld) + 8  [0x10402d72c]
+                + !       4 invocation function for block in dyld4::ExternallyViewableState::notifyMonitorOfImageListChangesSim(bool, unsigned int, mach_header const**, char const**)  (in dyld) + 1148
+                + !       : 4 dyld4::Atlas::ProcessSnapshot::serialize()  (in dyld) + 56  [0x1040964a0]
+                + !       :   2 dyld4::Atlas::ProcessSnapshot::Serializer::serialize()  (in dyld) + 2068  [0x104096dac]
+                + !       :   | 1 dyld4::Atlas::ProcessSnapshot::Serializer::emitMappedFileInfo(unsigned long long, lsl::UUID const&, dyld4::FileRecord const&, lsl::Vector<std::byte>&)  (in dyld) + 17
+                + !       :   | + 1 <deduplicated_symbol>  (in dyld) + 84  [0x10407bd70]
+                + !       :   | 1 dyld4::Atlas::ProcessSnapshot::Serializer::emitMappedFileInfo(unsigned long long, lsl::UUID const&, dyld4::FileRecord const&, lsl::Vector<std::byte>&)  (in dyld) + 52
+                + !       :   |   1 dyld4::Atlas::ProcessSnapshot::Serializer::emitStringRef(char const*, lsl::Vector<std::byte>&)  (in dyld) + 116  [0x10409701c]
+                + !       :   |     1 <deduplicated_symbol>  (in dyld) + 52  [0x104097a3c]
+                + !       :   1 dyld4::Atlas::ProcessSnapshot::Serializer::serialize()  (in dyld) + 520  [0x1040967a0]
+                + !       :   | 1 lsl::OrderedSet<char const*, lsl::ConstCharStarCompare>::insert(char const* const&)  (in dyld) + 72  [0x104095db0]
+                + !       :   |   1 lsl::BTree<char const*, lsl::ConstCharStarCompare, false>::const_iterator::const_iterator(lsl::BTree<char const*, lsl::ConstCharStarCompare, false> const*, char con
+                + !       :   |     1 <deduplicated_symbol>  (in dyld) + 76  [0x104097a54]
+                + !       :   1 dyld4::Atlas::ProcessSnapshot::Serializer::serialize()  (in dyld) + 2240  [0x104096e58]
+                + !       :     1 <deduplicated_symbol>  (in dyld) + 20  [0x10407ca7c]
+                + !       1 invocation function for block in dyld4::ExternallyViewableState::notifyMonitorOfImageListChangesSim(bool, unsigned int, mach_header const**, char const**)  (in dyld) + 2060
+                + 1 dyld4::RuntimeState::notifyDebuggerLoad(std::span<dyld4::Loader const*, 18446744073709551615ul> const&)  (in dyld_sim) + 160  [0x103e9d6bc]
+                +   1 bzero  (in dyld_sim) + 28  [0x103ebf27c]
+                +     1 _platform_memset_pattern4  (in dyld_sim) + 56  [0x103ebf2f8]
+                89 dyld4::prepare(dyld4::APIs&, mach_o::UnsafeHeader const*)  (in dyld_sim) + 1232  [0x103e93664]
+                + 84 dyld4::JustInTimeLoader::applyFixups(Diagnostics&, dyld4::RuntimeState&, dyld4::DyldCacheDataConstLazyScopedWriter&, bool, lsl::Vector<std::pair<dyld4::Loader const*, char const*>
+                + ! 82 dyld4::Loader::applyFixupsCheckCachePatching(dyld4::RuntimeState&, dyld4::DyldCacheDataConstLazyScopedWriter&) const  (in dyld_sim) + 92  [0x103eab2c0]
+                + ! : 73 dyld4::Loader::applyCachePatchesTo(dyld4::RuntimeState&, dyld4::Loader const*, dyld4::DyldCacheDataConstLazyScopedWriter&) const  (in dyld_sim) + 96  [0x103eab33c]
+                + ! : | 72 dyld4::Loader::applyCachePatchesToOverride(dyld4::RuntimeState&, dyld4::Loader const*, unsigned short, dyld4::Loader::DylibPatch const*, dyld4::DyldCacheDataConstLazyScopedW
+                + ! : | + 72 DyldSharedCache::forEachPatchableExport(unsigned int, void (unsigned int, char const*, PatchKind) block_pointer) const  (in dyld_sim) + 328  [0x103eae8e8]
+                + ! : | +   71 PatchTableV2::forEachPatchableExport(unsigned int, void (unsigned int, char const*, PatchKind) block_pointer) const  (in dyld_sim) + 156  [0x103eac870]
+                + ! : | +   ! 70 invocation function for block in dyld4::Loader::applyCachePatchesToOverride(dyld4::RuntimeState&, dyld4::Loader const*, unsigned short, dyld4::Loader::DylibPatch const
+                + ! : | +   ! : 69 DyldSharedCache::forEachPatchableUseOfExportInImage(unsigned int, unsigned int, unsigned int, void (unsigned int, dyld3::MachOFile::PointerMetaData, unsigned long lo
+                + ! : | +   ! : | 56 PatchTableV4::forEachPatchableUseOfExportInImage(unsigned int, unsigned int, unsigned int, void (unsigned int, dyld3::MachOFile::PointerMetaData, unsigned long lon
+                + ! : | +   ! : | + 56 PatchTableV2::clientsExportsForImageAndClient(unsigned int, unsigned int) const  (in dyld_sim) + 108,96,...  [0x103ead1c8,0x103ead1bc,...]
+                + ! : | +   ! : | 8 PatchTableV4::forEachPatchableUseOfExportInImage(unsigned int, unsigned int, unsigned int, void (unsigned int, dyld3::MachOFile::PointerMetaData, unsigned long long
+                + ! : | +   ! : | + 8 invocation function for block in dyld4::Loader::applyCachePatchesToOverride(dyld4::RuntimeState&, dyld4::Loader const*, unsigned short, dyld4::Loader::DylibPatch 
+                + ! : | +   ! : | 5 PatchTableV4::forEachPatchableUseOfExportInImage(unsigned int, unsigned int, unsigned int, void (unsigned int, dyld3::MachOFile::PointerMetaData, unsigned long long
+                + ! : | +   ! : 1 DyldSharedCache::forEachPatchableUseOfExportInImage(unsigned int, unsigned int, unsigned int, void (unsigned int, dyld3::MachOFile::PointerMetaData, unsigned long lon
+                + ! : | +   ! 1 invocation function for block in dyld4::Loader::applyCachePatchesToOverride(dyld4::RuntimeState&, dyld4::Loader const*, unsigned short, dyld4::Loader::DylibPatch const*
+                + ! : | +   1 PatchTableV2::forEachPatchableExport(unsigned int, void (unsigned int, char const*, PatchKind) block_pointer) const  (in dyld_sim) + 132  [0x103eac858]
+                + ! : | 1 dyld4::Loader::applyCachePatchesToOverride(dyld4::RuntimeState&, dyld4::Loader const*, unsigned short, dyld4::Loader::DylibPatch const*, dyld4::DyldCacheDataConstLazyScopedWr
+                + ! : |   1 DyldSharedCache::shouldPatchClientOfImage(unsigned int, unsigned int) const  (in dyld_sim) + 76  [0x103eae950]
+                + ! : |     1 PatchTableV2::imageHasClient(unsigned int, unsigned int) const  (in dyld_sim) + 84  [0x103eac794]
+                + ! : 5 dyld4::Loader::applyCachePatchesTo(dyld4::RuntimeState&, dyld4::Loader const*, dyld4::DyldCacheDataConstLazyScopedWriter&) const  (in dyld_sim) + 44,16,...  [0x103eab308,0x103e
+                + ! : 4 dyld4::Loader::applyCachePatchesTo(dyld4::RuntimeState&, dyld4::Loader const*, dyld4::DyldCacheDataConstLazyScopedWriter&) const  (in dyld_sim) + 60  [0x103eab318]
+                + ! :   3 dyld4::Loader::overridesDylibInCache(dyld4::Loader::DylibPatch const*&, unsigned short&) const  (in dyld_sim) + 20  [0x103ea4af4]
+                + ! :   1 dyld4::JustInTimeLoader::overridesDylibInCache(dyld4::Loader::DylibPatch const*&, unsigned short&) const  (in dyld_sim) + 28  [0x103ea2140]
+                + ! 2 dyld4::Loader::applyFixupsCheckCachePatching(dyld4::RuntimeState&, dyld4::DyldCacheDataConstLazyScopedWriter&) const  (in dyld_sim) + 72  [0x103eab2ac]
+                + 5 dyld4::JustInTimeLoader::applyFixups(Diagnostics&, dyld4::RuntimeState&, dyld4::DyldCacheDataConstLazyScopedWriter&, bool, lsl::Vector<std::pair<dyld4::Loader const*, char const*>>
+                +   5 dyld4::Loader::forEachBindTarget(Diagnostics&, dyld4::RuntimeState&, void (unsigned int, unsigned int, dyld4::Loader::ResolvedSymbol const&) block_pointer, bool, void (dyld4::Loa
+                +     5 dyld3::MachOAnalyzer::withVMLayout(Diagnostics&, void (mach_o::Layout const&) block_pointer) const  (in dyld_sim) + 688  [0x103eaf7d8]
+                +       5 invocation function for block in dyld4::Loader::forEachBindTarget(Diagnostics&, dyld4::RuntimeState&, void (unsigned int, unsigned int, dyld4::Loader::ResolvedSymbol const&) 
+                +         5 mach_o::Fixups::forEachBindTarget_ChainedFixups(Diagnostics&, void (mach_o::Fixups::BindTargetInfo const&, bool&) block_pointer) const  (in dyld_sim) + 116  [0x103eb71b8]
+                +           5 dyld3::MachOFile::forEachChainedFixupTarget(Diagnostics&, dyld_chained_fixups_header const*, linkedit_data_command const*, void (int, char const*, unsigned long long, boo

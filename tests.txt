@@ -1,0 +1,23 @@
+Test Case '-[BrowserAUITests.UITests test0Warm]' started.
+Test Case '-[BrowserAUITests.UITests test0Warm]' passed (86.240 seconds).
+Test Case '-[BrowserAUITests.UITests test1Start]' started.
+Test Case '-[BrowserAUITests.UITests test1Start]' passed (165.195 seconds).
+Test Case '-[BrowserAUITests.UITests test2Tabs]' started.
+Test Case '-[BrowserAUITests.UITests test2Tabs]' passed (93.720 seconds).
+Test Case '-[BrowserAUITests.UITests test3Video]' started.
+/Users/runner/work/IPA/IPA/scripts/uitest/UITests.swift:30: error: -[BrowserAUITests.UITests test3Video] : failed - no button Player
+Test Case '-[BrowserAUITests.UITests test3Video]' failed (125.673 seconds).
+Test Case '-[BrowserAUITests.UITests test4Game]' started.
+Test Case '-[BrowserAUITests.UITests test4Game]' passed (65.752 seconds).
+Test Case '-[BrowserAUITests.UITests test5Download]' started.
+Test Case '-[BrowserAUITests.UITests test5Download]' passed (87.000 seconds).
+Test Case '-[BrowserAUITests.UITests test6Vault]' started.
+Test Case '-[BrowserAUITests.UITests test6Vault]' passed (130.392 seconds).
+Test Case '-[BrowserAUITests.UITests test7Nuke]' started.
+Test Case '-[BrowserAUITests.UITests test7Nuke]' passed (49.509 seconds).
+Test Case '-[BrowserAUITests.UITests test8Looks]' started.
+Test Case '-[BrowserAUITests.UITests test8Looks]' passed (83.559 seconds).
+Test Case '-[BrowserAUITests.UITests test9Addons]' started.
+Test Case '-[BrowserAUITests.UITests test9Addons]' passed (126.513 seconds).
+Test Case '-[BrowserAUITests.UITests testX]' started.
+Test Case '-[BrowserAUITests.UITests testX]' passed (114.274 seconds).

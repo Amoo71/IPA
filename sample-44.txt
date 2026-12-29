@@ -1,0 +1,90 @@
+Analysis of sampling BrowserA (pid 41063) every 1 millisecond
+Process:         BrowserA [41063]
+Path:            /Users/USER/Library/Developer/CoreSimulator/Devices/8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F/data/Containers/Bundle/Application/4917A639-E0EC-4437-AD74-2884DE68AAFF/BrowserA.app/BrowserA
+Load Address:    0x100900000
+Identifier:      app.browsera.ios
+Version:         1.0 (1)
+Code Type:       ARM64
+Platform:        iOS Simulator
+Parent Process:  launchd_sim [2087]
+Target Type:     live task
+
+Date/Time:       2026-12-29 08:45:23.912 +0000
+Launch Time:     2026-12-29 08:44:57.141 +0000
+OS Version:      macOS 26.7.3 (25G342)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+----
+
+Call graph:
+    452 Thread_112485   DispatchQueue_1: com.apple.main-thread  (serial)
+    + 452 start  (in dyld) + 6992  [0x101a744e4]
+    +   452 start_sim  (in dyld_sim) + 20  [0x1017a70e4]
+    +     452 main  (in BrowserA) + 36  [0x1009a9260]  BrowserAApp.swift:0
+    +       452 static App.main()  (in SwiftUI) + 148  [0x1d2c5f094]
+    +         452 runApp<A>(_:)  (in SwiftUI) + 180  [0x1d2ecdd18]
+    +           452 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 164  [0x1d2ecdfa4]
+    +             452 UIApplicationMain  (in UIKitCore) + 120  [0x186b9f910]
+    +               452 -[UIApplication _run]  (in UIKitCore) + 776  [0x1864a54cc]
+    +                 452 GSEventRunModal  (in GraphicsServices) + 116  [0x1933599c0]
+    +                   452 _CFRunLoopRunSpecificWithOptions  (in CoreFoundation) + 496  [0x18041c904]
+    +                     452 __CFRunLoopRun  (in CoreFoundation) + 1128  [0x180421978]
+    +                       452 __CFRunLoopServiceMachPort  (in CoreFoundation) + 156  [0x1804227c0]
+    +                         452 mach_msg  (in libsystem_kernel.dylib) + 20  [0x10165cef0]
+    +                           452 mach_msg_overwrite  (in libsystem_kernel.dylib) + 484  [0x101664c44]
+    +                             452 mach_msg2_internal  (in libsystem_kernel.dylib) + 72  [0x10166de84]
+    +                               452 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x10165cb70]
+    452 Thread_112650: caulk.messenger.shared:17
+    + 452 thread_start  (in libsystem_pthread.dylib) + 8  [0x1019ada34]
+    +   452 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1019b263c]
+    +     452 caulk::thread_proxy<std::tuple<caulk::thread::attributes, void (caulk::concurrent::details::worker_thread::*)(), std::tuple<caulk::concurrent::details::worker_thread*>>>(void*)  (in caul
+    +       452 caulk::concurrent::details::worker_thread::run()  (in caulk) + 28  [0x1bbf29dfc]
+    +         452 caulk::semaphore::timed_wait(double)  (in caulk) + 220  [0x1bbf220f8]
+    +           452 semaphore_wait_trap  (in libsystem_kernel.dylib) + 8  [0x10165caec]
+    452 Thread_112651: caulk.messenger.shared:high
+    + 452 thread_start  (in libsystem_pthread.dylib) + 8  [0x1019ada34]
+    +   452 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1019b263c]
+    +     452 caulk::thread_proxy<std::tuple<caulk::thread::attributes, void (caulk::concurrent::details::worker_thread::*)(), std::tuple<caulk::concurrent::details::worker_thread*>>>(void*)  (in caul
+    +       452 caulk::concurrent::details::worker_thread::run()  (in caulk) + 28  [0x1bbf29dfc]
+    +         452 caulk::semaphore::timed_wait(double)  (in caulk) + 220  [0x1bbf220f8]
+    +           452 semaphore_wait_trap  (in libsystem_kernel.dylib) + 8  [0x10165caec]
+    452 Thread_112657: JavaScriptCore libpas scavenger
+    + 452 thread_start  (in libsystem_pthread.dylib) + 8  [0x1019ada34]
+    +   452 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1019b263c]
+    +     452 scavenger_thread_main  (in JavaScriptCore) + 1348  [0x19c38ba08]
+    +       452 _pthread_cond_wait  (in libsystem_pthread.dylib) + 972  [0x1019b2b00]
+    +         452 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x10166002c]
+    452 Thread_112662: com.apple.uikit.eventfetch-thread
+    + 452 thread_start  (in libsystem_pthread.dylib) + 8  [0x1019ada34]
+    +   452 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1019b263c]
+    +     452 __NSThread__start__  (in Foundation) + 716  [0x181154edc]
+    +       452 -[UIEventFetcher threadMain]  (in UIKitCore) + 404  [0x1861d7ad4]
+    +         452 -[NSRunLoop(NSRunLoop) runUntilDate:]  (in Foundation) + 60  [0x18112fc68]
+    +           452 -[NSRunLoop(NSRunLoop) runMode:beforeDate:]  (in Foundation) + 208  [0x18112fa4c]
+    +             452 _CFRunLoopRunSpecificWithOptions  (in CoreFoundation) + 496  [0x18041c904]
+    +               452 __CFRunLoopRun  (in CoreFoundation) + 1128  [0x180421978]
+    +                 452 __CFRunLoopServiceMachPort  (in CoreFoundation) + 156  [0x1804227c0]
+    +                   452 mach_msg  (in libsystem_kernel.dylib) + 20  [0x10165cef0]
+    +                     452 mach_msg_overwrite  (in libsystem_kernel.dylib) + 484  [0x101664c44]
+    +                       452 mach_msg2_internal  (in libsystem_kernel.dylib) + 72  [0x10166de84]
+    +                         452 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x10165cb70]
+    452 Thread_112664
+    + 452 start_wqthread  (in libsystem_pthread.dylib) + 8  [0x1019ada28]
+    +   452 _pthread_wqthread  (in libsystem_pthread.dylib) + 364  [0x1019aec74]
+    +     452 __workq_kernreturn  (in libsystem_kernel.dylib) + 8  [0x10165e698]
+    452 Thread_112668
+    + 452 start_wqthread  (in libsystem_pthread.dylib) + 8  [0x1019ada28]
+    +   452 _pthread_wqthread  (in libsystem_pthread.dylib) + 364  [0x1019aec74]
+    +     452 __workq_kernreturn  (in libsystem_kernel.dylib) + 8  [0x10165e698]
+    452 Thread_112703
+    + 452 thread_start  (in libsystem_pthread.dylib) + 8  [0x1019ada34]
+    +   452 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1019b263c]
+    +     452 std::__thread_proxy[abi:nqe210106]<std::tuple<std::unique_ptr<std::__thread_struct>, libtorrent::session::start(libtorrent::flags::bitfield_flag<unsigned char, libtorrent::session_flags_
+    +       452 boost::asio::io_context::run()  (in BrowserA) + 36  [0x100c75840]
+    +         452 boost::asio::detail::scheduler::run(boost::system::error_code&)  (in BrowserA) + 188  [0x100bba4e8]
+    +           452 boost::asio::detail::scheduler::do_run_one(boost::asio::detail::conditionally_enabled_mutex::scoped_lock&, boost::asio::detail::scheduler_thread_info&, boost::system::error_code co
+    +             452 boost::asio::detail::kqueue_reactor::run(long, boost::asio::detail::op_queue<boost::asio::detail::scheduler_operation>&)  (in BrowserA) + 292  [0x100bb9418]
+    +               452 kevent  (in libsystem_kernel.dylib) + 8  [0x1016626a4]
+    452 Thread_112704
+    + 452 thread_start  (in libsystem_pthread.dylib) + 8  [0x1019ada34]
+    +   452 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1019b263c]

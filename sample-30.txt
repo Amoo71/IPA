@@ -1,0 +1,90 @@
+Analysis of sampling BrowserA (pid 22229) every 1 millisecond
+Process:         BrowserA [22229]
+Path:            /Users/USER/Library/Developer/CoreSimulator/Devices/8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F/data/Containers/Bundle/Application/4917A639-E0EC-4437-AD74-2884DE68AAFF/BrowserA.app/BrowserA
+Load Address:    0x100c28000
+Identifier:      app.browsera.ios
+Version:         1.0 (1)
+Code Type:       ARM64
+Platform:        iOS Simulator
+Parent Process:  launchd_sim [2087]
+Target Type:     live task
+
+Date/Time:       2026-12-29 08:38:10.980 +0000
+Launch Time:     2026-12-29 08:37:50.163 +0000
+OS Version:      macOS 26.7.3 (25G342)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+----
+
+Call graph:
+    381 Thread_65937   DispatchQueue_1: com.apple.main-thread  (serial)
+    + 381 start  (in dyld) + 6992  [0x101b144e4]
+    +   381 start_sim  (in dyld_sim) + 20  [0x101c570e4]
+    +     381 main  (in BrowserA) + 36  [0x100cd1260]  BrowserAApp.swift:0
+    +       381 static App.main()  (in SwiftUI) + 148  [0x1d2c5f094]
+    +         381 runApp<A>(_:)  (in SwiftUI) + 180  [0x1d2ecdd18]
+    +           381 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 164  [0x1d2ecdfa4]
+    +             381 UIApplicationMain  (in UIKitCore) + 120  [0x186b9f910]
+    +               381 -[UIApplication _run]  (in UIKitCore) + 776  [0x1864a54cc]
+    +                 381 GSEventRunModal  (in GraphicsServices) + 116  [0x1933599c0]
+    +                   381 _CFRunLoopRunSpecificWithOptions  (in CoreFoundation) + 496  [0x18041c904]
+    +                     372 __CFRunLoopRun  (in CoreFoundation) + 1128  [0x180421978]
+    +                     ! 372 __CFRunLoopServiceMachPort  (in CoreFoundation) + 156  [0x1804227c0]
+    +                     !   372 mach_msg  (in libsystem_kernel.dylib) + 20  [0x101984ef0]
+    +                     !     372 mach_msg_overwrite  (in libsystem_kernel.dylib) + 484  [0x10198cc44]
+    +                     !       372 mach_msg2_internal  (in libsystem_kernel.dylib) + 72  [0x101995e84]
+    +                     !         372 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x101984b70]
+    +                     4 __CFRunLoopRun  (in CoreFoundation) + 760  [0x180421808]
+    +                     ! 4 __CFRunLoopDoSources0  (in CoreFoundation) + 220  [0x180422634]
+    +                     !   4 __CFRunLoopDoSource0  (in CoreFoundation) + 168  [0x180422ea4]
+    +                     !     4 __CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE0_PERFORM_FUNCTION__  (in CoreFoundation) + 24  [0x180422f5c]
+    +                     !       4 UC::DriverCore::continueProcessing()  (in UpdateCycle) + 80  [0x2343d22c0]
+    +                     !         3 schedulerStepScheduledMainSectionContinue  (in UIKitCore) + 56  [0x1863b6064]
+    +                     !         : 3 _UIUpdateSequenceRunNext  (in UIKitCore) + 120  [0x18590339c]
+    +                     !         :   3 CA::Display::DisplayLink::dispatch_deferred_display_links(unsigned int)  (in QuartzCore) + 340  [0x18cdefee4]
+    +                     !         :     3 CA::Display::DisplayLink::dispatch_items(unsigned long long, unsigned long long, unsigned long long)  (in QuartzCore) + 804  [0x18cde87dc]
+    +                     !         :       3 CA::Display::DisplayLinkItem::dispatch_(CA::SignPost::Interval<(CA::SignPost::CAEventCode)835322056>&)  (in QuartzCore) + 56  [0x18cdecdf8]
+    +                     !         :         3 @objc ViewGraphDisplayLink.displayLinkTimer(_:)  (in SwiftUICore) + 56  [0x1d3a4bf20]
+    +                     !         :           3 ViewGraphDisplayLink.displayLinkTimer(_:)  (in SwiftUICore) + 288  [0x1d3a4ba34]
+    +                     !         :             3 ViewGraphHost.displayLinkTimer(timestamp:targetTimestamp:isAsyncThread:)  (in SwiftUICore) + 336  [0x1d3a49c34]
+    +                     !         :               3 ViewGraphRootValueUpdater.render(interval:updateDisplayList:targetTimestamp:)  (in SwiftUICore) + 460  [0x1d43be2c0]
+    +                     !         :                 2 closure #1 in ViewGraphRootValueUpdater.render(interval:updateDisplayList:targetTimestamp:)  (in SwiftUICore) + 752  [0x1d43bfbe8]
+    +                     !         :                 | 2 AGGraphGetWeakValue  (in AttributeGraph) + 368  [0x1c42eade4]
+    +                     !         :                 |   2 AG::Graph::value_ref(AG::AttributeID, unsigned int, AGSwiftMetadata const*, unsigned char&)  (in AttributeGraph) + 260  [0x1c42d2b48]
+    +                     !         :                 |     2 AG::Graph::update_attribute(AG::data::ptr<AG::Node>, unsigned int)  (in AttributeGraph) + 352  [0x1c42cbda8]
+    +                     !         :                 |       2 AG::Graph::UpdateStack::update()  (in AttributeGraph) + 488  [0x1c42cb6c0]
+    +                     !         :                 |         1 partial apply for implicit closure #1 in closure #1 in closure #1 in Attribute.init<A>(_:)  (in SwiftUICore) + 28  [0x1d3a882d4]
+    +                     !         :                 |         + 1 CanvasDisplayList.updateValue()  (in SwiftUICore) + 2016  [0x1d42f69d8]
+    +                     !         :                 |         +   1 -[RBDisplayList init]  (in RenderBox) + 0  [0x1c9446468]
+    +                     !         :                 |         1 specialized implicit closure #1 in closure #1 in closure #1 in Attribute.init<A>(_:)  (in SwiftUICore) + 64  [0x1d3e4baf8]
+    +                     !         :                 |           1 specialized RendererEffectDisplayList.value.getter  (in SwiftUICore) + 384  [0x1d3e20610]
+    +                     !         :                 |             1 AGGraphGetValue  (in AttributeGraph) + 164  [0x1c42eaa5c]
+    +                     !         :                 1 closure #1 in ViewGraphRootValueUpdater.render(interval:updateDisplayList:targetTimestamp:)  (in SwiftUICore) + 712  [0x1d43bfbc0]
+    +                     !         :                   1 ViewGraph.updateOutputs(at:)  (in SwiftUICore) + 156  [0x1d43c5ac0]
+    +                     !         :                     1 specialized GraphHost.runTransaction(_:do:id:)  (in SwiftUICore) + 324  [0x1d3f37cfc]
+    +                     !         :                       1 AG::Subgraph::update(unsigned int)  (in AttributeGraph) + 952  [0x1c42da590]
+    +                     !         :                         1 AG::Graph::UpdateStack::update()  (in AttributeGraph) + 488  [0x1c42cb6c0]
+    +                     !         :                           1 partial apply for implicit closure #1 in closure #1 in closure #1 in Attribute.init<A>(_:)  (in SwiftUICore) + 28  [0x1d3a882d4]
+    +                     !         :                             1 TimelineView<>.UpdateFilter.updateValue()  (in SwiftUI) + 4752  [0x1d34d6bb4]
+    +                     !         :                               1 StatefulRule.withObservation<A>(observationCenter:do:)  (in SwiftUICore) + 60  [0x1d3f54a14]
+    +                     !         :                                 1 Rule.withObservation<A>(observationCenter:do:)  (in SwiftUICore) + 592  [0x1d3f54c8c]
+    +                     !         :                                   1 <deduplicated_symbol>  (in SwiftUICore) + 72  [0x1d3a7a600]
+    +                     !         :                                     1 <deduplicated_symbol>  (in SwiftUICore) + 12  [0x1d3f57390]
+    +                     !         :                                       1 partial apply for closure #1 in ObservationCenter._withObservation<A>(do:)  (in SwiftUICore) + 24  [0x1d398a798]
+    +                     !         :                                         1 closure #1 in ObservationCenter._withObservation<A>(do:)  (in SwiftUICore) + 84  [0x1d3f557a0]
+    +                     !         :                                           1 partial apply for closure #1 in TimelineView<>.UpdateFilter.updateValue()  (in SwiftUI) + 24  [0x1d34d8b90]
+    +                     !         :                                             1 closure #1 in TimelineView<>.UpdateFilter.updateValue()  (in SwiftUI) + 148  [0x1d34d7170]
+    +                     !         :                                               1 Attribute.syncMainIfReferences<A>(do:)  (in SwiftUICore) + 336  [0x1d4093c44]
+    +                     !         :                                                 1 closure #1 in Attribute.syncMainIfReferences<A>(do:)  (in SwiftUICore) + 104  [0x1d4094b48]
+    +                     !         :                                                   1 partial apply for closure #1 in closure #1 in TimelineView<>.UpdateFilter.updateValue()  (in SwiftUI) + 68  [0
+    +                     !         :                                                     1 closure #1 in TimelineView<>.init(_:content:)  (in SwiftUI) + 264  [0x1d34d4cfc]
+    +                     !         :                                                       1 specialized closure #1 in TimelineView<>.init(_:content:)  (in BrowserA) + 164  [0x100c96b70]  /<compiler-
+    +                     !         :                                                         1 closure #1 in closure #1 in AuroraBackground.body.getter  (in BrowserA) + 220  [0x100c945b4]  Background
+    +                     !         :                                                           1 DYLD-STUB$$swift_allocObject  (in BrowserA) + 0  [0x10107f558]
+    +                     !         1 schedulerModeScheduledWaitingMainInputs  (in UIKitCore) + 160  [0x1863b5ee0]
+    +                     !           1 _UIUpdateInputSetReadyForModelTimeCombine  (in UIKitCore) + 288  [0x186478d34]
+    +                     !             1 inputDisplayLinksReadyForModelTimeCallback  (in UIKitCore) + 0  [0x1863b5840]
+    +                     4 __CFRunLoopRun  (in CoreFoundation) + 2100  [0x180421d44]
+    +                     ! 4 __CFRunLoopDoSource1  (in CoreFoundation) + 476  [0x180422c78]
+    +                     !   4 __CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE1_PERFORM_FUNCTION__  (in CoreFoundation) + 56  [0x180423628]
+    +                     !     4 __CFMachPortPerform  (in CoreFoundation) + 164  [0x1803e6c50]

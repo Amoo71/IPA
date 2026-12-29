@@ -1,0 +1,90 @@
+Analysis of sampling BrowserA (pid 30406) every 1 millisecond
+Process:         BrowserA [30406]
+Path:            /Users/USER/Library/Developer/CoreSimulator/Devices/8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F/data/Containers/Bundle/Application/4917A639-E0EC-4437-AD74-2884DE68AAFF/BrowserA.app/BrowserA
+Load Address:    0x102fec000
+Identifier:      app.browsera.ios
+Version:         1.0 (1)
+Code Type:       ARM64
+Platform:        iOS Simulator
+Parent Process:  launchd_sim [2087]
+Target Type:     live task
+
+Date/Time:       2026-12-29 08:41:46.109 +0000
+Launch Time:     2026-12-29 08:40:56.364 +0000
+OS Version:      macOS 26.7.3 (25G342)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+----
+
+Call graph:
+    106 Thread_85786   DispatchQueue_1: com.apple.main-thread  (serial)
+    + 106 start  (in dyld) + 6992  [0x10404c4e4]
+    +   106 start_sim  (in dyld_sim) + 20  [0x103e930e4]
+    +     106 main  (in BrowserA) + 36  [0x103095260]  BrowserAApp.swift:0
+    +       106 static App.main()  (in SwiftUI) + 148  [0x1d2c5f094]
+    +         106 runApp<A>(_:)  (in SwiftUI) + 180  [0x1d2ecdd18]
+    +           106 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 164  [0x1d2ecdfa4]
+    +             106 UIApplicationMain  (in UIKitCore) + 120  [0x186b9f910]
+    +               106 -[UIApplication _run]  (in UIKitCore) + 776  [0x1864a54cc]
+    +                 106 GSEventRunModal  (in GraphicsServices) + 116  [0x1933599c0]
+    +                   106 _CFRunLoopRunSpecificWithOptions  (in CoreFoundation) + 496  [0x18041c904]
+    +                     102 __CFRunLoopRun  (in CoreFoundation) + 1128  [0x180421978]
+    +                     ! 102 __CFRunLoopServiceMachPort  (in CoreFoundation) + 156  [0x1804227c0]
+    +                     !   102 mach_msg  (in libsystem_kernel.dylib) + 20  [0x103d48ef0]
+    +                     !     102 mach_msg_overwrite  (in libsystem_kernel.dylib) + 484  [0x103d50c44]
+    +                     !       102 mach_msg2_internal  (in libsystem_kernel.dylib) + 72  [0x103d59e84]
+    +                     !         102 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x103d48b70]
+    +                     3 __CFRunLoopRun  (in CoreFoundation) + 2100  [0x180421d44]
+    +                     ! 3 __CFRunLoopDoSource1  (in CoreFoundation) + 476  [0x180422c78]
+    +                     !   3 __CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE1_PERFORM_FUNCTION__  (in CoreFoundation) + 56  [0x180423628]
+    +                     !     3 __CFMachPortPerform  (in CoreFoundation) + 164  [0x1803e6c50]
+    +                     !       3 UC::DriverCore::continueProcessing()  (in UpdateCycle) + 80  [0x2343d22c0]
+    +                     !         3 schedulerStepScheduledMainSectionContinue  (in UIKitCore) + 56  [0x1863b6064]
+    +                     !           3 _UIUpdateSequenceRunNext  (in UIKitCore) + 120  [0x18590339c]
+    +                     !             3 __setupUpdateSequence_block_invoke_2  (in UIKitCore) + 372  [0x1863b5c0c]
+    +                     !               3 _UIApplicationFlushCATransaction  (in UIKitCore) + 48  [0x1864a3b50]
+    +                     !                 3 CA::Transaction::flush_as_runloop_observer(bool)  (in QuartzCore) + 68  [0x18cefa1a4]
+    +                     !                   3 CA::Transaction::commit()  (in QuartzCore) + 632  [0x18cef88f0]
+    +                     !                     2 CA::Context::commit_transaction(CA::Transaction*, double, double*)  (in QuartzCore) + 10984  [0x18cecd580]
+    +                     !                     : 2 CA::Layer::commit_if_needed(CA::Transaction*, void (CA::Layer*, unsigned int, unsigned int) block_pointer)  (in QuartzCore) + 244  [0x18cfb3050]
+    +                     !                     :   2 CA::Layer::commit_if_needed(CA::Transaction*, void (CA::Layer*, unsigned int, unsigned int) block_pointer)  (in QuartzCore) + 244  [0x18cfb3050]
+    +                     !                     :     2 CA::Layer::commit_if_needed(CA::Transaction*, void (CA::Layer*, unsigned int, unsigned int) block_pointer)  (in QuartzCore) + 244  [0x18cfb3050]
+    +                     !                     :       2 CA::Layer::commit_if_needed(CA::Transaction*, void (CA::Layer*, unsigned int, unsigned int) block_pointer)  (in QuartzCore) + 244  [0x18cfb305
+    +                     !                     :         2 CA::Layer::commit_if_needed(CA::Transaction*, void (CA::Layer*, unsigned int, unsigned int) block_pointer)  (in QuartzCore) + 244  [0x18cfb3
+    +                     !                     :           2 CA::Layer::commit_if_needed(CA::Transaction*, void (CA::Layer*, unsigned int, unsigned int) block_pointer)  (in QuartzCore) + 244  [0x18cf
+    +                     !                     :             2 CA::Layer::commit_if_needed(CA::Transaction*, void (CA::Layer*, unsigned int, unsigned int) block_pointer)  (in QuartzCore) + 244  [0x18
+    +                     !                     :               2 CA::Layer::commit_if_needed(CA::Transaction*, void (CA::Layer*, unsigned int, unsigned int) block_pointer)  (in QuartzCore) + 244  [0x
+    +                     !                     :                 2 CA::Layer::commit_if_needed(CA::Transaction*, void (CA::Layer*, unsigned int, unsigned int) block_pointer)  (in QuartzCore) + 244  [
+    +                     !                     :                   2 CA::Layer::commit_if_needed(CA::Transaction*, void (CA::Layer*, unsigned int, unsigned int) block_pointer)  (in QuartzCore) + 244 
+    +                     !                     :                     2 CA::Layer::commit_if_needed(CA::Transaction*, void (CA::Layer*, unsigned int, unsigned int) block_pointer)  (in QuartzCore) + 24
+    +                     !                     :                       2 CA::Layer::commit_if_needed(CA::Transaction*, void (CA::Layer*, unsigned int, unsigned int) block_pointer)  (in QuartzCore) + 
+    +                     !                     :                         2 CA::Layer::commit_if_needed(CA::Transaction*, void (CA::Layer*, unsigned int, unsigned int) block_pointer)  (in QuartzCore) 
+    +                     !                     :                           2 CA::Layer::commit_if_needed(CA::Transaction*, void (CA::Layer*, unsigned int, unsigned int) block_pointer)  (in QuartzCore
+    +                     !                     :                             2 CA::Layer::commit_if_needed(CA::Transaction*, void (CA::Layer*, unsigned int, unsigned int) block_pointer)  (in QuartzCo
+    +                     !                     :                               2 CA::Layer::commit_if_needed(CA::Transaction*, void (CA::Layer*, unsigned int, unsigned int) block_pointer)  (in Quartz
+    +                     !                     :                                 2 CA::Layer::commit_if_needed(CA::Transaction*, void (CA::Layer*, unsigned int, unsigned int) block_pointer)  (in Quar
+    +                     !                     :                                   2 CA::Layer::commit_if_needed(CA::Transaction*, void (CA::Layer*, unsigned int, unsigned int) block_pointer)  (in Qu
+    +                     !                     :                                     2 CA::Layer::commit_if_needed(CA::Transaction*, void (CA::Layer*, unsigned int, unsigned int) block_pointer)  (in 
+    +                     !                     :                                       2 CA::Layer::commit_if_needed(CA::Transaction*, void (CA::Layer*, unsigned int, unsigned int) block_pointer)  (i
+    +                     !                     :                                         2 CA::Layer::commit_if_needed(CA::Transaction*, void (CA::Layer*, unsigned int, unsigned int) block_pointer)  
+    +                     !                     :                                           2 CA::Layer::commit_if_needed(CA::Transaction*, void (CA::Layer*, unsigned int, unsigned int) block_pointer)
+    +                     !                     :                                             2 CA::Layer::commit_if_needed(CA::Transaction*, void (CA::Layer*, unsigned int, unsigned int) block_pointe
+    +                     !                     :                                               2 invocation function for block in CA::Context::commit_transaction(CA::Transaction*, double, double*)  (
+    +                     !                     :                                                 2 CA::Render::encode_set_object(CA::Render::Encoder*, unsigned long, unsigned int, CA::Render::Object*
+    +                     !                     :                                                   2 CA::Render::Layer::encode(CA::Render::Encoder*) const  (in QuartzCore) + 124  [0x18ce17c04]
+    +                     !                     :                                                     2 CA::Render::Surface::encode(CA::Render::Encoder*) const  (in QuartzCore) + 168  [0x18d017b0c]
+    +                     !                     :                                                       2 IOSurfaceClientCreateMachPortWithOptions  (in IOSurface) + 160  [0x192c511d0]
+    +                     !                     :                                                         2 _ioSurfaceSendMessageWithReplySync  (in IOSurface) + 96  [0x192c4f7f4]
+    +                     !                     :                                                           1 xpc_connection_send_message_with_reply_sync  (in libxpc.dylib) + 252  [0x1800cf918]
+    +                     !                     :                                                           | 1 dispatch_mach_send_with_result_and_wait_for_reply  (in libdispatch.dylib) + 56  [0x1801a
+    +                     !                     :                                                           |   1 _dispatch_mach_send_and_wait_for_reply  (in libdispatch.dylib) + 564  [0x1801a2740]
+    +                     !                     :                                                           |     1 mach_msg  (in libsystem_kernel.dylib) + 20  [0x103d48ef0]
+    +                     !                     :                                                           |       1 mach_msg_overwrite  (in libsystem_kernel.dylib) + 484  [0x103d50c44]
+    +                     !                     :                                                           |         1 mach_msg2_internal  (in libsystem_kernel.dylib) + 72  [0x103d59e84]
+    +                     !                     :                                                           |           1 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x103d48b70]
+    +                     !                     :                                                           1 xpc_connection_send_message_with_reply_sync  (in libxpc.dylib) + 472  [0x1800cf9f4]
+    +                     !                     :                                                             1 _xpc_connection_unpack_message  (in libxpc.dylib) + 316  [0x1800d0bc0]
+    +                     !                     :                                                               1 xpc_receive_mach_msg  (in libxpc.dylib) + 224  [0x1800c16e8]
+    +                     !                     :                                                                 1 _xpc_graph_unpack_impl  (in libxpc.dylib) + 312  [0x1800c1ad0]
+    +                     !                     :                                                                   1 _xpc_dictionary_create_from_received_message  (in libxpc.dylib) + 404  [0x1800d4d9
+    +                     !                     :                                                                     1 _xpc_dictionary_apply_wire_f  (in libxpc.dylib) + 136  [0x1800d7500]

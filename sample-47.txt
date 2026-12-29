@@ -1,0 +1,90 @@
+Analysis of sampling BrowserA (pid 45496) every 1 millisecond
+Process:         BrowserA [45496]
+Path:            /Users/USER/Library/Developer/CoreSimulator/Devices/8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F/data/Containers/Bundle/Application/4917A639-E0EC-4437-AD74-2884DE68AAFF/BrowserA.app/BrowserA
+Load Address:    0x102b78000
+Identifier:      app.browsera.ios
+Version:         1.0 (1)
+Code Type:       ARM64
+Platform:        iOS Simulator
+Parent Process:  launchd_sim [2087]
+Target Type:     live task
+
+Date/Time:       2026-12-29 08:46:53.936 +0000
+Launch Time:     2026-12-29 08:46:44.051 +0000
+OS Version:      macOS 26.7.3 (25G342)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+----
+
+Call graph:
+    485 Thread_123695   DispatchQueue_1: com.apple.main-thread  (serial)
+    + 484 start  (in dyld) + 6992  [0x103cc04e4]
+    + ! 484 start_sim  (in dyld_sim) + 20  [0x103a1f0e4]
+    + !   484 main  (in BrowserA) + 36  [0x102c21260]  BrowserAApp.swift:0
+    + !     484 static App.main()  (in SwiftUI) + 148  [0x1d2c5f094]
+    + !       484 runApp<A>(_:)  (in SwiftUI) + 180  [0x1d2ecdd18]
+    + !         484 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 164  [0x1d2ecdfa4]
+    + !           484 UIApplicationMain  (in UIKitCore) + 120  [0x186b9f910]
+    + !             484 -[UIApplication _run]  (in UIKitCore) + 776  [0x1864a54cc]
+    + !               484 GSEventRunModal  (in GraphicsServices) + 116  [0x1933599c0]
+    + !                 484 _CFRunLoopRunSpecificWithOptions  (in CoreFoundation) + 496  [0x18041c904]
+    + !                   484 __CFRunLoopRun  (in CoreFoundation) + 1128  [0x180421978]
+    + !                     484 __CFRunLoopServiceMachPort  (in CoreFoundation) + 156  [0x1804227c0]
+    + !                       484 mach_msg  (in libsystem_kernel.dylib) + 20  [0x1038d4ef0]
+    + !                         484 mach_msg_overwrite  (in libsystem_kernel.dylib) + 484  [0x1038dcc44]
+    + !                           484 mach_msg2_internal  (in libsystem_kernel.dylib) + 72  [0x1038e5e84]
+    + !                             484 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x1038d4b70]
+    + 1 completeTaskWithClosure(swift::AsyncContext*, swift::SwiftError*)  (in libswift_Concurrency.dylib) + 1  [0x2378c9555]
+    +   1 <deduplicated_symbol>  (in SwiftUI) + 1  [0x1d29403c5]
+    +     1 <deduplicated_symbol>  (in SwiftUI) + 1  [0x1d2ad9c09]
+    +       1 <deduplicated_symbol>  (in SwiftUI) + 1  [0x1d29403c5]
+    +         1 <deduplicated_symbol>  (in SwiftUI) + 1  [0x1d29403c5]
+    +           1 <deduplicated_symbol>  (in BrowserA) + 1  [0x102b8a6c9]
+    +             1 closure #12 in RootView.body.getter  (in BrowserA) + 112  [0x102ce4124]  RootView.swift:75
+    +               1 _dispatch_once_callout  (in libdispatch.dylib) + 28  [0x180188fa4]
+    +                 1 _dispatch_client_callout  (in libdispatch.dylib) + 12  [0x1801a0e98]
+    +                   1 one-time initialization function for shared  (in BrowserA) + 40  [0x102c2a8c0]  Cleaner.swift:10
+    +                     1 Cleaner.init()  (in BrowserA) + 100  [0x102c32550]  Cleaner.swift:54
+    +                       1 specialized Set.init(_nonEmptyArrayLiteral:)  (in BrowserA) + 64  [0x102c4f35c]  /<compiler-generated>:0
+    +                         1 __swift_instantiateConcreteTypeFromMangledNameV2  (in BrowserA) + 64  [0x102b84bd8]  /<compiler-generated>:0
+    +                           1 swift_getTypeByMangledNameInContextImpl(char const*, unsigned long, swift::TargetContextDescriptor<swift::InProcess> const*, void const* const*)  (in libswiftCore.dyl
+    +                             1 swift_getTypeByMangledName  (in libswiftCore.dylib) + 272  [0x1981b7090]
+    +                               1 swift_getTypeByMangledNameImpl(swift::MetadataRequest, __swift::__runtime::llvm::StringRef, void const* const*, std::function<void const* (unsigned int, unsigned 
+    +                                 1 swift_getTypeByMangledNode  (in libswiftCore.dylib) + 272  [0x1981b8ab0]
+    +                                   1 swift_getTypeByMangledNodeImpl(swift::MetadataRequest, swift::Demangle::__runtime::Demangler&, swift::Demangle::__runtime::Node*, void const* const*, std::fun
+    +                                     1 swift::Demangle::__runtime::TypeDecoder<(anonymous namespace)::DecodedMetadataBuilder>::decodeMangledType(swift::Demangle::__runtime::Node*, unsigned int, b
+    +                                       1 (anonymous namespace)::DecodedMetadataBuilder::createBoundGenericType(swift::TargetContextDescriptor<swift::InProcess> const*, __swift::__runtime::llvm::A
+    +                                         1 _gatherGenericParameters(swift::TargetContextDescriptor<swift::InProcess> const*, __swift::__runtime::llvm::ArrayRef<swift::MetadataPackOrValue>, swift:
+    +                                           1 swift::_checkGenericRequirements(__swift::__runtime::llvm::ArrayRef<swift::GenericParamDescriptor>, __swift::__runtime::llvm::ArrayRef<swift::TargetGe
+    +                                             1 swift::_conformsToProtocol(swift::OpaqueValue const*, swift::TargetMetadata<swift::InProcess> const*, swift::TargetProtocolDescriptorRef<swift::InPr
+    +                                               1 swift_conformsToProtocolWithExecutionContext  (in libswiftCore.dylib) + 68  [0x1981d1b30]
+    +                                                 1 swift_conformsToProtocolMaybeInstantiateSuperclasses(swift::TargetMetadata<swift::InProcess> const*, swift::TargetProtocolDescriptor<swift::InPr
+    +                                                   1 swift_conformsToProtocolMaybeInstantiateSuperclasses(swift::TargetMetadata<swift::InProcess> const*, swift::TargetProtocolDescriptor<swift::In
+    485 Thread_123717
+    + 485 start_wqthread  (in libsystem_pthread.dylib) + 8  [0x103c25a28]
+    +   485 _pthread_wqthread  (in libsystem_pthread.dylib) + 364  [0x103c26c74]
+    +     485 __workq_kernreturn  (in libsystem_kernel.dylib) + 8  [0x1038d6698]
+    485 Thread_123718: caulk.messenger.shared:17
+    + 485 thread_start  (in libsystem_pthread.dylib) + 8  [0x103c25a34]
+    +   485 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x103c2a63c]
+    +     485 caulk::thread_proxy<std::tuple<caulk::thread::attributes, void (caulk::concurrent::details::worker_thread::*)(), std::tuple<caulk::concurrent::details::worker_thread*>>>(void*)  (in caul
+    +       485 caulk::concurrent::details::worker_thread::run()  (in caulk) + 28  [0x1bbf29dfc]
+    +         485 caulk::semaphore::timed_wait(double)  (in caulk) + 220  [0x1bbf220f8]
+    +           485 semaphore_wait_trap  (in libsystem_kernel.dylib) + 8  [0x1038d4aec]
+    485 Thread_123719: caulk.messenger.shared:high
+    + 485 thread_start  (in libsystem_pthread.dylib) + 8  [0x103c25a34]
+    +   485 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x103c2a63c]
+    +     485 caulk::thread_proxy<std::tuple<caulk::thread::attributes, void (caulk::concurrent::details::worker_thread::*)(), std::tuple<caulk::concurrent::details::worker_thread*>>>(void*)  (in caul
+    +       485 caulk::concurrent::details::worker_thread::run()  (in caulk) + 28  [0x1bbf29dfc]
+    +         485 caulk::semaphore::timed_wait(double)  (in caulk) + 220  [0x1bbf220f8]
+    +           485 semaphore_wait_trap  (in libsystem_kernel.dylib) + 8  [0x1038d4aec]
+    485 Thread_123720
+    + 485 start_wqthread  (in libsystem_pthread.dylib) + 8  [0x103c25a28]
+    +   485 _pthread_wqthread  (in libsystem_pthread.dylib) + 364  [0x103c26c74]
+    +     485 __workq_kernreturn  (in libsystem_kernel.dylib) + 8  [0x1038d6698]
+    485 Thread_123721: JavaScriptCore libpas scavenger
+    + 485 thread_start  (in libsystem_pthread.dylib) + 8  [0x103c25a34]
+    +   485 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x103c2a63c]
+    +     485 scavenger_thread_main  (in JavaScriptCore) + 1348  [0x19c38ba08]
+    +       485 _pthread_cond_wait  (in libsystem_pthread.dylib) + 972  [0x103c2ab00]
+    +         485 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1038d802c]

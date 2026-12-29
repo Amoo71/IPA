@@ -1,0 +1,561 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-29 08:33:15.046 Df BrowserA[14623:b0f6] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:33:15.151 Df BrowserA[14623:b0f6] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:33:37.649 Df BrowserA[14702:b331] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:33:37.740 Df BrowserA[14702:b331] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:33:38.571 Df BrowserA[14702:b331] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:33:46.812 Df BrowserA[14702:b331] [app.browsera:test] BA: committed https://example.com/
+2026-12-29 08:33:47.166 Df BrowserA[14702:b331] [app.browsera:test] BA: message ba {
+    f = 3iibp00ux98;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:33:47.167 Df BrowserA[14702:b331] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:33:47.167 Df BrowserA[14702:b331] [app.browsera:test] BA: message baform {
+    code = 0;
+    fresh = 0;
+    k = form;
+    pw = 0;
+    user = 0;
+}
+2026-12-29 08:33:51.642 Df BrowserA[15146:b823] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:33:51.731 Df BrowserA[15146:b823] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:33:52.460 Df BrowserA[15146:b823] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:33:54.392 Df BrowserA[15146:b823] [app.browsera:test] BA: committed https://threejs.org/
+2026-12-29 08:33:55.535 Df BrowserA[15146:b823] [app.browsera:test] BA: message ba {
+    f = 2040rjurrzz;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:33:55.536 Df BrowserA[15146:b823] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:33:55.536 Df BrowserA[15146:b823] [app.browsera:test] BA: message ba {
+    f = 2040rjurrzz;
+    k = icon;
+    u = "https://threejs.org/files/favicon_white.ico";
+}
+2026-12-29 08:33:55.538 Df BrowserA[15146:b823] [app.browsera:test] BA: message baform {
+    code = 0;
+    fresh = 0;
+    k = form;
+    pw = 0;
+    user = 0;
+}
+2026-12-29 08:33:55.728 Df BrowserA[15146:b823] [app.browsera:test] BA: message ba {
+    f = 2040rjurrzz;
+    k = icon;
+    u = "https://threejs.org/files/favicon_white.ico";
+}
+2026-12-29 08:34:38.032 Df BrowserA[16551:c6df] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:34:38.154 Df BrowserA[16551:c6df] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:35:23.114 Df BrowserA[16551:c6df] [app.browsera:test] BA: committed http://127.0.0.1:8932/light
+2026-12-29 08:35:24.520 Df BrowserA[16551:c6df] [app.browsera:test] BA: message ba {
+    f = 8onwr7oagxo;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:35:24.520 Df BrowserA[16551:c6df] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:35:25.359 Df BrowserA[16551:c6df] [app.browsera:test] BA: extras video false pill true mini nil collapsed true fill false → false
+2026-12-29 08:35:29.352 Df BrowserA[16551:c6df] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:37:09.451 Df BrowserA[20798:f2dc] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:37:09.567 Df BrowserA[20798:f2dc] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:37:21.134 Df BrowserA[20843:f3f2] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:37:21.224 Df BrowserA[20843:f3f2] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:37:22.369 Df BrowserA[20843:f3f2] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:37:25.390 Df BrowserA[20843:f3f2] [app.browsera:test] BA: committed http://127.0.0.1:8932/light
+2026-12-29 08:37:25.784 Df BrowserA[20843:f3f2] [app.browsera:test] BA: message ba {
+    f = bmq002p99t;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:37:25.784 Df BrowserA[20843:f3f2] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:37:29.249 Df BrowserA[20843:f3f2] [app.browsera:test] BA: extras video false pill true mini nil collapsed true fill false → false
+2026-12-29 08:37:33.217 Df BrowserA[20843:f3f2] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:37:42.634 Df BrowserA[21611:fbd3] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:37:42.723 Df BrowserA[21611:fbd3] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:37:43.657 Df BrowserA[21611:fbd3] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:37:53.014 Df BrowserA[22229:10191] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:37:53.088 Df BrowserA[22229:10191] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:37:53.945 Df BrowserA[22229:10191] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:38:24.781 Df BrowserA[23487:10e0e] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:38:24.865 Df BrowserA[23487:10e0e] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:38:41.040 Df BrowserA[24225:11552] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:38:41.102 Df BrowserA[24225:11552] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:38:50.493 Df BrowserA[24367:11741] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:38:50.576 Df BrowserA[24367:11741] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:38:51.392 Df BrowserA[24367:11741] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:38:53.318 Df BrowserA[24367:11741] [app.browsera:test] BA: committed http://127.0.0.1:8932/video
+2026-12-29 08:38:53.712 Df BrowserA[24367:11741] [app.browsera:test] BA: message ba {
+    f = c0l7trto8xs;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:38:53.712 Df BrowserA[24367:11741] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:40:50.194 Df BrowserA[30359:14df5] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:40:50.313 Df BrowserA[30359:14df5] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:41:00.141 Df BrowserA[30406:14f1a] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:41:00.221 Df BrowserA[30406:14f1a] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:41:01.021 Df BrowserA[30406:14f1a] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:41:03.476 Df BrowserA[30406:14f1a] [app.browsera:test] BA: committed http://127.0.0.1:8932/game
+2026-12-29 08:41:13.889 Df BrowserA[30406:14f1a] [app.browsera:test] BA: message ba {
+    f = d3bmd9wptes;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:41:13.890 Df BrowserA[30406:14f1a] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:41:13.890 Df BrowserA[30406:14f1a] [app.browsera:test] BA: message ba {
+    f = d3bmd9wptes;
+    gl = "webgl|170";
+    k = game;
+}
+2026-12-29 08:41:13.893 Df BrowserA[30406:14f1a] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:41:18.949 Df BrowserA[30406:14f1a] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:41:19.451 Df BrowserA[30406:14f1a] [app.browsera:test] BA: message ba {
+    f = d3bmd9wptes;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:41:19.451 Df BrowserA[30406:14f1a] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:41:19.452 Df BrowserA[30406:14f1a] [app.browsera:test] BA: message ba {
+    f = d3bmd9wptes;
+    gl = "";
+    k = game;
+}
+2026-12-29 08:41:19.465 Df BrowserA[30406:14f1a] [app.browsera:test] BA: committed http://127.0.0.1:8932/game
+2026-12-29 08:41:19.587 Df BrowserA[30406:14f1a] [app.browsera:test] BA: message ba {
+    f = dbdpo3u54sb;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:41:19.587 Df BrowserA[30406:14f1a] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:41:19.588 Df BrowserA[30406:14f1a] [app.browsera:test] BA: message ba {
+    f = dbdpo3u54sb;
+    gl = "webgl|170";
+    k = game;
+}
+2026-12-29 08:41:56.176 Df BrowserA[33048:16829] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:41:56.248 Df BrowserA[33048:16829] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:42:02.816 Df BrowserA[33182:16a49] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:42:02.874 Df BrowserA[33182:16a49] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:42:03.508 Df BrowserA[33182:16a49] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:42:05.504 Df BrowserA[33182:16a49] [app.browsera:test] BA: committed http://127.0.0.1:8932/file
+2026-12-29 08:42:05.650 Df BrowserA[33182:16a49] [app.browsera:test] BA: message ba {
+    f = jey88l0opf;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:42:05.650 Df BrowserA[33182:16a49] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:43:19.008 Df BrowserA[36722:18cef] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:43:19.105 Df BrowserA[36722:18cef] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:43:26.321 Df BrowserA[36783:18e08] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:43:26.379 Df BrowserA[36783:18e08] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:43:26.965 Df BrowserA[36783:18e08] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:43:29.183 Df BrowserA[36783:18e08] [app.browsera:test] BA: committed https://webauthn.io/
+2026-12-29 08:43:30.249 Df BrowserA[36783:18e08] [app.browsera:test] BA: message ba {
+    f = d61mn3pd8sr;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:43:30.249 Df BrowserA[36783:18e08] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:43:30.249 Df BrowserA[36783:18e08] [app.browsera:test] BA: message ba {
+    f = d61mn3pd8sr;
+    k = icon;
+    u = "https://webauthn.io/static/images/favicon.png";
+}
+2026-12-29 08:43:30.281 Df BrowserA[36783:18e08] [app.browsera:test] BA: message baform {
+    code = 0;
+    fresh = 0;
+    k = form;
+    pw = 0;
+    user = 1;
+}
+2026-12-29 08:43:30.613 Df BrowserA[36783:18e08] [app.browsera:test] BA: message baform {
+    code = 0;
+    fresh = 0;
+    k = focus;
+}
+2026-12-29 08:43:30.614 Df BrowserA[36783:18e08] [app.browsera:test] BA: message ba {
+    f = d61mn3pd8sr;
+    k = icon;
+    u = "https://webauthn.io/static/images/favicon.png";
+}
+2026-12-29 08:43:30.614 Df BrowserA[36783:18e08] [app.browsera:test] BA: passkey get → NotAllowedError
+2026-12-29 08:44:08.266 Df BrowserA[36783:18e08] [app.browsera:test] BA: passkey cancel → ok
+2026-12-29 08:44:13.840 Df BrowserA[36783:18e08] [app.browsera:test] BA: passkey create → ok
+2026-12-29 08:44:21.631 Df BrowserA[36783:18e08] [app.browsera:test] BA: passkey cancel → ok
+2026-12-29 08:44:25.352 Df BrowserA[36783:18e08] [app.browsera:test] BA: passkey get → ok
+2026-12-29 08:44:27.828 Df BrowserA[36783:18e08] [app.browsera:test] BA: message ba {
+    f = d61mn3pd8sr;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:44:27.828 Df BrowserA[36783:18e08] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:44:27.910 Df BrowserA[36783:18e08] [app.browsera:test] BA: committed https://webauthn.io/profile
+2026-12-29 08:44:28.049 Df BrowserA[36783:18e08] [app.browsera:test] BA: message ba {
+    f = aahba2hlyrm;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:44:28.049 Df BrowserA[36783:18e08] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:44:28.050 Df BrowserA[36783:18e08] [app.browsera:test] BA: message ba {
+    f = aahba2hlyrm;
+    k = icon;
+    u = "https://webauthn.io/static/images/favicon.png";
+}
+2026-12-29 08:44:28.054 Df BrowserA[36783:18e08] [app.browsera:test] BA: message baform {
+    code = 0;
+    fresh = 0;
+    k = form;
+    pw = 0;
+    user = 0;
+}
+2026-12-29 08:44:28.250 Df BrowserA[36783:18e08] [app.browsera:test] BA: message ba {
+    f = aahba2hlyrm;
+    k = icon;
+    u = "https://webauthn.io/static/images/favicon.png";
+}
+2026-12-29 08:44:35.636 Df BrowserA[39813:1ab60] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:44:35.725 Df BrowserA[39813:1ab60] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:44:37.254 Df BrowserA[39813:1ab60] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:44:39.441 Df BrowserA[39813:1ab60] [app.browsera:test] BA: committed https://the-internet.herokuapp.com/login
+2026-12-29 08:44:40.344 Df BrowserA[39813:1ab60] [app.browsera:test] BA: message ba {
+    f = g635zou4nl6;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:44:40.345 Df BrowserA[39813:1ab60] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:44:40.356 Df BrowserA[39813:1ab60] [app.browsera:test] BA: message baform {
+    code = 0;
+    fresh = 0;
+    k = form;
+    pw = 1;
+    user = 1;
+}
+2026-12-29 08:44:48.168 Df BrowserA[39813:1ab60] [app.browsera:test] BA: message baform {
+    code = 0;
+    fresh = 0;
+    k = focus;
+}
+2026-12-29 08:44:50.372 Df BrowserA[39813:1ab60] [app.browsera:test] BA: message baform {
+    code = 0;
+    fresh = 0;
+    k = focus;
+}
+2026-12-29 08:44:51.568 Df BrowserA[39813:1ab60] [app.browsera:test] BA: message baform {
+    fresh = 0;
+    k = login;
+    p = "SuperSecretPassword!";
+    u = tomsmith;
+}
+2026-12-29 08:44:51.713 Df BrowserA[39813:1ab60] [app.browsera:test] BA: message ba {
+    f = g635zou4nl6;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:44:51.714 Df BrowserA[39813:1ab60] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:44:52.113 Df BrowserA[39813:1ab60] [app.browsera:test] BA: committed https://the-internet.herokuapp.com/secure
+2026-12-29 08:44:52.133 Df BrowserA[39813:1ab60] [app.browsera:test] BA: message ba {
+    f = pbrmrfwdbv;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:44:52.133 Df BrowserA[39813:1ab60] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:44:52.133 Df BrowserA[39813:1ab60] [app.browsera:test] BA: message baform {
+    code = 0;
+    fresh = 0;
+    k = form;
+    pw = 0;
+    user = 0;
+}
+2026-12-29 08:44:59.292 Df BrowserA[41063:1b765] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:44:59.352 Df BrowserA[41063:1b765] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:45:01.162 Df BrowserA[41063:1b765] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:45:04.252 Df BrowserA[41063:1b765] [app.browsera:test] BA: committed https://the-internet.herokuapp.com/login
+2026-12-29 08:45:04.260 Df BrowserA[41063:1b765] [app.browsera:test] BA: message ba {
+    f = buobzqlmqgb;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:45:04.260 Df BrowserA[41063:1b765] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:45:04.260 Df BrowserA[41063:1b765] [app.browsera:test] BA: message baform {
+    code = 0;
+    fresh = 0;
+    k = form;
+    pw = 1;
+    user = 1;
+}
+2026-12-29 08:45:04.439 Df BrowserA[41063:1b765] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill true → false
+2026-12-29 08:45:27.924 Df BrowserA[42482:1c4a4] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:45:27.990 Df BrowserA[42482:1c4a4] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:45:36.524 Df BrowserA[42689:1c6e4] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:45:36.603 Df BrowserA[42689:1c6e4] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:45:37.359 Df BrowserA[42689:1c6e4] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:45:38.895 Df BrowserA[42689:1c6e4] [app.browsera:test] BA: committed https://example.com/
+2026-12-29 08:45:39.074 Df BrowserA[42689:1c6e4] [app.browsera:test] BA: message ba {
+    f = puzu40odma;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:45:39.074 Df BrowserA[42689:1c6e4] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:45:39.075 Df BrowserA[42689:1c6e4] [app.browsera:test] BA: message baform {
+    code = 0;
+    fresh = 0;
+    k = form;
+    pw = 0;
+    user = 0;
+}
+2026-12-29 08:46:06.095 Df BrowserA[42689:1c6e4] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:46:07.882 Df BrowserA[42689:1c6e4] [app.browsera:test] BA: message ba {
+    f = uakevytxt7;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:46:07.883 Df BrowserA[42689:1c6e4] [app.browsera:test] BA: message baform {
+    code = 0;
+    fresh = 0;
+    k = form;
+    pw = 0;
+    user = 0;
+}
+2026-12-29 08:46:18.024 Df BrowserA[44728:1da7f] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:46:27.872 Df BrowserA[45027:1ddd2] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:46:28.645 Df BrowserA[45027:1ddd2] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:46:33.186 Df BrowserA[45027:1ddd2] [app.browsera:test] BA: committed https://example.com/
+2026-12-29 08:46:34.303 Df BrowserA[45027:1ddd2] [app.browsera:test] BA: message ba {
+    f = ax4aqgpu67;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:46:34.304 Df BrowserA[45027:1ddd2] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:46:34.459 Df BrowserA[45027:1ddd2] [app.browsera:test] BA: message baform {
+    code = 0;
+    fresh = 0;
+    k = form;
+    pw = 0;
+    user = 0;
+}
+2026-12-29 08:46:39.601 Df BrowserA[45302:1e12d] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:46:45.788 Df BrowserA[45496:1e32f] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:46:46.371 Df BrowserA[45496:1e32f] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:46:48.474 Df BrowserA[45496:1e32f] [app.browsera:test] BA: committed https://www.whatismybrowser.com/
+2026-12-29 08:46:48.819 Df BrowserA[45496:1e32f] [app.browsera:test] BA: message ba {
+    f = 08s4nx98ztnn;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:46:48.820 Df BrowserA[45496:1e32f] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:46:48.820 Df BrowserA[45496:1e32f] [app.browsera:test] BA: message ba {
+    f = 08s4nx98ztnn;
+    k = icon;
+    u = "https://cdn.whatismybrowser.com/prod-website/static/main/images/logo/wimb-192.png";
+}
+2026-12-29 08:46:48.865 Df BrowserA[45496:1e32f] [app.browsera:test] BA: message baform {
+    code = 0;
+    fresh = 0;
+    k = form;
+    pw = 0;
+    user = 1;
+}
+2026-12-29 08:46:49.225 Df BrowserA[45496:1e32f] [app.browsera:test] BA: message ba {
+    f = 08s4nx98ztnn;
+    k = icon;
+    u = "https://cdn.whatismybrowser.com/prod-website/static/main/images/logo/wimb-192.png";
+}
+2026-12-29 08:47:01.451 Df BrowserA[46485:1ec98] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:47:01.532 Df BrowserA[46485:1ec98] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:47:10.107 Df BrowserA[46576:1ee20] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:47:10.192 Df BrowserA[46576:1ee20] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:47:11.036 Df BrowserA[46576:1ee20] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:47:13.285 Df BrowserA[46576:1ee20] [app.browsera:test] BA: committed https://m.youtube.com/
+2026-12-29 08:47:14.191 Df BrowserA[46576:1ee20] [app.browsera:test] BA: message ba {
+    f = 4o2y6000e98;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:47:14.192 Df BrowserA[46576:1ee20] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:47:14.192 Df BrowserA[46576:1ee20] [app.browsera:test] BA: message ba {
+    f = 4o2y6000e98;
+    k = icon;
+    u = "https://m.youtube.com/static/apple-touch-icon-180x180-precomposed.png";
+}
+2026-12-29 08:47:14.193 Df BrowserA[46576:1ee20] [app.browsera:test] BA: message baform {
+    code = 0;
+    fresh = 0;
+    k = form;
+    pw = 0;
+    user = 0;
+}
+2026-12-29 08:47:14.634 Df BrowserA[46576:1ee20] [app.browsera:test] BA: message ba {
+    f = c7lj2jlta7;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:47:14.635 Df BrowserA[46576:1ee20] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:47:14.635 Df BrowserA[46576:1ee20] [app.browsera:test] BA: message baform {
+    code = 0;
+    fresh = 0;
+    k = form;
+    pw = 0;
+    user = 0;
+}
+2026-12-29 08:47:14.797 Df BrowserA[46576:1ee20] [app.browsera:test] BA: message ba {
+    f = 4o2y6000e98;
+    k = icon;
+    u = "https://m.youtube.com/static/apple-touch-icon-180x180-precomposed.png";
+}
+2026-12-29 08:47:14.841 Df BrowserA[46576:1ee20] [app.browsera:test] BA: message ba {
+    f = vnbmd55bti;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:47:14.841 Df BrowserA[46576:1ee20] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:47:16.192 Df BrowserA[46576:1ee20] [app.browsera:test] BA: message ba {
+    f = vnbmd55bti;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:47:16.193 Df BrowserA[46576:1ee20] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:47:27.059 Df BrowserA[47223:1f4db] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:47:27.155 Df BrowserA[47223:1f4db] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:47:28.023 Df BrowserA[47223:1f4db] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:47:30.518 Df BrowserA[47223:1f4db] [app.browsera:test] BA: committed https://www.google.com/search?q=three.js
+2026-12-29 08:47:30.783 Df BrowserA[47223:1f4db] [app.browsera:test] BA: message ba {
+    f = ay4c9zf0zqj;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:47:30.783 Df BrowserA[47223:1f4db] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:47:30.864 Df BrowserA[47223:1f4db] [app.browsera:test] BA: message ba {
+    f = ay4c9zf0zqj;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:47:30.864 Df BrowserA[47223:1f4db] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:47:30.891 Df BrowserA[47223:1f4db] [app.browsera:test] BA: message ba {
+    f = p8myfqwob8p;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:47:30.891 Df BrowserA[47223:1f4db] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:47:30.892 Df BrowserA[47223:1f4db] [app.browsera:test] BA: message baform {
+    code = 0;
+    fresh = 0;
+    k = form;
+    pw = 0;
+    user = 0;
+}
+2026-12-29 08:47:31.049 Df BrowserA[47223:1f4db] [app.browsera:test] BA: message ba {
+    f = p8myfqwob8p;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:47:31.050 Df BrowserA[47223:1f4db] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:47:31.055 Df BrowserA[47223:1f4db] [app.browsera:test] BA: committed https://www.google.com/search?q=three.js&sei=onMza57QLeCuqtsPj6XVuQE
+2026-12-29 08:47:32.587 Df BrowserA[47223:1f4db] [app.browsera:test] BA: message ba {
+    f = dfg8r7ifmcf;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:47:32.588 Df BrowserA[47223:1f4db] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:47:32.588 Df BrowserA[47223:1f4db] [app.browsera:test] BA: message ba {
+    f = dfg8r7ifmcf;
+    k = icon;
+    u = "https://www.google.com/images/branding/product_ios/3x/googleg_60dp.png";
+}
+2026-12-29 08:47:32.626 Df BrowserA[47223:1f4db] [app.browsera:test] BA: message baform {
+    code = 0;
+    fresh = 0;
+    k = form;
+    pw = 0;
+    user = 0;
+}
+2026-12-29 08:47:35.018 Df BrowserA[47223:1f4db] [app.browsera:test] BA: message ba {
+    f = qh2kbtqz4g;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:47:35.018 Df BrowserA[47223:1f4db] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:47:35.019 Df BrowserA[47223:1f4db] [app.browsera:test] BA: message baform {
+    code = 0;
+    fresh = 0;
+    k = form;
+    pw = 0;
+    user = 0;
+}
+2026-12-29 08:47:37.353 Df BrowserA[47223:1f4db] [app.browsera:test] BA: message ba {
+    f = s1kockdo96;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:47:37.353 Df BrowserA[47223:1f4db] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:47:37.353 Df BrowserA[47223:1f4db] [app.browsera:test] BA: message baform {
+    code = 0;
+    fresh = 0;
+    k = form;
+    pw = 0;
+    user = 0;
+}
+2026-12-29 08:47:43.678 Df BrowserA[47566:1f949] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:47:43.779 Df BrowserA[47566:1f949] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:47:45.532 Df BrowserA[47566:1f949] [app.browsera:test] BA: addon Test extension
+2026-12-29 08:47:45.866 Df BrowserA[47566:1f949] [app.browsera:test] BA: addon Test style
+2026-12-29 08:47:46.031 Df BrowserA[47566:1f949] [app.browsera:test] BA: addon Yes
+2026-12-29 08:47:46.100 Df BrowserA[47566:1f949] [app.browsera:test] BA: addon No
+2026-12-29 08:47:48.768 Df BrowserA[47566:1f949] [app.browsera:test] BA: extension background loaded
+2026-12-29 08:47:49.128 Df BrowserA[47566:1f949] [app.browsera:test] BA: addon Test extension running true
+2026-12-29 08:47:49.128 Df BrowserA[47566:1f949] [app.browsera:test] BA: addon Test style running false
+2026-12-29 08:47:49.128 Df BrowserA[47566:1f949] [app.browsera:test] BA: addon Yes running false
+2026-12-29 08:47:49.128 Df BrowserA[47566:1f949] [app.browsera:test] BA: addon No running false
+2026-12-29 08:47:55.064 Df BrowserA[47566:1f949] [app.browsera:test] BA: extension errors ["Missing or empty `description` manifest entry. [\134"NSLocalizedDescription\134": Missing or empty `description` manifest entry.]"] has background true
+2026-12-29 08:48:05.011 Df BrowserA[48145:1ff65] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:48:05.080 Df BrowserA[48145:1ff65] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:48:06.457 Df BrowserA[48145:1ff65] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:48:08.761 Df BrowserA[48145:1ff65] [app.browsera:test] BA: committed http://127.0.0.1:8932/light
+2026-12-29 08:48:08.903 Df BrowserA[48145:1ff65] [app.browsera:test] BA: extension background loaded
+2026-12-29 08:48:08.954 Df BrowserA[48145:1ff65] [app.browsera:test] BA: message ba {
+    f = gldt0hc0x44;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:48:08.954 Df BrowserA[48145:1ff65] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:48:16.139 Df BrowserA[48145:1ff65] [app.browsera:test] BA: extension errors ["Missing or empty `description` manifest entry. [\134"NSLocalizedDescription\134": Missing or empty `description` manifest entry.]"] has background true
+2026-12-29 08:48:31.961 Df BrowserA[48145:1ff65] [app.browsera:test] BA: extension pressed
+2026-12-29 08:48:32.186 Df BrowserA[48145:1ff65] [app.browsera:test] BA: extension popup true on PresentationHostingController<AnyView>
+2026-12-29 08:48:43.657 Df BrowserA[49783:20f82] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:48:43.780 Df BrowserA[49783:20f82] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:48:48.856 Df BrowserA[49783:20f82] [app.browsera:test] BA: extension background loaded
+2026-12-29 08:48:54.478 Df BrowserA[50002:21210] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:48:54.585 Df BrowserA[50002:21210] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:48:55.784 Df BrowserA[50002:21210] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:48:57.142 Df BrowserA[50002:21210] [app.browsera:test] BA: committed http://127.0.0.1:8932/light
+2026-12-29 08:48:57.656 Df BrowserA[50002:21210] [app.browsera:test] BA: message ba {
+    f = mnjatdzd8dp;
+    has = 0;
+    k = v;
+}
+2026-12-29 08:48:57.657 Df BrowserA[50002:21210] [app.browsera:test] BA: video frames 0 has false best false had false current true
+2026-12-29 08:48:58.059 Df BrowserA[50002:21210] [app.browsera:test] BA: extension background loaded
+2026-12-29 08:49:05.407 Df BrowserA[50002:21210] [app.browsera:test] BA: extension errors ["Missing or empty `description` manifest entry. [\134"NSLocalizedDescription\134": Missing or empty `description` manifest entry.]"] has background true
+2026-12-29 08:49:11.461 Df BrowserA[50257:21544] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:49:11.568 Df BrowserA[50257:21544] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:49:15.762 Df BrowserA[50257:21544] [app.browsera:test] BA: extension background loaded
+2026-12-29 08:49:21.967 Df BrowserA[50257:21544] [app.browsera:test] BA: extension errors ["Missing or empty `description` manifest entry. [\134"NSLocalizedDescription\134": Missing or empty `description` manifest entry.]"] has background true
+2026-12-29 08:49:49.175 Df BrowserA[51298:220d3] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:49:49.247 Df BrowserA[51298:220d3] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:49:54.017 Df BrowserA[51298:220d3] [app.browsera:test] BA: extension background loaded
+2026-12-29 08:49:59.598 Df BrowserA[51298:220d3] [app.browsera:test] BA: extension errors ["Missing or empty `description` manifest entry. [\134"NSLocalizedDescription\134": Missing or empty `description` manifest entry.]"] has background true
+2026-12-29 08:50:12.397 Df BrowserA[51749:22635] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:50:12.482 Df BrowserA[51749:22635] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:50:17.101 Df BrowserA[51749:22635] [app.browsera:test] BA: extension background loaded
+2026-12-29 08:50:23.088 Df BrowserA[51749:22635] [app.browsera:test] BA: extension errors ["Missing or empty `description` manifest entry. [\134"NSLocalizedDescription\134": Missing or empty `description` manifest entry.]"] has background true
+2026-12-29 08:50:33.865 Df BrowserA[52074:22a5b] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:50:33.950 Df BrowserA[52074:22a5b] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:50:38.458 Df BrowserA[52074:22a5b] [app.browsera:test] BA: extension background loaded
+2026-12-29 08:50:44.305 Df BrowserA[52074:22a5b] [app.browsera:test] BA: extension errors ["Missing or empty `description` manifest entry. [\134"NSLocalizedDescription\134": Missing or empty `description` manifest entry.]"] has background true
+2026-12-29 08:50:55.120 Df BrowserA[52329:22de5] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:50:55.206 Df BrowserA[52329:22de5] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:51:03.505 Df BrowserA[52329:22de5] [app.browsera:test] BA: extension background loaded
+2026-12-29 08:51:05.647 Df BrowserA[52329:22de5] [app.browsera:test] BA: extension errors ["Missing or empty `description` manifest entry. [\134"NSLocalizedDescription\134": Missing or empty `description` manifest entry.]"] has background true
+2026-12-29 08:51:19.302 Df BrowserA[52562:231dc] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:51:19.373 Df BrowserA[52562:231dc] [app.browsera:test] BA: extras video false pill true mini nil collapsed false fill false → false
+2026-12-29 08:51:23.331 Df BrowserA[52562:231dc] [app.browsera:test] BA: extension background loaded
+2026-12-29 08:51:29.972 Df BrowserA[52562:231dc] [app.browsera:test] BA: extension errors ["Missing or empty `description` manifest entry. [\134"NSLocalizedDescription\134": Missing or empty `description` manifest entry.]"] has background true

@@ -1,0 +1,90 @@
+Analysis of sampling BrowserA (pid 48145) every 1 millisecond
+Process:         BrowserA [48145]
+Path:            /Users/USER/Library/Developer/CoreSimulator/Devices/8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F/data/Containers/Bundle/Application/4917A639-E0EC-4437-AD74-2884DE68AAFF/BrowserA.app/BrowserA
+Load Address:    0x104284000
+Identifier:      app.browsera.ios
+Version:         1.0 (1)
+Code Type:       ARM64
+Platform:        iOS Simulator
+Parent Process:  launchd_sim [2087]
+Target Type:     live task
+
+Date/Time:       2026-12-29 08:48:31.110 +0000
+Launch Time:     2026-12-29 08:48:01.580 +0000
+OS Version:      macOS 26.7.3 (25G342)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+----
+
+Call graph:
+    117 Thread_130917   DispatchQueue_1: com.apple.main-thread  (serial)
+    + 117 start  (in dyld) + 6992  [0x1053b04e4]
+    +   117 start_sim  (in dyld_sim) + 20  [0x10512b0e4]
+    +     117 main  (in BrowserA) + 36  [0x10432d260]  BrowserAApp.swift:0
+    +       117 static App.main()  (in SwiftUI) + 148  [0x1d2c5f094]
+    +         117 runApp<A>(_:)  (in SwiftUI) + 180  [0x1d2ecdd18]
+    +           117 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 164  [0x1d2ecdfa4]
+    +             117 UIApplicationMain  (in UIKitCore) + 120  [0x186b9f910]
+    +               117 -[UIApplication _run]  (in UIKitCore) + 776  [0x1864a54cc]
+    +                 117 GSEventRunModal  (in GraphicsServices) + 116  [0x1933599c0]
+    +                   117 _CFRunLoopRunSpecificWithOptions  (in CoreFoundation) + 496  [0x18041c904]
+    +                     76 __CFRunLoopRun  (in CoreFoundation) + 1128  [0x180421978]
+    +                     ! 76 __CFRunLoopServiceMachPort  (in CoreFoundation) + 156  [0x1804227c0]
+    +                     !   76 mach_msg  (in libsystem_kernel.dylib) + 20  [0x104fe0ef0]
+    +                     !     76 mach_msg_overwrite  (in libsystem_kernel.dylib) + 484  [0x104fe8c44]
+    +                     !       76 mach_msg2_internal  (in libsystem_kernel.dylib) + 72  [0x104ff1e84]
+    +                     !         76 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x104fe0b70]
+    +                     41 __CFRunLoopRun  (in CoreFoundation) + 760  [0x180421808]
+    +                       31 __CFRunLoopDoSources0  (in CoreFoundation) + 312  [0x180422690]
+    +                       : 31 __CFRunLoopDoSource0  (in CoreFoundation) + 168  [0x180422ea4]
+    +                       :   31 __CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE0_PERFORM_FUNCTION__  (in CoreFoundation) + 24  [0x180422f5c]
+    +                       :     31 UC::DriverCore::continueProcessing()  (in UpdateCycle) + 80  [0x2343d22c0]
+    +                       :       31 schedulerStepScheduledMainSectionContinue  (in UIKitCore) + 56  [0x1863b6064]
+    +                       :         31 _UIUpdateSequenceRunNext  (in UIKitCore) + 120  [0x18590339c]
+    +                       :           31 __setupUpdateSequence_block_invoke_2  (in UIKitCore) + 372  [0x1863b5c0c]
+    +                       :             31 _UIApplicationFlushCATransaction  (in UIKitCore) + 68  [0x1864a3b64]
+    +                       :               31 _cleanUpAfterCAFlushAndRunDeferredBlocks  (in UIKitCore) + 76  [0x1864a3a94]
+    +                       :                 31 _runAfterCACommitDeferredBlocks  (in UIKitCore) + 256  [0x1864b23dc]
+    +                       :                   31 -[_UIAfterCACommitQueue flush]  (in UIKitCore) + 156  [0x186a4b028]
+    +                       :                     31 -[_UIAfterCACommitBlock run]  (in UIKitCore) + 64  [0x186a4ac04]
+    +                       :                       31 __77-[UIPresentationController runTransitionForCurrentStateAnimated:handoffData:]_block_invoke_3  (in UIKitCore) + 1880  [0x185b4e8c8]
+    +                       :                         31 _UIViewControllerTransitioningRunCustomTransitionWithRequest  (in UIKitCore) + 496  [0x185c7447c]
+    +                       :                           31 +[UIView(Animation) _setAlongsideAnimations:toRunByEndOfBlock:animated:]  (in UIKitCore) + 148  [0x186aa5d5c]
+    +                       :                             31 ___UIViewControllerTransitioningRunCustomTransitionWithRequest_block_invoke_2  (in UIKitCore) + 184  [0x185c745f8]
+    +                       :                               31 +[UIKeyboardSceneDelegate _pinInputViewsForKeyboardSceneDelegate:onBehalfOfResponder:duringBlock:]  (in UIKitCore) + 84  [0x185ddc8b0]
+    +                       :                                 31 ___UIViewControllerTransitioningRunCustomTransitionWithRequest_block_invoke_3  (in UIKitCore) + 164  [0x185c746e0]
+    +                       :                                   31 -[UIViewControllerBuiltinTransitionViewAnimator animateTransition:]  (in UIKitCore) + 1300  [0x185c6c530]
+    +                       :                                     31 -[UITransitionView transition:fromView:toView:removeFromView:]  (in UIKitCore) + 1944  [0x186a72634]
+    +                       :                                       31 -[UITransitionView _startTransition:withDuration:]  (in UIKitCore) + 1072  [0x186a72c68]
+    +                       :                                         31 +[UIView(UIViewAnimationWithBlocks) conditionallyAnimate:withAnimation:layout:completion:]  (in UIKitCore) + 72  [0x186aa7f7c]
+    +                       :                                           31 __50-[UITransitionView _startTransition:withDuration:]_block_invoke_2  (in UIKitCore) + 328  [0x186a72ecc]
+    +                       :                                             31 +[UIView(UIViewAnimationWithBlocks) animateWithDuration:delay:options:animations:completion:]  (in UIKitCore) + 44  [0x186a
+    +                       :                                               31 +[UIView(UIViewAnimationWithBlocks) _setupAnimationWithDuration:delay:view:options:factory:animations:start:animationStat
+    +                       :                                                 31 +[UIViewAnimationState popAnimationState]  (in UIKitCore) + 56  [0x186a76cf8]
+    +                       :                                                   31 -[UIViewAnimationState pop]  (in UIKitCore) + 36  [0x186a78df0]
+    +                       :                                                     31 -[UIViewAnimationState _runAlongsideAnimations]  (in UIKitCore) + 32  [0x186a79c08]
+    +                       :                                                       31 __72+[UIView(Animation) _setAlongsideAnimations:toRunByEndOfBlock:animated:]_block_invoke  (in UIKitCore) + 24  [
+    +                       :                                                         31 __UIVIEW_IS_EXECUTING_ALONGSIDE_ANIMATION_BLOCK__  (in UIKitCore) + 16  [0x186aa5cc0]
+    +                       :                                                           31 -[_UIViewControllerTransitionContext __runAlongsideAnimations]  (in UIKitCore) + 220  [0x185c6ffb0]
+    +                       :                                                             31 -[_UIViewControllerTransitionCoordinator _applyBlocks:releaseBlocks:]  (in UIKitCore) + 120  [0x185c737b0]
+    +                       :                                                               31 __UIVIEWCONTROLLERTRANSITIONCOORDINATOR_IS_EXECUTING_ALONGSIDE_ANIMATION_BLOCK__  (in UIKitCore) + 28  [0
+    +                       :                                                                 29 __54-[UISheetPresentationController _transitionWillBegin:]_block_invoke_2  (in UIKitCore) + 308  [0x186
+    +                       :                                                                 | 29 ???  (in UIKitCore)  load address 0x185289000 + 0x396434  [0x18561f434]
+    +                       :                                                                 |   29 ???  (in UIKitCore)  load address 0x185289000 + 0x3963cc  [0x18561f3cc]
+    +                       :                                                                 |     29 -[UISheetPresentationController _sheetLayoutInfoLayout:]  (in UIKitCore) + 36  [0x186792b44]
+    +                       :                                                                 |       29 -[UIView(Hierarchy) layoutBelowIfNeeded]  (in UIKitCore) + 328  [0x186aa0114]
+    +                       :                                                                 |         29 CA::Layer::update_if_needed_(CA::Transaction*, CA::LayerUpdateReason)  (in QuartzCore) + 600 
+    +                       :                                                                 |           29 CA::Layer::perform_update_(CA::Layer*, CALayer*, unsigned int, CA::LayerUpdateReason, CA::T
+    +                       :                                                                 |             27 -[UIView(CALayerDelegate) layoutSublayersOfLayer:]  (in UIKitCore) + 2648  [0x186ab0548]
+    +                       :                                                                 |             + 27 ???  (in UIKitCore)  load address 0x185289000 + 0x3c511c  [0x18564e11c]
+    +                       :                                                                 |             +   27 ???  (in UIKitCore)  load address 0x185289000 + 0x3c4d74  [0x18564dd74]
+    +                       :                                                                 |             +     13 @objc _UIHostingView.layoutSubviews()  (in SwiftUI) + 32  [0x1d3474ac0]
+    +                       :                                                                 |             +     ! 13 _UIHostingView.layoutSubviews()  (in SwiftUI) + 80  [0x1d3474a8c]
+    +                       :                                                                 |             +     !   13 ???  (in UIKitCore)  load address 0x185289000 + 0x14c250  [0x1853d5250]
+    +                       :                                                                 |             +     !     13 ViewGraphRootValueUpdater.render(interval:updateDisplayList:targetTimestamp:)
+    +                       :                                                                 |             +     !       11 closure #1 in ViewGraphRootValueUpdater.render(interval:updateDisplayList:t
+    +                       :                                                                 |             +     !       : 11 GraphHost.flushTransactions()  (in SwiftUICore) + 176  [0x1d3f322dc]
+    +                       :                                                                 |             +     !       :   11 specialized GraphHost.runTransaction(_:do:id:)  (in SwiftUICore) + 352 
+    +                       :                                                                 |             +     !       :     11 AG::Subgraph::update(unsigned int)  (in AttributeGraph) + 952  [0x1c4
+    +                       :                                                                 |             +     !       :       11 AG::Graph::UpdateStack::update()  (in AttributeGraph) + 488  [0x1c4
+    +                       :                                                                 |             +     !       :         4 partial apply for implicit closure #1 in closure #1 in closure #1 

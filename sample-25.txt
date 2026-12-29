@@ -1,0 +1,90 @@
+Analysis of sampling BrowserA (pid 15146) every 1 millisecond
+Process:         BrowserA [15146]
+Path:            /Users/USER/Library/Developer/CoreSimulator/Devices/8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F/data/Containers/Bundle/Application/4917A639-E0EC-4437-AD74-2884DE68AAFF/BrowserA.app/BrowserA
+Load Address:    0x104e14000
+Identifier:      app.browsera.ios
+Version:         1.0 (1)
+Code Type:       ARM64
+Platform:        iOS Simulator
+Parent Process:  launchd_sim [2087]
+Target Type:     live task
+
+Date/Time:       2026-12-29 08:34:02.140 +0000
+Launch Time:     2026-12-29 08:33:49.058 +0000
+OS Version:      macOS 26.7.3 (25G342)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+----
+
+Call graph:
+    2 Thread_47139   DispatchQueue_1: com.apple.main-thread  (serial)
+    + 2 start  (in dyld) + 6992  [0x105e984e4]
+    +   2 start_sim  (in dyld_sim) + 20  [0x105cbb0e4]
+    +     2 main  (in BrowserA) + 36  [0x104ebd260]  BrowserAApp.swift:0
+    +       2 static App.main()  (in SwiftUI) + 148  [0x1d2c5f094]
+    +         2 runApp<A>(_:)  (in SwiftUI) + 180  [0x1d2ecdd18]
+    +           2 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 164  [0x1d2ecdfa4]
+    +             2 UIApplicationMain  (in UIKitCore) + 120  [0x186b9f910]
+    +               2 -[UIApplication _run]  (in UIKitCore) + 776  [0x1864a54cc]
+    +                 2 GSEventRunModal  (in GraphicsServices) + 116  [0x1933599c0]
+    +                   2 _CFRunLoopRunSpecificWithOptions  (in CoreFoundation) + 496  [0x18041c904]
+    +                     2 __CFRunLoopRun  (in CoreFoundation) + 1128  [0x180421978]
+    +                       2 __CFRunLoopServiceMachPort  (in CoreFoundation) + 156  [0x1804227c0]
+    +                         2 mach_msg  (in libsystem_kernel.dylib) + 20  [0x105b70ef0]
+    +                           2 mach_msg_overwrite  (in libsystem_kernel.dylib) + 484  [0x105b78c44]
+    +                             2 mach_msg2_internal  (in libsystem_kernel.dylib) + 72  [0x105b81e84]
+    +                               2 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x105b70b70]
+    2 Thread_47376: caulk.messenger.shared:17
+    + 2 thread_start  (in libsystem_pthread.dylib) + 8  [0x105d6da34]
+    +   2 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x105d7263c]
+    +     2 caulk::thread_proxy<std::tuple<caulk::thread::attributes, void (caulk::concurrent::details::worker_thread::*)(), std::tuple<caulk::concurrent::details::worker_thread*>>>(void*)  (in caulk)
+    +       2 caulk::concurrent::details::worker_thread::run()  (in caulk) + 28  [0x1bbf29dfc]
+    +         2 caulk::semaphore::timed_wait(double)  (in caulk) + 220  [0x1bbf220f8]
+    +           2 semaphore_wait_trap  (in libsystem_kernel.dylib) + 8  [0x105b70aec]
+    2 Thread_47377: caulk.messenger.shared:high
+    + 2 thread_start  (in libsystem_pthread.dylib) + 8  [0x105d6da34]
+    +   2 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x105d7263c]
+    +     2 caulk::thread_proxy<std::tuple<caulk::thread::attributes, void (caulk::concurrent::details::worker_thread::*)(), std::tuple<caulk::concurrent::details::worker_thread*>>>(void*)  (in caulk)
+    +       2 caulk::concurrent::details::worker_thread::run()  (in caulk) + 28  [0x1bbf29dfc]
+    +         2 caulk::semaphore::timed_wait(double)  (in caulk) + 220  [0x1bbf220f8]
+    +           2 semaphore_wait_trap  (in libsystem_kernel.dylib) + 8  [0x105b70aec]
+    2 Thread_47385
+    + 2 start_wqthread  (in libsystem_pthread.dylib) + 0  [0x105d6da20]
+    2 Thread_47386: JavaScriptCore libpas scavenger
+    + 2 thread_start  (in libsystem_pthread.dylib) + 8  [0x105d6da34]
+    +   2 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x105d7263c]
+    +     2 scavenger_thread_main  (in JavaScriptCore) + 1148  [0x19c38b940]
+    +       2 _pthread_cond_wait  (in libsystem_pthread.dylib) + 972  [0x105d72b00]
+    +         2 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x105b7402c]
+    2 Thread_47391
+    + 2 start_wqthread  (in libsystem_pthread.dylib) + 8  [0x105d6da28]
+    +   2 _pthread_wqthread  (in libsystem_pthread.dylib) + 364  [0x105d6ec74]
+    +     2 __workq_kernreturn  (in libsystem_kernel.dylib) + 8  [0x105b72698]
+    2 Thread_47392: com.apple.uikit.eventfetch-thread
+    + 2 thread_start  (in libsystem_pthread.dylib) + 8  [0x105d6da34]
+    +   2 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x105d7263c]
+    +     2 __NSThread__start__  (in Foundation) + 716  [0x181154edc]
+    +       2 -[UIEventFetcher threadMain]  (in UIKitCore) + 404  [0x1861d7ad4]
+    +         2 -[NSRunLoop(NSRunLoop) runUntilDate:]  (in Foundation) + 60  [0x18112fc68]
+    +           2 -[NSRunLoop(NSRunLoop) runMode:beforeDate:]  (in Foundation) + 208  [0x18112fa4c]
+    +             2 _CFRunLoopRunSpecificWithOptions  (in CoreFoundation) + 496  [0x18041c904]
+    +               2 __CFRunLoopRun  (in CoreFoundation) + 1128  [0x180421978]
+    +                 2 __CFRunLoopServiceMachPort  (in CoreFoundation) + 156  [0x1804227c0]
+    +                   2 mach_msg  (in libsystem_kernel.dylib) + 20  [0x105b70ef0]
+    +                     2 mach_msg_overwrite  (in libsystem_kernel.dylib) + 484  [0x105b78c44]
+    +                       2 mach_msg2_internal  (in libsystem_kernel.dylib) + 72  [0x105b81e84]
+    +                         2 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x105b70b70]
+    2 Thread_47393
+    + 2 start_wqthread  (in libsystem_pthread.dylib) + 0  [0x105d6da20]
+    2 Thread_47394   DispatchQueue_10: com.apple.root.utility-qos  (concurrent)
+    + 2 start_wqthread  (in libsystem_pthread.dylib) + 8  [0x105d6da28]
+    +   2 _pthread_wqthread  (in libsystem_pthread.dylib) + 228  [0x105d6ebec]
+    +     2 _dispatch_worker_thread2  (in libdispatch.dylib) + 252  [0x180199eb0]
+    +       2 _dispatch_root_queue_drain  (in libdispatch.dylib) + 880  [0x1801996fc]
+    +         2 <deduplicated_symbol>  (in libdispatch.dylib) + 24  [0x1801bd748]
+    +           2 _dispatch_client_callout  (in libdispatch.dylib) + 12  [0x1801a0e98]
+    +             2 AG::(anonymous namespace)::TypeDescriptorCache::drain_queue(void*)  (in AttributeGraph) + 356  [0x1c42e1774]
+    +               2 AG::LayoutDescriptor::make_layout(AG::swift::metadata const*, AGComparisonMode, AG::LayoutDescriptor::HeapMode)  (in AttributeGraph) + 112  [0x1c42dfb70]
+    +                 2 AG::swift::metadata::visit(AG::swift::metadata_visitor&) const  (in AttributeGraph) + 780  [0x1c42c8384]
+    +                   2 AG::swift::metadata_visitor::visit_field(AG::swift::metadata const*, AG::swift::field_record const&, unsigned long, unsigned long)  (in AttributeGraph) + 132  [0x1c42c8bc0]
+    +                     2 AG::LayoutDescriptor::Builder::visit_element(AG::swift::metadata const*, AG::swift::metadata::ref_kind, unsigned long, unsigned long)  (in AttributeGraph) + 116  [0x1c42ded

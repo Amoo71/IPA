@@ -1,0 +1,90 @@
+Analysis of sampling BrowserA (pid 16551) every 1 millisecond
+Process:         BrowserA [16551]
+Path:            /Users/USER/Library/Developer/CoreSimulator/Devices/8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F/data/Containers/Bundle/Application/4917A639-E0EC-4437-AD74-2884DE68AAFF/BrowserA.app/BrowserA
+Load Address:    0x104134000
+Identifier:      app.browsera.ios
+Version:         1.0 (1)
+Code Type:       ARM64
+Platform:        iOS Simulator
+Parent Process:  launchd_sim [2087]
+Target Type:     live task
+
+Date/Time:       2026-12-29 08:36:16.935 +0000
+Launch Time:     2026-12-29 08:34:33.213 +0000
+OS Version:      macOS 26.7.3 (25G342)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+
+Physical footprint:         96.5M
+Physical footprint (peak):  99.1M
+Idle exit:                  untracked
+----
+
+Call graph:
+    13 Thread_50911   DispatchQueue_1: com.apple.main-thread  (serial)
+    + 13 start  (in dyld) + 6992  [0x1052384e4]
+    +   13 start_sim  (in dyld_sim) + 20  [0x104fdb0e4]
+    +     13 main  (in BrowserA) + 36  [0x1041dd260]  BrowserAApp.swift:0
+    +       13 static App.main()  (in SwiftUI) + 148  [0x1d2c5f094]
+    +         13 runApp<A>(_:)  (in SwiftUI) + 180  [0x1d2ecdd18]
+    +           13 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 164  [0x1d2ecdfa4]
+    +             13 UIApplicationMain  (in UIKitCore) + 120  [0x186b9f910]
+    +               13 -[UIApplication _run]  (in UIKitCore) + 776  [0x1864a54cc]
+    +                 13 GSEventRunModal  (in GraphicsServices) + 116  [0x1933599c0]
+    +                   13 _CFRunLoopRunSpecificWithOptions  (in CoreFoundation) + 496  [0x18041c904]
+    +                     7 __CFRunLoopRun  (in CoreFoundation) + 2280  [0x180421df8]
+    +                     ! 7 __CFRunLoopDoBlocks  (in CoreFoundation) + 340  [0x1804224b4]
+    +                     !   7 __CFRUNLOOP_IS_CALLING_OUT_TO_A_BLOCK__  (in CoreFoundation) + 20  [0x180422d28]
+    +                     !     7 __XCTPerformOnMainRunLoop_block_invoke  (in XCTAutomationSupport) + 392  [0x1065efca4]
+    +                     !       7 __90-[XCTElementQuery matchingSnapshotsInSnapshotTree:relatedElements:noMatchesMessage:error:]_block_invoke  (in XCTAutomationSupport) + 156  [0x1065d2a24]
+    +                     !         7 +[XCTRuntimeIssueContext captureIssuesWithContext:inScope:]  (in XCTAutomationSupport) + 196  [0x1065dc7ec]
+    +                     !           6 __90-[XCTElementQuery matchingSnapshotsInSnapshotTree:relatedElements:noMatchesMessage:error:]_block_invoke_2  (in XCTAutomationSupport) + 328  [0x1065d2b90]
+    +                     !           : 6 -[XCTElementQuery _firstMatchingSnapshotForInput:transformersSubarrays:relatedElements:noMatchesMessage:error:]  (in XCTAutomationSupport) + 256  [0x1065d323c
+    +                     !           :   5 -[XCTElementQuery _firstMatchingSnapshotForInput:transformers:relatedElements:noMatchesMessage:error:]  (in XCTAutomationSupport) + 848  [0x1065d3884]
+    +                     !           :   | 3 -[XCTFilteringTransformerIterator nextMatch]  (in XCTAutomationSupport) + 124  [0x1065cc770]
+    +                     !           :   | + 3 -[XCTElementSnapshotDescendantsEnumerator nextObject]  (in XCTAutomationSupport) + 140  [0x1065ee334]
+    +                     !           :   | +   3 -[XCElementSnapshot childEnumerator]  (in XCTAutomationSupport) + 16  [0x1065eb254]
+    +                     !           :   | +     2 -[XCElementSnapshot children]  (in XCTAutomationSupport) + 124  [0x1065e92f8]
+    +                     !           :   | +     ! 2 -[XCElementSnapshot _fetchSimpleValueForKey:]  (in XCTAutomationSupport) + 264  [0x1065e6270]
+    +                     !           :   | +     !   2 -[XCTAutomationSession attributesForElement:attributes:error:]  (in XCTAutomationSupport) + 76  [0x1065f6ca4]
+    +                     !           :   | +     !     2 -[XCTAccessibilityFramework attributesForElement:attributes:error:]  (in XCTAutomationSupport) + 360  [0x1065ced28]
+    +                     !           :   | +     !       2 -[XCTAccessibilityFramework attributes:forElement:error:]  (in XCTAutomationSupport) + 128  [0x1065cff2c]
+    +                     !           :   | +     !         2 AXUIElementCopyMultipleAttributeValues  (in AXRuntime) + 584  [0x1938ee088]
+    +                     !           :   | +     !           2 _AXXMIGCopyMultipleAttributeValues  (in AXRuntime) + 596  [0x1938f3960]
+    +                     !           :   | +     !             2 _handleNonMainThreadCallback  (in AXRuntime) + 52  [0x1938f35e0]
+    +                     !           :   | +     !               2 ___AXXMIGCopyMultipleAttributeValues_block_invoke  (in AXRuntime) + 60  [0x1938f3a60]
+    +                     !           :   | +     !                 2 _copyMultipleAttributeValuesCallback  (in UIAccessibility) + 552  [0x1952685b4]
+    +                     !           :   | +     !                   2 -[NSObject(AXPrivCategory) _iosAccessibilityAttributeValue:]  (in UIAccessibility) + 200  [0x19528b694]
+    +                     !           :   | +     !                     2 -[UIViewAccessibility automationElements]  (in UIKit) + 156  [0x135f22f04]
+    +                     !           :   | +     !                       2 -[UIViewAccessibility _accessibilityUserTestingSubviewsSorted:]  (in UIKit) + 328  [0x135f2306c]
+    +                     !           :   | +     !                         2 -[NSMutableArray sortUsingSelector:]  (in CoreFoundation) + 148  [0x1804d8a6c]
+    +                     !           :   | +     !                           2 -[NSMutableArray sortRange:options:usingComparator:]  (in CoreFoundation) + 384  [0x1804d7e90]
+    +                     !           :   | +     !                             2 CFSortIndexes  (in CoreFoundation) + 240  [0x180438168]
+    +                     !           :   | +     !                               2 __CFSimpleMergeSort  (in CoreFoundation) + 88  [0x180438628]
+    +                     !           :   | +     !                                 2 -[NSObject(AXPrivCategory) accessibilityCompareGeometry:]  (in UIAccessibility) + 48  [0x195298a1c]
+    +                     !           :   | +     !                                   1 -[NSObject _accessibilityCompareGeometry:]  (in UIAccessibility) + 796  [0x1952c4ea8]
+    +                     !           :   | +     !                                   : 1 _checkSortPriority  (in UIAccessibility) + 112  [0x1952981a4]
+    +                     !           :   | +     !                                   :   1 -[NSObject(AXPrivCategory) _accessibilitySortPriorityWithReturningElement:]  (in UIAccessibility) + 276  [0x
+    +                     !           :   | +     !                                   :     1 -[UIWindowAccessibility accessibilityContainer]  (in UIKit) + 32  [0x135f2d300]
+    +                     !           :   | +     !                                   :       1 -[UIWindowAccessibility _accessibilityRemoteElement]  (in UIKit) + 36  [0x135f2cf88]
+    +                     !           :   | +     !                                   :         1 -[UIWindowAccessibility _accessibilityShouldUseRemoteElement]  (in UIKit) + 128  [0x135f2d104]
+    +                     !           :   | +     !                                   :           1 -[NSObject(UIAccessibilitySafeCategory) safeValueForKey:]  (in AXCoreUtilities) + 188  [0x192abbecc]
+    +                     !           :   | +     !                                   :             1 -[NSObject(UIAccessibilitySafeCategory) _accessibilityPerformSafeValueKeyBlock:withKey:onClass:]  
+    +                     !           :   | +     !                                   :               1 __57-[NSObject(UIAccessibilitySafeCategory) safeValueForKey:]_block_invoke  (in AXCoreUtilities)
+    +                     !           :   | +     !                                   :                 1 -[NSObject(NSKeyValueCoding) valueForKey:]  (in Foundation) + 260  [0x1810aad78]
+    +                     !           :   | +     !                                   :                   1 _NSGetUsingKeyValueGetter  (in Foundation) + 76  [0x1810aae88]
+    +                     !           :   | +     !                                   1 -[NSObject _accessibilityCompareGeometry:]  (in UIAccessibility) + 824  [0x1952c4ec4]
+    +                     !           :   | +     !                                     1 _scrollParentForComparingGeometryOfView  (in UIAccessibility) + 144  [0x195298ad0]
+    +                     !           :   | +     !                                       1 -[NSObject(AXPrivCategory) _accessibilityContainingParentForOrdering]  (in UIAccessibility) + 184  [0x19527e
+    +                     !           :   | +     !                                         1 _replacement_NSObject_conformsToProtocol_Instance_Version  (in libRPAC.dylib) + 188  [0x1053720e8]
+    +                     !           :   | +     !                                           1 -[NSObject conformsToProtocol:]  (in libobjc.A.dylib) + 52  [0x18005f134]
+    +                     !           :   | +     !                                             1 class_conformsToProtocol  (in libobjc.A.dylib) + 152  [0x180054fb8]
+    +                     !           :   | +     !                                               1 _class_conformsToProtocol_unrealized_nolock(objc_class*, Protocol*)  (in libobjc.A.dylib) + 252  [0x
+    +                     !           :   | +     !                                                 1 protocol_conformsToProtocol_nolock(protocol_t*, protocol_t*)  (in libobjc.A.dylib) + 52  [0x18004d
+    +                     !           :   | +     !                                                   1 _platform_strcmp$VARIANT$Base  (in libsystem_platform.dylib) + 8  [0x104f14498]
+    +                     !           :   | +     1 -[XCElementSnapshot children]  (in XCTAutomationSupport) + 372  [0x1065e93f0]
+    +                     !           :   | +       1 objc_setProperty_atomic  (in libobjc.A.dylib) + 0  [0x18005a3ac]
+    +                     !           :   | 2 -[XCTFilteringTransformerIterator nextMatch]  (in XCTAutomationSupport) + 100  [0x1065cc758]
+    +                     !           :   |   2 -[NSComparisonPredicate evaluateWithObject:substitutionVariables:]  (in Foundation) + 276  [0x18104d1bc]
+    +                     !           :   |     2 -[NSKeyPathExpression expressionValueWithObject:context:]  (in Foundation) + 216  [0x18109e7bc]
+    +                     !           :   |       2 -[NSFunctionExpression expressionValueWithObject:context:]  (in Foundation) + 2388  [0x181085144]

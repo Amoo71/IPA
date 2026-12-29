@@ -1,0 +1,90 @@
+Analysis of sampling BrowserA (pid 50257) every 1 millisecond
+Process:         BrowserA [50257]
+Path:            /Users/USER/Library/Developer/CoreSimulator/Devices/8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F/data/Containers/Bundle/Application/4917A639-E0EC-4437-AD74-2884DE68AAFF/BrowserA.app/BrowserA
+Load Address:    0x102a20000
+Identifier:      app.browsera.ios
+Version:         1.0 (1)
+Code Type:       ARM64
+Platform:        iOS Simulator
+Parent Process:  launchd_sim [2087]
+Target Type:     live task
+
+Date/Time:       2026-12-29 08:49:26.051 +0000
+Launch Time:     2026-12-29 08:49:07.837 +0000
+OS Version:      macOS 26.7.3 (25G342)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+
+Physical footprint:         82.6M
+Physical footprint (peak):  83.3M
+Idle exit:                  untracked
+----
+
+Call graph:
+    500 Thread_136516   DispatchQueue_1: com.apple.main-thread  (serial)
+    + 500 start  (in dyld) + 6992  [0x103a1c4e4]
+    +   500 start_sim  (in dyld_sim) + 20  [0x1038c70e4]
+    +     500 main  (in BrowserA) + 36  [0x102ac9260]  BrowserAApp.swift:0
+    +       500 static App.main()  (in SwiftUI) + 148  [0x1d2c5f094]
+    +         500 runApp<A>(_:)  (in SwiftUI) + 180  [0x1d2ecdd18]
+    +           500 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 164  [0x1d2ecdfa4]
+    +             500 UIApplicationMain  (in UIKitCore) + 120  [0x186b9f910]
+    +               500 -[UIApplication _run]  (in UIKitCore) + 776  [0x1864a54cc]
+    +                 500 GSEventRunModal  (in GraphicsServices) + 116  [0x1933599c0]
+    +                   500 _CFRunLoopRunSpecificWithOptions  (in CoreFoundation) + 496  [0x18041c904]
+    +                     498 __CFRunLoopRun  (in CoreFoundation) + 1128  [0x180421978]
+    +                     ! 498 __CFRunLoopServiceMachPort  (in CoreFoundation) + 156  [0x1804227c0]
+    +                     !   498 mach_msg  (in libsystem_kernel.dylib) + 20  [0x10377cef0]
+    +                     !     498 mach_msg_overwrite  (in libsystem_kernel.dylib) + 484  [0x103784c44]
+    +                     !       498 mach_msg2_internal  (in libsystem_kernel.dylib) + 72  [0x10378de84]
+    +                     !         498 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x10377cb70]
+    +                     2 __CFRunLoopRun  (in CoreFoundation) + 1884  [0x180421c6c]
+    +                       2 __CFRUNLOOP_IS_SERVICING_THE_MAIN_DISPATCH_QUEUE__  (in CoreFoundation) + 12  [0x180422a94]
+    +                         2 _dispatch_main_queue_callback_4CF  (in libdispatch.dylib) + 40  [0x180195890]
+    +                           2 _dispatch_main_queue_drain  (in libdispatch.dylib) + 1172  [0x180195d34]
+    +                             2 <deduplicated_symbol>  (in libdispatch.dylib) + 24  [0x1801bd748]
+    +                               2 _dispatch_client_callout  (in libdispatch.dylib) + 12  [0x1801a0e98]
+    +                                 2 _dispatch_call_block_and_release  (in libdispatch.dylib) + 24  [0x1801866a0]
+    +                                   2 -[AXBinaryMonitor _handleLoadedImagePath:]  (in AXCoreUtilities) + 356  [0x192abf750]
+    +                                     2 -[AXBinaryMonitor _applyHandlerBlocks:handlerMap:]  (in AXCoreUtilities) + 172  [0x192abf574]
+    +                                       2 __54+[AXMobileQuickLookGlue accessibilityInitializeBundle]_block_invoke_4  (in QuickLook) + 116  [0x16090d1e4]
+    +                                         2 +[NSBundle bundleWithIdentifier:]  (in Foundation) + 32  [0x18103d4b8]
+    +                                           2 _CFBundleGetBundleWithIdentifier  (in CoreFoundation) + 232  [0x1803af954]
+    +                                             1 _CFBundleEnsureBundlesUpToDateWithHint  (in CoreFoundation) + 28  [0x1803b1918]
+    +                                             : 1 _CFBundleDYLDCopyLoadedImagePathsForHint  (in CoreFoundation) + 512  [0x1803e3774]
+    +                                             :   1 CFStringFindWithOptionsAndLocale  (in CoreFoundation) + 7604  [0x180454b78]
+    +                                             1 _CFBundleEnsureBundlesUpToDateWithHint  (in CoreFoundation) + 40  [0x1803b1924]
+    +                                               1 _CFBundleEnsureBundlesExistForImagePaths  (in CoreFoundation) + 60  [0x1803b25a4]
+    +                                                 1 _CFBundleEnsureBundleExistsForImagePath  (in CoreFoundation) + 64  [0x1803b1ed0]
+    +                                                   1 _CFBundleCreate  (in CoreFoundation) + 652  [0x1803afe88]
+    +                                                     1 CFBundleGetInfoDictionary  (in CoreFoundation) + 44  [0x180537d8c]
+    +                                                       1 _CFBundleRefreshInfoDictionaryAlreadyLocked  (in CoreFoundation) + 148  [0x180537e6c]
+    +                                                         1 _CFBundleCopyInfoDictionaryInDirectoryWithVersion  (in CoreFoundation) + 1528  [0x180537220]
+    +                                                           1 _CFDataCreateFromURL  (in CoreFoundation) + 80  [0x180491428]
+    +                                                             1 _CFReadBytesFromFile  (in CoreFoundation) + 360  [0x1803ddda4]
+    +                                                               1 read  (in libsystem_kernel.dylib) + 8  [0x10377d6cc]
+    500 Thread_136565
+    + 500 start_wqthread  (in libsystem_pthread.dylib) + 8  [0x103979a28]
+    +   500 _pthread_wqthread  (in libsystem_pthread.dylib) + 364  [0x10397ac74]
+    +     500 __workq_kernreturn  (in libsystem_kernel.dylib) + 8  [0x10377e698]
+    500 Thread_136566: caulk.messenger.shared:17
+    + 500 thread_start  (in libsystem_pthread.dylib) + 8  [0x103979a34]
+    +   500 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x10397e63c]
+    +     500 caulk::thread_proxy<std::tuple<caulk::thread::attributes, void (caulk::concurrent::details::worker_thread::*)(), std::tuple<caulk::concurrent::details::worker_thread*>>>(void*)  (in caul
+    +       500 caulk::concurrent::details::worker_thread::run()  (in caulk) + 28  [0x1bbf29dfc]
+    +         500 caulk::semaphore::timed_wait(double)  (in caulk) + 220  [0x1bbf220f8]
+    +           500 semaphore_wait_trap  (in libsystem_kernel.dylib) + 8  [0x10377caec]
+    500 Thread_136567: caulk.messenger.shared:high
+    + 500 thread_start  (in libsystem_pthread.dylib) + 8  [0x103979a34]
+    +   500 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x10397e63c]
+    +     500 caulk::thread_proxy<std::tuple<caulk::thread::attributes, void (caulk::concurrent::details::worker_thread::*)(), std::tuple<caulk::concurrent::details::worker_thread*>>>(void*)  (in caul
+    +       500 caulk::concurrent::details::worker_thread::run()  (in caulk) + 28  [0x1bbf29dfc]
+    +         500 caulk::semaphore::timed_wait(double)  (in caulk) + 220  [0x1bbf220f8]
+    +           500 semaphore_wait_trap  (in libsystem_kernel.dylib) + 8  [0x10377caec]
+    500 Thread_136573: JavaScriptCore libpas scavenger
+    + 500 thread_start  (in libsystem_pthread.dylib) + 8  [0x103979a34]
+    +   500 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x10397e63c]
+    +     373 scavenger_thread_main  (in JavaScriptCore) + 1348  [0x19c38ba08]
+    +     ! 373 _pthread_cond_wait  (in libsystem_pthread.dylib) + 972  [0x10397eb00]
+    +     !   373 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x10378002c]
+    +     127 scavenger_thread_main  (in JavaScriptCore) + 1148  [0x19c38b940]

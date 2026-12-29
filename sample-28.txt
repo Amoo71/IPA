@@ -1,0 +1,90 @@
+Analysis of sampling BrowserA (pid 20843) every 1 millisecond
+Process:         BrowserA [20843]
+Path:            /Users/USER/Library/Developer/CoreSimulator/Devices/8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F/data/Containers/Bundle/Application/4917A639-E0EC-4437-AD74-2884DE68AAFF/BrowserA.app/BrowserA
+Load Address:    0x100b5c000
+Identifier:      BrowserA
+Version:         ???
+Code Type:       ARM64
+Platform:        iOS Simulator
+Parent Process:  launchd_sim [2087]
+Target Type:     live task
+
+Date/Time:       2026-12-29 08:37:17.307 +0000
+Launch Time:     2026-12-29 08:37:15.380 +0000
+OS Version:      macOS 26.7.3 (25G342)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+
+Physical footprint:         21.1M
+Physical footprint (peak):  21.1M
+Idle exit:                  untracked
+----
+
+Call graph:
+    3399 Thread_62450   DispatchQueue_1: com.apple.main-thread  (serial)
+    + 3399 start  (in dyld) + 6992  [0x101aa04e4]
+    +   3399 start_sim  (in dyld_sim) + 20  [0x101be30e4]
+    +     3399 main  (in BrowserA) + 36  [0x100c05260]  BrowserAApp.swift:0
+    +       3399 static App.main()  (in SwiftUI) + 132  [0x1d2c5f084]
+    +         3396 specialized BrowserAApp.init()  (in BrowserA) + 428  [0x100c0552c]  BrowserAApp.swift:13
+    +         ! 3396 -[AVAudioSession setCategory:error:]  (in AudioSession) + 60  [0x1d6a71a70]
+    +         !   3396 avas::client::SessionCore::setCategory(NSString*, NSString*, AVAudioSessionRouteSharingPolicy, unsigned long)  (in AudioSession) + 484  [0x1d6a900ec]
+    +         !     3379 avas::client::SessionCore::SetBatchPropertiesMX(NSDictionary<NSString*, id<NSSecureCoding>>*) const  (in AudioSession) + 152  [0x1d6a71e08]
+    +         !     : 3376 _os_feature_enabled_SLOWPATH  (in libsystem_featureflags.dylib) + 1088  [0x1cc2c1ed8]
+    +         !     : | 3374 _os_feature_enabled_load  (in libsystem_featureflags.dylib) + 248  [0x1cc2c2380]
+    +         !     : | + 3374 pread  (in libsystem_kernel.dylib) + 8  [0x1018ba34c]
+    +         !     : | 1 _os_feature_enabled_load  (in libsystem_featureflags.dylib) + 172  [0x1cc2c2334]
+    +         !     : | + 1 open  (in libsystem_kernel.dylib) + 60  [0x1018c3984]
+    +         !     : | +   1 __open  (in libsystem_kernel.dylib) + 8  [0x1018b9588]
+    +         !     : | 1 _os_feature_enabled_load  (in libsystem_featureflags.dylib) + 344  [0x1cc2c23e0]
+    +         !     : |   1 xpc_create_from_plist_with_string_cache  (in libxpc.dylib) + 272  [0x1800e82d0]
+    +         !     : |     1 _xpc_plist_parse_xml  (in libxpc.dylib) + 176  [0x1800e9174]
+    +         !     : |       1 _xpc_alloc_typed  (in libxpc.dylib) + 36  [0x1800c3e1c]
+    +         !     : 2 _os_feature_enabled_SLOWPATH  (in libsystem_featureflags.dylib) + 1472  [0x1cc2c2058]
+    +         !     : | 2 _os_feature_enabled_load  (in libsystem_featureflags.dylib) + 172  [0x1cc2c2334]
+    +         !     : |   2 open  (in libsystem_kernel.dylib) + 60  [0x1018c3984]
+    +         !     : |     2 __open  (in libsystem_kernel.dylib) + 8  [0x1018b9588]
+    +         !     : 1 _os_feature_enabled_SLOWPATH  (in libsystem_featureflags.dylib) + 1624  [0x1cc2c20f0]
+    +         !     :   1 _os_feature_enabled_load  (in libsystem_featureflags.dylib) + 172  [0x1cc2c2334]
+    +         !     :     1 open  (in libsystem_kernel.dylib) + 60  [0x1018c3984]
+    +         !     :       1 __open  (in libsystem_kernel.dylib) + 8  [0x1018b9588]
+    +         !     16 avas::client::SessionCore::SetBatchPropertiesMX(NSDictionary<NSString*, id<NSSecureCoding>>*) const  (in AudioSession) + 88  [0x1d6a71dc8]
+    +         !     : 16 avas::client::SessionCore::SetBatchProperties(NSDictionary<NSString*, id<NSSecureCoding>>*, NSArray<NSDictionary<NSString*, NSNumber*>*>* __autoreleasing*, avas::AVAudioSessio
+    +         !     :   16 avas::client::SimulatorState::setProperty(NSString*, id<NSSecureCoding>)  (in AudioSession) + 120  [0x1d6a6f488]
+    +         !     :     16 avas::client::SimulatorVolumeButtonMonitor::Instance()  (in AudioSession) + 76  [0x1d6a6e44c]
+    +         !     :       16 avas::client::SimulatorVolumeButtonMonitor::SimulatorVolumeButtonMonitor()  (in AudioSession) + 204  [0x1d6a6e584]
+    +         !     :         16 avas::client::SimulatorDeviceSettings::initAndSetCallbackForHardwareChanges(void () block_pointer)  (in AudioSession) + 156  [0x1d6a960e0]
+    +         !     :           8 avas::client::SimulatorDeviceSettings::SimulatorReadHardwareSettingsFromURL_Priv(__CFURL const*)  (in AudioSession) + 284  [0x1d6a9623c]
+    +         !     :           | 8 avas::client::SimulatorDeviceSettings::GetDeviceIDFromUID_Priv(__CFString const*)  (in AudioSession) + 88  [0x1d6a96784]
+    +         !     :           |   8 AudioObjectGetPropertyData  (in CoreAudio) + 108  [0x1827080ac]
+    +         !     :           |     8 HALSystem::CheckOutInstance()  (in CoreAudio) + 172  [0x182708590]
+    +         !     :           |       5 HALSystem::InitializeShell()  (in CoreAudio) + 192  [0x1827088cc]
+    +         !     :           |       + 5 AMCP::Log::AMCP_Scope_Registry::initialize()  (in CoreAudio) + 172  [0x1828b06dc]
+    +         !     :           |       +   5 std::__function::__func<AMCP::Log::AMCP_Scope_Registry::initialize()::$_0, void ()>::operator()()  (in CoreAudio) + 276  [0x1828b0990]
+    +         !     :           |       +     5 caulk::concurrent::messenger::messenger(caulk::concurrent::messenger::thread_strategy, caulk::thread::attributes const&)  (in caulk) + 1436  [0x1bbf2972
+    +         !     :           |       +       4 caulk::alloc::init_realtime_safe_resource()  (in caulk) + 980  [0x1bbf13770]
+    +         !     :           |       +       ! 3 caulk::alloc::registerAllocatorStateDump(caulk::alloc::memory_resource*, char const*, char const*)  (in caulk) + 224  [0x1bbf1395c]
+    +         !     :           |       +       ! : 3 _os_log_impl  (in libsystem_trace.dylib) + 20  [0x1800b74e4]
+    +         !     :           |       +       ! :   3 _os_log  (in libsystem_trace.dylib) + 156  [0x1800b4280]
+    +         !     :           |       +       ! :     3 _os_log_impl_flatten_and_send  (in libsystem_trace.dylib) + 9820  [0x1800b68f4]
+    +         !     :           |       +       ! :       3 _os_log_impl_stream  (in libsystem_trace.dylib) + 524  [0x1800b6e94]
+    +         !     :           |       +       ! :         3 _os_activity_stream_reflect  (in libsystem_trace.dylib) + 336  [0x1800a605c]
+    +         !     :           |       +       ! :           3 dyld4::APIs::dyld_image_path_containing_address(void const*)  (in dyld_sim) + 68  [0x101bdb184]
+    +         !     :           |       +       ! :             3 dyld4::APIs::findImageMappedAt(void const*, dyld3::MachOLoaded const**, bool*, char const**, void const**, unsigned long long*, unsign
+    +         !     :           |       +       ! :               3 dyld4::RuntimeLocks::withLoadersReadLock(void () block_pointer)  (in dyld_sim) + 60  [0x101be939c]
+    +         !     :           |       +       ! :                 2 invocation function for block in dyld4::APIs::findImageMappedAt(void const*, dyld3::MachOLoaded const**, bool*, char const**, void
+    +         !     :           |       +       ! :                 | 2 dyld4::JustInTimeLoader::contains(dyld4::RuntimeState&, void const*, void const**, unsigned long long*, unsigned char*) const  (
+    +         !     :           |       +       ! :                 |   2 mach_o::UnsafeHeader::preferredLoadAddress() const  (in dyld_sim) + 96  [0x101c18a04]
+    +         !     :           |       +       ! :                 |     2 mach_o::UnsafeHeader::forEachSegment(void (mach_o::UnsafeHeader::SegmentInfo const&, bool&) block_pointer) const  (in dyld_s
+    +         !     :           |       +       ! :                 |       2 mach_o::UnsafeHeader::forEachLoadCommand(void (load_command const*, bool&) block_pointer) const  (in dyld_sim) + 44,120  [
+    +         !     :           |       +       ! :                 1 dyld4::JustInTimeLoader::contains(dyld4::RuntimeState&, void const*, void const**, unsigned long long*, unsigned char*) const  (in
+    +         !     :           |       +       ! 1 caulk::alloc::registerAllocatorStateDump(caulk::alloc::memory_resource*, char const*, char const*)  (in caulk) + 132  [0x1bbf13900]
+    +         !     :           |       +       !   1 ???  (in libsystem_notify.dylib)  load address 0x18341a000 + 0x43c0  [0x18341e3c0]
+    +         !     :           |       +       !     1 ???  (in libsystem_notify.dylib)  load address 0x18341a000 + 0x475c  [0x18341e75c]
+    +         !     :           |       +       !       1 mach_msg  (in libsystem_kernel.dylib) + 20  [0x1018b8ef0]
+    +         !     :           |       +       !         1 mach_msg_overwrite  (in libsystem_kernel.dylib) + 484  [0x1018c0c44]
+    +         !     :           |       +       !           1 mach_msg2_internal  (in libsystem_kernel.dylib) + 72  [0x1018c9e84]
+    +         !     :           |       +       !             1 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x1018b8b70]
+    +         !     :           |       +       1 caulk::alloc::init_realtime_safe_resource()  (in caulk) + 248  [0x1bbf13494]
+    +         !     :           |       +         1 caulk::concurrent::skiplist<unsigned long, caulk::alloc::chunk_allocator<caulk::alloc::global_page_cache, caulk::alloc::bitmap_allocator, caulk::all
+    +         !     :           |       +           1 caulk::concurrent::skiplist<unsigned long, caulk::alloc::chunk_allocator<caulk::alloc::global_page_cache, caulk::alloc::bitmap_allocator, caulk::a

@@ -1,0 +1,90 @@
+Analysis of sampling BrowserA (pid 33182) every 1 millisecond
+Process:         BrowserA [33182]
+Path:            /Users/USER/Library/Developer/CoreSimulator/Devices/8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F/data/Containers/Bundle/Application/4917A639-E0EC-4437-AD74-2884DE68AAFF/BrowserA.app/BrowserA
+Load Address:    0x100700000
+Identifier:      app.browsera.ios
+Version:         1.0 (1)
+Code Type:       ARM64
+Platform:        iOS Simulator
+Parent Process:  launchd_sim [2087]
+Target Type:     live task
+
+Date/Time:       2026-12-29 08:42:15.366 +0000
+Launch Time:     2026-12-29 08:42:00.971 +0000
+OS Version:      macOS 26.7.3 (25G342)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+
+Physical footprint:         80.3M
+Physical footprint (peak):  81.2M
+Idle exit:                  untracked
+----
+
+Call graph:
+    365 Thread_92745   DispatchQueue_1: com.apple.main-thread  (serial)
+    + 365 start  (in dyld) + 6992  [0x1017804e4]
+    +   365 start_sim  (in dyld_sim) + 20  [0x1015a70e4]
+    +     365 main  (in BrowserA) + 36  [0x1007a9260]  BrowserAApp.swift:0
+    +       365 static App.main()  (in SwiftUI) + 148  [0x1d2c5f094]
+    +         365 runApp<A>(_:)  (in SwiftUI) + 180  [0x1d2ecdd18]
+    +           365 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 164  [0x1d2ecdfa4]
+    +             365 UIApplicationMain  (in UIKitCore) + 120  [0x186b9f910]
+    +               365 -[UIApplication _run]  (in UIKitCore) + 776  [0x1864a54cc]
+    +                 365 GSEventRunModal  (in GraphicsServices) + 116  [0x1933599c0]
+    +                   365 _CFRunLoopRunSpecificWithOptions  (in CoreFoundation) + 496  [0x18041c904]
+    +                     341 __CFRunLoopRun  (in CoreFoundation) + 1128  [0x180421978]
+    +                     ! 341 __CFRunLoopServiceMachPort  (in CoreFoundation) + 156  [0x1804227c0]
+    +                     !   341 mach_msg  (in libsystem_kernel.dylib) + 20  [0x10145cef0]
+    +                     !     341 mach_msg_overwrite  (in libsystem_kernel.dylib) + 484  [0x101464c44]
+    +                     !       341 mach_msg2_internal  (in libsystem_kernel.dylib) + 72  [0x10146de84]
+    +                     !         341 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x10145cb70]
+    +                     24 __CFRunLoopRun  (in CoreFoundation) + 2280  [0x180421df8]
+    +                       24 __CFRunLoopDoBlocks  (in CoreFoundation) + 340  [0x1804224b4]
+    +                         24 __CFRUNLOOP_IS_CALLING_OUT_TO_A_BLOCK__  (in CoreFoundation) + 20  [0x180422d28]
+    +                           23 __XCTPerformOnMainRunLoop_block_invoke  (in XCTAutomationSupport) + 392  [0x1319ffca4]
+    +                           : 16 __90-[XCTElementQuery matchingSnapshotsInSnapshotTree:relatedElements:noMatchesMessage:error:]_block_invoke  (in XCTAutomationSupport) + 156  [0x1319e2a24]
+    +                           : | 16 +[XCTRuntimeIssueContext captureIssuesWithContext:inScope:]  (in XCTAutomationSupport) + 196  [0x1319ec7ec]
+    +                           : |   16 __90-[XCTElementQuery matchingSnapshotsInSnapshotTree:relatedElements:noMatchesMessage:error:]_block_invoke_2  (in XCTAutomationSupport) + 328  [0x1319e2b90]
+    +                           : |     16 -[XCTElementQuery _firstMatchingSnapshotForInput:transformersSubarrays:relatedElements:noMatchesMessage:error:]  (in XCTAutomationSupport) + 256  [0x1319e323
+    +                           : |       14 -[XCTElementQuery _firstMatchingSnapshotForInput:transformers:relatedElements:noMatchesMessage:error:]  (in XCTAutomationSupport) + 848  [0x1319e3884]
+    +                           : |       + 12 -[XCTFilteringTransformerIterator nextMatch]  (in XCTAutomationSupport) + 100  [0x1319dc758]
+    +                           : |       + ! 11 -[NSComparisonPredicate evaluateWithObject:substitutionVariables:]  (in Foundation) + 276  [0x18104d1bc]
+    +                           : |       + ! : 11 -[NSKeyPathExpression expressionValueWithObject:context:]  (in Foundation) + 216  [0x18109e7bc]
+    +                           : |       + ! :   11 -[NSFunctionExpression expressionValueWithObject:context:]  (in Foundation) + 2388  [0x181085144]
+    +                           : |       + ! :     11 -[NSObject(NSKeyValueCoding) valueForKey:]  (in Foundation) + 260  [0x1810aad78]
+    +                           : |       + ! :       11 _NSGetUnsignedLongLongValueWithMethod  (in Foundation) + 72  [0x1810a5930]
+    +                           : |       + ! :         6 -[XCElementSnapshot elementType]  (in XCTAutomationSupport) + 200  [0x1319f6a28]
+    +                           : |       + ! :         | 6 -[XCTAutomationSession attributesForElement:attributes:error:]  (in XCTAutomationSupport) + 76  [0x131a06ca4]
+    +                           : |       + ! :         |   3 -[XCTAccessibilityFramework attributesForElement:attributes:error:]  (in XCTAutomationSupport) + 360  [0x1319ded28]
+    +                           : |       + ! :         |   + 3 -[XCTAccessibilityFramework attributes:forElement:error:]  (in XCTAutomationSupport) + 128  [0x1319dff2c]
+    +                           : |       + ! :         |   +   3 AXUIElementCopyMultipleAttributeValues  (in AXRuntime) + 584  [0x1938ee088]
+    +                           : |       + ! :         |   +     3 _AXXMIGCopyMultipleAttributeValues  (in AXRuntime) + 596  [0x1938f3960]
+    +                           : |       + ! :         |   +       3 _handleNonMainThreadCallback  (in AXRuntime) + 52  [0x1938f35e0]
+    +                           : |       + ! :         |   +         3 ___AXXMIGCopyMultipleAttributeValues_block_invoke  (in AXRuntime) + 60  [0x1938f3a60]
+    +                           : |       + ! :         |   +           3 _copyMultipleAttributeValuesCallback  (in UIAccessibility) + 552  [0x1952685b4]
+    +                           : |       + ! :         |   +             3 -[NSObject(AXPrivCategory) _iosAccessibilityAttributeValue:]  (in UIAccessibility) + 9164  [0x19528d998]
+    +                           : |       + ! :         |   +               3 -[NSObject(UIAccessibilityAutomation) _accessibilityUserTestingElementBaseType]  (in UIAccessibility) + 92  [0x1952b6f7c]
+    +                           : |       + ! :         |   +                 3 +[NSBundle bundleForClass:]  (in Foundation) + 136  [0x18103e0d8]
+    +                           : |       + ! :         |   +                   3 class_getImageName  (in libobjc.A.dylib) + 40  [0x180058f5c]
+    +                           : |       + ! :         |   +                     3 internal_class_getImageName(objc_class*, char const**)  (in libobjc.A.dylib) + 20  [0x180058f1c]
+    +                           : |       + ! :         |   +                       3 dyld4::APIs::dyld_image_path_containing_address(void const*)  (in dyld_sim) + 68  [0x10159f184]
+    +                           : |       + ! :         |   +                         3 dyld4::APIs::findImageMappedAt(void const*, dyld3::MachOLoaded const**, bool*, char const**, void const**, unsig
+    +                           : |       + ! :         |   +                           3 dyld4::RuntimeLocks::withLoadersReadLock(void () block_pointer)  (in dyld_sim) + 60  [0x1015ad39c]
+    +                           : |       + ! :         |   +                             3 invocation function for block in dyld4::APIs::findImageMappedAt(void const*, dyld3::MachOLoaded const**, boo
+    +                           : |       + ! :         |   +                               2 dyld4::JustInTimeLoader::contains(dyld4::RuntimeState&, void const*, void const**, unsigned long long*, un
+    +                           : |       + ! :         |   +                               ! 2 mach_o::UnsafeHeader::forEachSegment(void (mach_o::UnsafeHeader::SegmentInfo const&, bool&) block_pointe
+    +                           : |       + ! :         |   +                               !   2 mach_o::UnsafeHeader::forEachLoadCommand(void (load_command const*, bool&) block_pointer) const  (in d
+    +                           : |       + ! :         |   +                               1 dyld4::JustInTimeLoader::contains(dyld4::RuntimeState&, void const*, void const**, unsigned long long*, un
+    +                           : |       + ! :         |   +                                 1 mach_o::UnsafeHeader::preferredLoadAddress() const  (in dyld_sim) + 96  [0x1015dca04]
+    +                           : |       + ! :         |   +                                   1 mach_o::UnsafeHeader::forEachSegment(void (mach_o::UnsafeHeader::SegmentInfo const&, bool&) block_poin
+    +                           : |       + ! :         |   +                                     1 mach_o::UnsafeHeader::forEachLoadCommand(void (load_command const*, bool&) block_pointer) const  (in
+    +                           : |       + ! :         |   +                                       1 invocation function for block in mach_o::UnsafeHeader::forEachSegment(void (mach_o::UnsafeHeader::
+    +                           : |       + ! :         |   +                                         1 <deduplicated_symbol>  (in dyld_sim) + 20  [0x1015d2e28]
+    +                           : |       + ! :         |   2 -[XCTAccessibilityFramework attributesForElement:attributes:error:]  (in XCTAutomationSupport) + 524  [0x1319dedcc]
+    +                           : |       + ! :         |   + 2 _os_log_impl  (in libsystem_trace.dylib) + 20  [0x1800b74e4]
+    +                           : |       + ! :         |   +   2 _os_log  (in libsystem_trace.dylib) + 156  [0x1800b4280]
+    +                           : |       + ! :         |   +     1 _os_log_impl_flatten_and_send  (in libsystem_trace.dylib) + 9660  [0x1800b6854]
+    +                           : |       + ! :         |   +     ! 1 _os_log_impl_mirror_to_stderr  (in libsystem_trace.dylib) + 364  [0x1800b70c4]
+    +                           : |       + ! :         |   +     !   1 os_trace_blob_add_localtime  (in libsystem_trace.dylib) + 84  [0x1800ab514]
+    +                           : |       + ! :         |   +     !     1 localtime_r  (in libsystem_c.dylib) + 48  [0x1801556a0]
+    +                           : |       + ! :         |   +     !       1 tzsetwall_basic  (in libsystem_c.dylib) + 72  [0x1801537e4]

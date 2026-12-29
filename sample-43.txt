@@ -1,0 +1,90 @@
+Analysis of sampling BrowserA (pid 41063) every 1 millisecond
+Process:         BrowserA [41063]
+Path:            /Users/USER/Library/Developer/CoreSimulator/Devices/8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F/data/Containers/Bundle/Application/4917A639-E0EC-4437-AD74-2884DE68AAFF/BrowserA.app/BrowserA
+Load Address:    0x100900000
+Identifier:      app.browsera.ios
+Version:         1.0 (1)
+Code Type:       ARM64
+Platform:        iOS Simulator
+Parent Process:  launchd_sim [2087]
+Target Type:     live task
+
+Date/Time:       2026-12-29 08:44:59.157 +0000
+Launch Time:     2026-12-29 08:44:57.141 +0000
+OS Version:      macOS 26.7.3 (25G342)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+
+Physical footprint:         67.4M
+Physical footprint (peak):  70.6M
+Idle exit:                  untracked
+----
+
+Call graph:
+    271 Thread_112485   DispatchQueue_1: com.apple.main-thread  (serial)
+    + 263 start  (in dyld) + 6992  [0x101a744e4]
+    + ! 263 start_sim  (in dyld_sim) + 20  [0x1017a70e4]
+    + !   263 main  (in BrowserA) + 36  [0x1009a9260]  BrowserAApp.swift:0
+    + !     263 static App.main()  (in SwiftUI) + 148  [0x1d2c5f094]
+    + !       263 runApp<A>(_:)  (in SwiftUI) + 180  [0x1d2ecdd18]
+    + !         263 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 164  [0x1d2ecdfa4]
+    + !           263 UIApplicationMain  (in UIKitCore) + 120  [0x186b9f910]
+    + !             263 -[UIApplication _run]  (in UIKitCore) + 776  [0x1864a54cc]
+    + !               263 GSEventRunModal  (in GraphicsServices) + 116  [0x1933599c0]
+    + !                 263 _CFRunLoopRunSpecificWithOptions  (in CoreFoundation) + 496  [0x18041c904]
+    + !                   263 __CFRunLoopRun  (in CoreFoundation) + 788  [0x180421824]
+    + !                     263 __CFRunLoopDoBlocks  (in CoreFoundation) + 340  [0x1804224b4]
+    + !                       263 __CFRUNLOOP_IS_CALLING_OUT_TO_A_BLOCK__  (in CoreFoundation) + 20  [0x180422d28]
+    + !                         263 __34-[UIApplication _firstCommitBlock]_block_invoke_2  (in UIKitCore) + 32  [0x1864becdc]
+    + !                           263 CA::Transaction::commit()  (in QuartzCore) + 632  [0x18cef88f0]
+    + !                             263 CA::Context::commit_transaction(CA::Transaction*, double, double*)  (in QuartzCore) + 560  [0x18cecacc8]
+    + !                               263 CA::Layer::layout_and_display_if_needed(CA::Transaction*)  (in QuartzCore) + 156  [0x18cfb2978]
+    + !                                 263 CA::Layer::update_if_needed_(CA::Transaction*, CA::LayerUpdateReason)  (in QuartzCore) + 600  [0x18cfa6d94]
+    + !                                   263 CA::Layer::perform_update_(CA::Layer*, CALayer*, unsigned int, CA::LayerUpdateReason, CA::Transaction*)  (in QuartzCore) + 456  [0x18cfa7548]
+    + !                                     263 -[UIView(CALayerDelegate) layoutSublayersOfLayer:]  (in UIKitCore) + 2648  [0x186ab0548]
+    + !                                       263 ???  (in UIKitCore)  load address 0x185289000 + 0x3c511c  [0x18564e11c]
+    + !                                         263 ???  (in UIKitCore)  load address 0x185289000 + 0x3c4d74  [0x18564dd74]
+    + !                                           263 @objc _UIHostingView.layoutSubviews()  (in SwiftUI) + 32  [0x1d3474ac0]
+    + !                                             263 _UIHostingView.layoutSubviews()  (in SwiftUI) + 80  [0x1d3474a8c]
+    + !                                               263 ???  (in UIKitCore)  load address 0x185289000 + 0x14c250  [0x1853d5250]
+    + !                                                 263 ViewGraphRootValueUpdater.render(interval:updateDisplayList:targetTimestamp:)  (in SwiftUICore) + 460  [0x1d43be2c0]
+    + !                                                   263 closure #1 in ViewGraphRootValueUpdater.render(interval:updateDisplayList:targetTimestamp:)  (in SwiftUICore) + 712  [0x1d43bfbc0]
+    + !                                                     263 ViewGraph.updateOutputs(at:)  (in SwiftUICore) + 156  [0x1d43c5ac0]
+    + !                                                       263 specialized GraphHost.runTransaction(_:do:id:)  (in SwiftUICore) + 324  [0x1d3f37cfc]
+    + !                                                         263 AG::Subgraph::update(unsigned int)  (in AttributeGraph) + 952  [0x1c42da590]
+    + !                                                           263 AG::Graph::UpdateStack::update()  (in AttributeGraph) + 488  [0x1c42cb6c0]
+    + !                                                             263 specialized implicit closure #1 in closure #1 in closure #1 in Attribute.init<A>(_:)  (in SwiftUICore) + 20  [0x1d404c870]
+    + !                                                               263 AnimatableFrameAttribute.updateValue()  (in SwiftUICore) + 64  [0x1d40c8684]
+    + !                                                                 263 AGGraphGetValue  (in AttributeGraph) + 236  [0x1c42eaaa4]
+    + !                                                                   263 AG::Graph::input_value_ref_slow(AG::data::ptr<AG::Node>, AG::AttributeID, unsigned int, unsigned int, AGSwiftMetadata cons
+    + !                                                                     263 AG::Graph::update_attribute(AG::data::ptr<AG::Node>, unsigned int)  (in AttributeGraph) + 352  [0x1c42cbda8]
+    + !                                                                       263 AG::Graph::UpdateStack::update()  (in AttributeGraph) + 488  [0x1c42cb6c0]
+    + !                                                                         263 specialized implicit closure #1 in closure #1 in closure #1 in Attribute.init<A>(_:)  (in SwiftUICore) + 48  [0x1d3e
+    + !                                                                           263 specialized UnaryPositionAwareChildGeometry.value.getter  (in SwiftUICore) + 148  [0x1d3e258c8]
+    + !                                                                             263 AGGraphGetValue  (in AttributeGraph) + 236  [0x1c42eaaa4]
+    + !                                                                               263 AG::Graph::input_value_ref_slow(AG::data::ptr<AG::Node>, AG::AttributeID, unsigned int, unsigned int, AGSwiftM
+    + !                                                                                 263 AG::Graph::update_attribute(AG::data::ptr<AG::Node>, unsigned int)  (in AttributeGraph) + 352  [0x1c42cbda8]
+    + !                                                                                   263 AG::Graph::UpdateStack::update()  (in AttributeGraph) + 488  [0x1c42cb6c0]
+    + !                                                                                     263 specialized implicit closure #1 in closure #1 in closure #1 in Attribute.init<A>(_:)  (in SwiftUICore) +
+    + !                                                                                       263 SecondaryLayerGeometryQuery.value.getter  (in SwiftUICore) + 164  [0x1d3b724dc]
+    + !                                                                                         263 AGGraphGetValue  (in AttributeGraph) + 236  [0x1c42eaaa4]
+    + !                                                                                           263 AG::Graph::input_value_ref_slow(AG::data::ptr<AG::Node>, AG::AttributeID, unsigned int, unsigned i
+    + !                                                                                             263 AG::Graph::update_attribute(AG::data::ptr<AG::Node>, unsigned int)  (in AttributeGraph) + 352  [
+    + !                                                                                               263 AG::Graph::UpdateStack::update()  (in AttributeGraph) + 488  [0x1c42cb6c0]
+    + !                                                                                                 263 specialized implicit closure #1 in closure #1 in closure #1 in Attribute.init<A>(_:)  (in Sw
+    + !                                                                                                   263 DynamicLayoutViewChildGeometry.updateValue()  (in SwiftUICore) + 244  [0x1d3dc2d74]
+    + !                                                                                                     263 AGGraphGetValue  (in AttributeGraph) + 236  [0x1c42eaaa4]
+    + !                                                                                                       263 AG::Graph::input_value_ref_slow(AG::data::ptr<AG::Node>, AG::AttributeID, unsigned int
+    + !                                                                                                         263 AG::Graph::update_attribute(AG::data::ptr<AG::Node>, unsigned int)  (in AttributeGra
+    + !                                                                                                           263 AG::Graph::UpdateStack::update()  (in AttributeGraph) + 488  [0x1c42cb6c0]
+    + !                                                                                                             263 specialized implicit closure #1 in closure #1 in closure #1 in Attribute.init<A>
+    + !                                                                                                               263 AGGraphGetValue  (in AttributeGraph) + 236  [0x1c42eaaa4]
+    + !                                                                                                                 263 AG::Graph::input_value_ref_slow(AG::data::ptr<AG::Node>, AG::AttributeID, un
+    + !                                                                                                                   263 AG::Graph::update_attribute(AG::data::ptr<AG::Node>, unsigned int)  (in At
+    + !                                                                                                                     263 AG::Graph::UpdateStack::update()  (in AttributeGraph) + 488  [0x1c42cb6c
+    + !                                                                                                                       263 specialized implicit closure #1 in closure #1 in closure #1 in Attribu
+    + !                                                                                                                         263 RootGeometry.value.getter  (in SwiftUICore) + 548  [0x1d43cc1ac]
+    + !                                                                                                                           263 LayoutEngineBox.sizeThatFits(_:)  (in SwiftUICore) + 76  [0x1d418f
+    + !                                                                                                                             263 ViewLayoutEngine.sizeThatFits(_:)  (in SwiftUICore) + 712  [0x1d
+    + !                                                                                                                               263 closure #1 in ViewLayoutEngine.sizeThatFits(_:)  (in SwiftUICo
+    + !                                                                                                                                 263 <deduplicated_symbol>  (in SwiftUICore) + 88  [0x1d3b9874c]

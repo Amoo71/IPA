@@ -1,0 +1,90 @@
+Analysis of sampling BrowserA (pid 16551) every 1 millisecond
+Process:         BrowserA [16551]
+Path:            /Users/USER/Library/Developer/CoreSimulator/Devices/8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F/data/Containers/Bundle/Application/4917A639-E0EC-4437-AD74-2884DE68AAFF/BrowserA.app/BrowserA
+Load Address:    0x104134000
+Identifier:      app.browsera.ios
+Version:         1.0 (1)
+Code Type:       ARM64
+Platform:        iOS Simulator
+Parent Process:  launchd_sim [2087]
+Target Type:     live task
+
+Date/Time:       2026-12-29 08:36:47.058 +0000
+Launch Time:     2026-12-29 08:34:33.213 +0000
+OS Version:      macOS 26.7.3 (25G342)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+
+Physical footprint:         98.9M
+Physical footprint (peak):  100.1M
+Idle exit:                  untracked
+----
+
+Call graph:
+    330 Thread_50911   DispatchQueue_1: com.apple.main-thread  (serial)
+    + 330 start  (in dyld) + 6992  [0x1052384e4]
+    +   330 start_sim  (in dyld_sim) + 20  [0x104fdb0e4]
+    +     330 main  (in BrowserA) + 36  [0x1041dd260]  BrowserAApp.swift:0
+    +       330 static App.main()  (in SwiftUI) + 148  [0x1d2c5f094]
+    +         330 runApp<A>(_:)  (in SwiftUI) + 180  [0x1d2ecdd18]
+    +           330 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 164  [0x1d2ecdfa4]
+    +             330 UIApplicationMain  (in UIKitCore) + 120  [0x186b9f910]
+    +               330 -[UIApplication _run]  (in UIKitCore) + 776  [0x1864a54cc]
+    +                 330 GSEventRunModal  (in GraphicsServices) + 116  [0x1933599c0]
+    +                   330 _CFRunLoopRunSpecificWithOptions  (in CoreFoundation) + 496  [0x18041c904]
+    +                     311 __CFRunLoopRun  (in CoreFoundation) + 1128  [0x180421978]
+    +                     ! 311 __CFRunLoopServiceMachPort  (in CoreFoundation) + 156  [0x1804227c0]
+    +                     !   311 mach_msg  (in libsystem_kernel.dylib) + 20  [0x104e90ef0]
+    +                     !     311 mach_msg_overwrite  (in libsystem_kernel.dylib) + 484  [0x104e98c44]
+    +                     !       311 mach_msg2_internal  (in libsystem_kernel.dylib) + 72  [0x104ea1e84]
+    +                     !         311 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x104e90b70]
+    +                     19 __CFRunLoopRun  (in CoreFoundation) + 2280  [0x180421df8]
+    +                       19 __CFRunLoopDoBlocks  (in CoreFoundation) + 340  [0x1804224b4]
+    +                         19 __CFRUNLOOP_IS_CALLING_OUT_TO_A_BLOCK__  (in CoreFoundation) + 20  [0x180422d28]
+    +                           18 __XCTPerformOnMainRunLoop_block_invoke  (in XCTAutomationSupport) + 392  [0x1065efca4]
+    +                           : 18 __90-[XCTElementQuery matchingSnapshotsInSnapshotTree:relatedElements:noMatchesMessage:error:]_block_invoke  (in XCTAutomationSupport) + 156  [0x1065d2a24]
+    +                           :   18 +[XCTRuntimeIssueContext captureIssuesWithContext:inScope:]  (in XCTAutomationSupport) + 196  [0x1065dc7ec]
+    +                           :     18 __90-[XCTElementQuery matchingSnapshotsInSnapshotTree:relatedElements:noMatchesMessage:error:]_block_invoke_2  (in XCTAutomationSupport) + 328  [0x1065d2b90]
+    +                           :       18 -[XCTElementQuery _firstMatchingSnapshotForInput:transformersSubarrays:relatedElements:noMatchesMessage:error:]  (in XCTAutomationSupport) + 256  [0x1065d323
+    +                           :         16 -[XCTElementQuery _firstMatchingSnapshotForInput:transformers:relatedElements:noMatchesMessage:error:]  (in XCTAutomationSupport) + 848  [0x1065d3884]
+    +                           :         | 13 -[XCTFilteringTransformerIterator nextMatch]  (in XCTAutomationSupport) + 100  [0x1065cc758]
+    +                           :         | + 13 -[NSComparisonPredicate evaluateWithObject:substitutionVariables:]  (in Foundation) + 276  [0x18104d1bc]
+    +                           :         | +   13 -[NSKeyPathExpression expressionValueWithObject:context:]  (in Foundation) + 216  [0x18109e7bc]
+    +                           :         | +     13 -[NSFunctionExpression expressionValueWithObject:context:]  (in Foundation) + 2388  [0x181085144]
+    +                           :         | +       13 -[NSObject(NSKeyValueCoding) valueForKey:]  (in Foundation) + 260  [0x1810aad78]
+    +                           :         | +         13 _NSGetUnsignedLongLongValueWithMethod  (in Foundation) + 72  [0x1810a5930]
+    +                           :         | +           6 -[XCElementSnapshot elementType]  (in XCTAutomationSupport) + 200  [0x1065e6a28]
+    +                           :         | +           ! 6 -[XCTAutomationSession attributesForElement:attributes:error:]  (in XCTAutomationSupport) + 76  [0x1065f6ca4]
+    +                           :         | +           !   5 -[XCTAccessibilityFramework attributesForElement:attributes:error:]  (in XCTAutomationSupport) + 524  [0x1065cedcc]
+    +                           :         | +           !   : 5 _os_log_impl  (in libsystem_trace.dylib) + 20  [0x1800b74e4]
+    +                           :         | +           !   :   5 _os_log  (in libsystem_trace.dylib) + 156  [0x1800b4280]
+    +                           :         | +           !   :     5 _os_log_impl_flatten_and_send  (in libsystem_trace.dylib) + 9660  [0x1800b6854]
+    +                           :         | +           !   :       4 _os_log_impl_mirror_to_stderr  (in libsystem_trace.dylib) + 552  [0x1800b7180]
+    +                           :         | +           !   :       | 4 _os_trace_writev  (in libsystem_trace.dylib) + 92  [0x1800b93cc]
+    +                           :         | +           !   :       |   4 writev  (in libsystem_kernel.dylib) + 8  [0x104e94600]
+    +                           :         | +           !   :       1 _os_log_impl_mirror_to_stderr  (in libsystem_trace.dylib) + 488  [0x1800b7140]
+    +                           :         | +           !   :         1 _os_log_impl_compose  (in libsystem_trace.dylib) + 108  [0x1800b7490]
+    +                           :         | +           !   :           1 os_log_fmt_compose  (in libsystem_trace.dylib) + 2636  [0x1800af57c]
+    +                           :         | +           !   :             1 os_trace_blob_add_slow  (in libsystem_trace.dylib) + 88  [0x1800aaefc]
+    +                           :         | +           !   :               1 os_trace_blob_grow  (in libsystem_trace.dylib) + 144  [0x1800aae38]
+    +                           :         | +           !   :                 1 _xzm_xzone_malloc  (in libsystem_malloc.dylib) + 268  [0x1801e9cec]
+    +                           :         | +           !   1 -[XCTAccessibilityFramework attributesForElement:attributes:error:]  (in XCTAutomationSupport) + 360  [0x1065ced28]
+    +                           :         | +           !     1 -[XCTAccessibilityFramework attributes:forElement:error:]  (in XCTAutomationSupport) + 128  [0x1065cff2c]
+    +                           :         | +           !       1 AXUIElementCopyMultipleAttributeValues  (in AXRuntime) + 584  [0x1938ee088]
+    +                           :         | +           !         1 _AXXMIGCopyMultipleAttributeValues  (in AXRuntime) + 596  [0x1938f3960]
+    +                           :         | +           !           1 _handleNonMainThreadCallback  (in AXRuntime) + 52  [0x1938f35e0]
+    +                           :         | +           !             1 ___AXXMIGCopyMultipleAttributeValues_block_invoke  (in AXRuntime) + 60  [0x1938f3a60]
+    +                           :         | +           !               1 _copyMultipleAttributeValuesCallback  (in UIAccessibility) + 828  [0x1952686c8]
+    +                           :         | +           !                 1 _os_signpost_emit_with_name_impl  (in libsystem_trace.dylib) + 28  [0x1800b77e0]
+    +                           :         | +           !                   1 __os_signpost_emit_impl  (in libsystem_trace.dylib) + 188  [0x1800b77a4]
+    +                           :         | +           !                     1 _os_log_impl_flatten_and_send  (in libsystem_trace.dylib) + 8976  [0x1800b65a8]
+    +                           :         | +           !                       1 voucher_activity_trace_v_2  (in libdispatch.dylib) + 1144  [0x1801af32c]
+    +                           :         | +           !                         1 pthread_threadid_np  (in libsystem_pthread.dylib) + 184  [0x105a2d618]
+    +                           :         | +           6 -[XCElementSnapshot elementType]  (in XCTAutomationSupport) + 932  [0x1065e6d04]
+    +                           :         | +           ! 6 _os_log_impl  (in libsystem_trace.dylib) + 20  [0x1800b74e4]
+    +                           :         | +           !   6 _os_log  (in libsystem_trace.dylib) + 156  [0x1800b4280]
+    +                           :         | +           !     4 _os_log_impl_flatten_and_send  (in libsystem_trace.dylib) + 9660  [0x1800b6854]
+    +                           :         | +           !     : 4 _os_log_impl_mirror_to_stderr  (in libsystem_trace.dylib) + 552  [0x1800b7180]
+    +                           :         | +           !     :   4 _os_trace_writev  (in libsystem_trace.dylib) + 92  [0x1800b93cc]
+    +                           :         | +           !     :     4 writev  (in libsystem_kernel.dylib) + 8  [0x104e94600]
+    +                           :         | +           !     1 _os_log_impl_flatten_and_send  (in libsystem_trace.dylib) + 2236  [0x1800b4b54]

@@ -1,0 +1,5 @@
+Query chain:
+ →Find: Target Application 'app.browsera.ios'
+  ↪︎Find: Descendants matching type Button
+    ↪︎Find: Elements matching predicate 'label ==[c] "Player" OR label BEGINSWITH[c] "Player"'
+      ↪︎Find: First Match

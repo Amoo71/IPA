@@ -1,0 +1,90 @@
+Analysis of sampling BrowserA (pid 50002) every 1 millisecond
+Process:         BrowserA [50002]
+Path:            /Users/USER/Library/Developer/CoreSimulator/Devices/8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F/data/Containers/Bundle/Application/4917A639-E0EC-4437-AD74-2884DE68AAFF/BrowserA.app/BrowserA
+Load Address:    0x102534000
+Identifier:      app.browsera.ios
+Version:         1.0 (1)
+Code Type:       ARM64
+Platform:        iOS Simulator
+Parent Process:  launchd_sim [2087]
+Target Type:     live task
+
+Date/Time:       2026-12-29 08:49:01.425 +0000
+Launch Time:     2026-12-29 08:48:51.200 +0000
+OS Version:      macOS 26.7.3 (25G342)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+----
+
+Call graph:
+    374 Thread_135696   DispatchQueue_1: com.apple.main-thread  (serial)
+    + 374 start  (in dyld) + 6992  [0x1034744e4]
+    +   374 start_sim  (in dyld_sim) + 20  [0x1035b70e4]
+    +     374 main  (in BrowserA) + 36  [0x1025dd260]  BrowserAApp.swift:0
+    +       374 static App.main()  (in SwiftUI) + 148  [0x1d2c5f094]
+    +         374 runApp<A>(_:)  (in SwiftUI) + 180  [0x1d2ecdd18]
+    +           374 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 164  [0x1d2ecdfa4]
+    +             374 UIApplicationMain  (in UIKitCore) + 120  [0x186b9f910]
+    +               374 -[UIApplication _run]  (in UIKitCore) + 776  [0x1864a54cc]
+    +                 374 GSEventRunModal  (in GraphicsServices) + 116  [0x1933599c0]
+    +                   374 _CFRunLoopRunSpecificWithOptions  (in CoreFoundation) + 496  [0x18041c904]
+    +                     361 __CFRunLoopRun  (in CoreFoundation) + 1128  [0x180421978]
+    +                     ! 361 __CFRunLoopServiceMachPort  (in CoreFoundation) + 156  [0x1804227c0]
+    +                     !   361 mach_msg  (in libsystem_kernel.dylib) + 20  [0x103290ef0]
+    +                     !     361 mach_msg_overwrite  (in libsystem_kernel.dylib) + 484  [0x103298c44]
+    +                     !       361 mach_msg2_internal  (in libsystem_kernel.dylib) + 72  [0x1032a1e84]
+    +                     !         361 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x103290b70]
+    +                     13 __CFRunLoopRun  (in CoreFoundation) + 1884  [0x180421c6c]
+    +                       13 __CFRUNLOOP_IS_SERVICING_THE_MAIN_DISPATCH_QUEUE__  (in CoreFoundation) + 12  [0x180422a94]
+    +                         13 _dispatch_main_queue_callback_4CF  (in libdispatch.dylib) + 40  [0x180195890]
+    +                           13 _dispatch_main_queue_drain  (in libdispatch.dylib) + 1172  [0x180195d34]
+    +                             13 <deduplicated_symbol>  (in libdispatch.dylib) + 24  [0x1801bd748]
+    +                               13 _dispatch_client_callout  (in libdispatch.dylib) + 12  [0x1801a0e98]
+    +                                 13 _dispatch_call_block_and_release  (in libdispatch.dylib) + 24  [0x1801866a0]
+    +                                   13 -[AXBinaryMonitor _handleLoadedImagePath:]  (in AXCoreUtilities) + 356  [0x192abf750]
+    +                                     13 -[AXBinaryMonitor _applyHandlerBlocks:handlerMap:]  (in AXCoreUtilities) + 172  [0x192abf574]
+    +                                       13 __54+[AXMobileQuickLookGlue accessibilityInitializeBundle]_block_invoke_4  (in QuickLook) + 116  [0x133a1d1e4]
+    +                                         13 +[NSBundle bundleWithIdentifier:]  (in Foundation) + 32  [0x18103d4b8]
+    +                                           13 _CFBundleGetBundleWithIdentifier  (in CoreFoundation) + 232  [0x1803af954]
+    +                                             12 _CFBundleEnsureBundlesUpToDateWithHint  (in CoreFoundation) + 40  [0x1803b1924]
+    +                                             : 12 _CFBundleEnsureBundlesExistForImagePaths  (in CoreFoundation) + 60  [0x1803b25a4]
+    +                                             :   11 _CFBundleEnsureBundleExistsForImagePath  (in CoreFoundation) + 64  [0x1803b1ed0]
+    +                                             :   | 6 _CFBundleCreate  (in CoreFoundation) + 372  [0x1803afd70]
+    +                                             :   | + 6 _CFBundleGetBundleVersionForURL  (in CoreFoundation) + 376  [0x1803b38a0]
+    +                                             :   | +   6 _CFIterateDirectory  (in CoreFoundation) + 96  [0x1803def78]
+    +                                             :   | +     6 readdir  (in libsystem_c.dylib) + 36  [0x1801303a4]
+    +                                             :   | +       6 _readdir_unlocked  (in libsystem_c.dylib) + 220  [0x1801302b0]
+    +                                             :   | +         6 __getdirentries64  (in libsystem_kernel.dylib) + 8  [0x103292670]
+    +                                             :   | 5 _CFBundleCreate  (in CoreFoundation) + 652  [0x1803afe88]
+    +                                             :   |   5 CFBundleGetInfoDictionary  (in CoreFoundation) + 44  [0x180537d8c]
+    +                                             :   |     5 _CFBundleRefreshInfoDictionaryAlreadyLocked  (in CoreFoundation) + 148  [0x180537e6c]
+    +                                             :   |       5 _CFBundleCopyInfoDictionaryInDirectoryWithVersion  (in CoreFoundation) + 1528  [0x180537220]
+    +                                             :   |         5 _CFDataCreateFromURL  (in CoreFoundation) + 80  [0x180491428]
+    +                                             :   |           3 _CFReadBytesFromFile  (in CoreFoundation) + 360  [0x1803ddda4]
+    +                                             :   |           ! 3 read  (in libsystem_kernel.dylib) + 8  [0x1032916cc]
+    +                                             :   |           1 _CFReadBytesFromFile  (in CoreFoundation) + 84  [0x1803ddc90]
+    +                                             :   |           ! 1 CFURLGetFileSystemRepresentation  (in CoreFoundation) + 268  [0x1804859b8]
+    +                                             :   |           !   1 CFURLCreateStringWithFileSystemPath  (in CoreFoundation) + 292  [0x180484f9c]
+    +                                             :   |           !     1 _retainedComponentString  (in CoreFoundation) + 576  [0x180481680]
+    +                                             :   |           !       1 CFURLCreateStringByReplacingPercentEscapes  (in CoreFoundation) + 1340  [0x18047c878]
+    +                                             :   |           !         1 CFStringGetBytes  (in CoreFoundation) + 508  [0x18044deb0]
+    +                                             :   |           !           1 _platform_memmove  (in libsystem_platform.dylib) + 588  [0x1033132fc]
+    +                                             :   |           1 _CFReadBytesFromFile  (in CoreFoundation) + 176  [0x1803ddcec]
+    +                                             :   |             1 open  (in libsystem_kernel.dylib) + 60  [0x10329b984]
+    +                                             :   |               1 __open  (in libsystem_kernel.dylib) + 8  [0x103291588]
+    +                                             :   1 _CFBundleEnsureBundleExistsForImagePath  (in CoreFoundation) + 96  [0x1803b1ef0]
+    +                                             :     1 _CFBundleDlfcnCheckLoaded  (in CoreFoundation) + 104  [0x1803e3a78]
+    +                                             :       1 dyld4::APIs::dlopen_from(char const*, int, void*)  (in dyld_sim) + 344  [0x1035afb1c]
+    +                                             :         1 dyld4::APIs::dlopen_from(char const*, int, void*)::$_0::operator()() const  (in dyld_sim) + 184  [0x1035b4390]
+    +                                             :           1 dyld4::APIs::dlopen_from(char const*, int, void*)::$_0::operator()() const::'lambda'()::operator()() const  (in dyld_sim) + 280  [0x1035
+    +                                             :             1 dyld4::Loader::getLoader(Diagnostics&, dyld4::RuntimeState&, char const*, dyld4::Loader::LoadOptions const&)  (in dyld_sim) + 1148  [0
+    +                                             :               1 dyld4::SyscallDelegate::realpath(char const*, char*) const  (in dyld_sim) + 64  [0x1035b66c8]
+    +                                             :                 1 dyld3::open(char const*, int, int)  (in dyld_sim) + 48  [0x1035d8714]
+    +                                             :                   1 open_with_subsystem  (in dyld_sim) + 56  [0x1035e1188]
+    +                                             :                     1 open  (in dyld_sim) + 52  [0x1035c4930]
+    +                                             :                       1 open  (in dyld) + 40  [0x103456664]
+    +                                             :                         1 __open  (in dyld) + 8  [0x103459f70]
+    +                                             1 _CFBundleEnsureBundlesUpToDateWithHint  (in CoreFoundation) + 28  [0x1803b1918]
+    +                                               1 _CFBundleDYLDCopyLoadedImagePathsForHint  (in CoreFoundation) + 404  [0x1803e3708]
+    +                                                 1 strrchr  (in libsystem_c.dylib) + 16  [0x18015a16c]
+    374 Thread_135847: caulk.messenger.shared:17

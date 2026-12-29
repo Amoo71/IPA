@@ -1,0 +1,90 @@
+Analysis of sampling BrowserA (pid 33182) every 1 millisecond
+Process:         BrowserA [33182]
+Path:            /Users/USER/Library/Developer/CoreSimulator/Devices/8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F/data/Containers/Bundle/Application/4917A639-E0EC-4437-AD74-2884DE68AAFF/BrowserA.app/BrowserA
+Load Address:    0x100700000
+Identifier:      app.browsera.ios
+Version:         1.0 (1)
+Code Type:       ARM64
+Platform:        iOS Simulator
+Parent Process:  launchd_sim [2087]
+Target Type:     live task
+
+Date/Time:       2026-12-29 08:43:13.499 +0000
+Launch Time:     2026-12-29 08:42:00.971 +0000
+OS Version:      macOS 26.7.3 (25G342)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+----
+
+Call graph:
+    30 Thread_92745   DispatchQueue_1: com.apple.main-thread  (serial)
+    + 30 start  (in dyld) + 6992  [0x1017804e4]
+    +   30 start_sim  (in dyld_sim) + 20  [0x1015a70e4]
+    +     30 main  (in BrowserA) + 36  [0x1007a9260]  BrowserAApp.swift:0
+    +       30 static App.main()  (in SwiftUI) + 148  [0x1d2c5f094]
+    +         30 runApp<A>(_:)  (in SwiftUI) + 180  [0x1d2ecdd18]
+    +           30 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 164  [0x1d2ecdfa4]
+    +             30 UIApplicationMain  (in UIKitCore) + 120  [0x186b9f910]
+    +               30 -[UIApplication _run]  (in UIKitCore) + 776  [0x1864a54cc]
+    +                 30 GSEventRunModal  (in GraphicsServices) + 116  [0x1933599c0]
+    +                   30 _CFRunLoopRunSpecificWithOptions  (in CoreFoundation) + 496  [0x18041c904]
+    +                     30 __CFRunLoopRun  (in CoreFoundation) + 1128  [0x180421978]
+    +                       30 __CFRunLoopServiceMachPort  (in CoreFoundation) + 156  [0x1804227c0]
+    +                         30 mach_msg  (in libsystem_kernel.dylib) + 20  [0x10145cef0]
+    +                           30 mach_msg_overwrite  (in libsystem_kernel.dylib) + 484  [0x101464c44]
+    +                             30 mach_msg2_internal  (in libsystem_kernel.dylib) + 72  [0x10146de84]
+    +                               30 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x10145cb70]
+    30 Thread_92984: caulk.messenger.shared:17
+    + 30 thread_start  (in libsystem_pthread.dylib) + 8  [0x101659a34]
+    +   30 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x10165e63c]
+    +     30 caulk::thread_proxy<std::tuple<caulk::thread::attributes, void (caulk::concurrent::details::worker_thread::*)(), std::tuple<caulk::concurrent::details::worker_thread*>>>(void*)  (in caulk
+    +       30 caulk::concurrent::details::worker_thread::run()  (in caulk) + 28  [0x1bbf29dfc]
+    +         30 caulk::semaphore::timed_wait(double)  (in caulk) + 220  [0x1bbf220f8]
+    +           30 semaphore_wait_trap  (in libsystem_kernel.dylib) + 8  [0x10145caec]
+    30 Thread_92986: caulk.messenger.shared:high
+    + 30 thread_start  (in libsystem_pthread.dylib) + 8  [0x101659a34]
+    +   30 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x10165e63c]
+    +     30 caulk::thread_proxy<std::tuple<caulk::thread::attributes, void (caulk::concurrent::details::worker_thread::*)(), std::tuple<caulk::concurrent::details::worker_thread*>>>(void*)  (in caulk
+    +       30 caulk::concurrent::details::worker_thread::run()  (in caulk) + 28  [0x1bbf29dfc]
+    +         30 caulk::semaphore::timed_wait(double)  (in caulk) + 220  [0x1bbf220f8]
+    +           30 semaphore_wait_trap  (in libsystem_kernel.dylib) + 8  [0x10145caec]
+    30 Thread_93017: com.apple.uikit.eventfetch-thread
+    + 30 thread_start  (in libsystem_pthread.dylib) + 8  [0x101659a34]
+    +   30 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x10165e63c]
+    +     30 __NSThread__start__  (in Foundation) + 716  [0x181154edc]
+    +       30 -[UIEventFetcher threadMain]  (in UIKitCore) + 404  [0x1861d7ad4]
+    +         30 -[NSRunLoop(NSRunLoop) runUntilDate:]  (in Foundation) + 60  [0x18112fc68]
+    +           30 -[NSRunLoop(NSRunLoop) runMode:beforeDate:]  (in Foundation) + 208  [0x18112fa4c]
+    +             30 _CFRunLoopRunSpecificWithOptions  (in CoreFoundation) + 496  [0x18041c904]
+    +               30 __CFRunLoopRun  (in CoreFoundation) + 1128  [0x180421978]
+    +                 30 __CFRunLoopServiceMachPort  (in CoreFoundation) + 156  [0x1804227c0]
+    +                   30 mach_msg  (in libsystem_kernel.dylib) + 20  [0x10145cef0]
+    +                     30 mach_msg_overwrite  (in libsystem_kernel.dylib) + 484  [0x101464c44]
+    +                       30 mach_msg2_internal  (in libsystem_kernel.dylib) + 72  [0x10146de84]
+    +                         30 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x10145cb70]
+    30 Thread_93292: Log work queue
+    + 30 thread_start  (in libsystem_pthread.dylib) + 8  [0x101659a34]
+    +   30 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x10165e63c]
+    +     30 WTF::wtfThreadEntryPoint(void*)  (in JavaScriptCore) + 12  [0x19ab9b8c0]
+    +       30 WTF::Thread::entryPoint(WTF::Thread::NewThreadContext*)  (in JavaScriptCore) + 280  [0x19ab98258]
+    +         30 WTF::Detail::CallableWrapper<IPC::StreamConnectionWorkQueue::startProcessingThread()::$_0, void>::call()  (in WebKit) + 48  [0x18ee3cb44]
+    +           30 semaphore_wait_trap  (in libsystem_kernel.dylib) + 8  [0x10145caec]
+    30 Thread_94701: com.apple.UIKit.inProcessAnimationManager
+    + 30 thread_start  (in libsystem_pthread.dylib) + 8  [0x101659a34]
+    +   30 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x10165e63c]
+    +     30 __NSThread__start__  (in Foundation) + 716  [0x181154edc]
+    +       30 ???  (in UIKitCore)  load address 0x185289000 + 0x14b730  [0x1853d4730]
+    +         30 ???  (in UIKitCore)  load address 0x185289000 + 0x4a4494  [0x18572d494]
+    +           30 ???  (in UIKitCore)  load address 0x185289000 + 0x4a0634  [0x185729634]
+    +             30 _dispatch_semaphore_wait_slow  (in libdispatch.dylib) + 128  [0x1801883c0]
+    +               30 _dispatch_sema4_wait  (in libdispatch.dylib) + 24  [0x180187d60]
+    +                 30 semaphore_wait_trap  (in libsystem_kernel.dylib) + 8  [0x10145caec]
+    30 Thread_94750
+    + 30 start_wqthread  (in libsystem_pthread.dylib) + 8  [0x101659a28]
+    +   30 _pthread_wqthread  (in libsystem_pthread.dylib) + 364  [0x10165ac74]
+    +     30 __workq_kernreturn  (in libsystem_kernel.dylib) + 8  [0x10145e698]
+    30 Thread_96791
+    + 30 start_wqthread  (in libsystem_pthread.dylib) + 8  [0x101659a28]
+    +   30 _pthread_wqthread  (in libsystem_pthread.dylib) + 364  [0x10165ac74]
+    +     30 __workq_kernreturn  (in libsystem_kernel.dylib) + 8  [0x10145e698]
+    30 Thread_96830

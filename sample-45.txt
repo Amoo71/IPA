@@ -1,0 +1,90 @@
+Analysis of sampling BrowserA (pid 42689) every 1 millisecond
+Process:         BrowserA [42689]
+Path:            /Users/USER/Library/Developer/CoreSimulator/Devices/8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F/data/Containers/Bundle/Application/4917A639-E0EC-4437-AD74-2884DE68AAFF/BrowserA.app/BrowserA
+Load Address:    0x102c68000
+Identifier:      app.browsera.ios
+Version:         1.0 (1)
+Code Type:       ARM64
+Platform:        iOS Simulator
+Parent Process:  launchd_sim [2087]
+Target Type:     live task
+
+Date/Time:       2026-12-29 08:45:51.112 +0000
+Launch Time:     2026-12-29 08:45:34.350 +0000
+OS Version:      macOS 26.7.3 (25G342)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+
+Physical footprint:         78.9M
+Physical footprint (peak):  80.0M
+Idle exit:                  untracked
+----
+
+Call graph:
+    456 Thread_116452   DispatchQueue_1: com.apple.main-thread  (serial)
+    + 456 start  (in dyld) + 6992  [0x103b104e4]
+    +   456 start_sim  (in dyld_sim) + 20  [0x1039cb0e4]
+    +     456 main  (in BrowserA) + 36  [0x102d11260]  BrowserAApp.swift:0
+    +       456 static App.main()  (in SwiftUI) + 148  [0x1d2c5f094]
+    +         456 runApp<A>(_:)  (in SwiftUI) + 180  [0x1d2ecdd18]
+    +           456 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 164  [0x1d2ecdfa4]
+    +             456 UIApplicationMain  (in UIKitCore) + 120  [0x186b9f910]
+    +               456 -[UIApplication _run]  (in UIKitCore) + 776  [0x1864a54cc]
+    +                 456 GSEventRunModal  (in GraphicsServices) + 116  [0x1933599c0]
+    +                   456 _CFRunLoopRunSpecificWithOptions  (in CoreFoundation) + 496  [0x18041c904]
+    +                     449 __CFRunLoopRun  (in CoreFoundation) + 1128  [0x180421978]
+    +                     ! 449 __CFRunLoopServiceMachPort  (in CoreFoundation) + 156  [0x1804227c0]
+    +                     !   449 mach_msg  (in libsystem_kernel.dylib) + 20  [0x103c48ef0]
+    +                     !     449 mach_msg_overwrite  (in libsystem_kernel.dylib) + 484  [0x103c50c44]
+    +                     !       449 mach_msg2_internal  (in libsystem_kernel.dylib) + 72  [0x103c59e84]
+    +                     !         449 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x103c48b70]
+    +                     2 __CFRunLoopRun  (in CoreFoundation) + 760  [0x180421808]
+    +                     ! 2 __CFRunLoopDoSources0  (in CoreFoundation) + 220  [0x180422634]
+    +                     !   2 __CFRunLoopDoSource0  (in CoreFoundation) + 168  [0x180422ea4]
+    +                     !     2 __CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE0_PERFORM_FUNCTION__  (in CoreFoundation) + 24  [0x180422f5c]
+    +                     !       2 UC::DriverCore::continueProcessing()  (in UpdateCycle) + 80  [0x2343d22c0]
+    +                     !         2 schedulerStepScheduledMainSectionContinue  (in UIKitCore) + 56  [0x1863b6064]
+    +                     !           2 _UIUpdateSequenceRunNext  (in UIKitCore) + 120  [0x18590339c]
+    +                     !             2 __setupUpdateSequence_block_invoke_2  (in UIKitCore) + 372  [0x1863b5c0c]
+    +                     !               2 _UIApplicationFlushCATransaction  (in UIKitCore) + 48  [0x1864a3b50]
+    +                     !                 2 CA::Transaction::flush_as_runloop_observer(bool)  (in QuartzCore) + 68  [0x18cefa1a4]
+    +                     !                   2 CA::Transaction::commit()  (in QuartzCore) + 632  [0x18cef88f0]
+    +                     !                     2 CA::Context::commit_transaction(CA::Transaction*, double, double*)  (in QuartzCore) + 12652  [0x18cecdc04]
+    +                     !                       2 CA::Context::commit_transaction(CA::Transaction*, double, double*)  (in QuartzCore) + 13048,13440  [0x18cecdd90,0x18cecdf18]
+    +                     2 __CFRunLoopRun  (in CoreFoundation) + 1884  [0x180421c6c]
+    +                     ! 2 __CFRUNLOOP_IS_SERVICING_THE_MAIN_DISPATCH_QUEUE__  (in CoreFoundation) + 12  [0x180422a94]
+    +                     !   2 _dispatch_main_queue_callback_4CF  (in libdispatch.dylib) + 40  [0x180195890]
+    +                     !     2 _dispatch_main_queue_drain  (in libdispatch.dylib) + 1172  [0x180195d34]
+    +                     !       2 <deduplicated_symbol>  (in libdispatch.dylib) + 24  [0x1801bd748]
+    +                     !         2 _dispatch_client_callout  (in libdispatch.dylib) + 12  [0x1801a0e98]
+    +                     !           2 _dispatch_call_block_and_release  (in libdispatch.dylib) + 24  [0x1801866a0]
+    +                     !             1 ???  (in UIKitCore)  load address 0x185289000 + 0x14b730  [0x1853d4730]
+    +                     !             : 1 ???  (in UIKitCore)  load address 0x185289000 + 0x4a3958  [0x18572c958]
+    +                     !             :   1 ???  (in UIKitCore)  load address 0x185289000 + 0x1ea30  [0x1852a7a30]
+    +                     !             :     1 XCTAnimationDidStop  (in XCTAutomationSupport) + 20  [0x10519966c]
+    +                     !             :       1 -[UIViewAnimationStateAccessibility animationDidStop:finished:]  (in UIKit) + 280  [0x132b27d70]
+    +                     !             :         1 _UIAccessibilityBroadcastNotificationFunction  (in UIAccessibility) + 268  [0x1952ab33c]
+    +                     !             :           1 _os_log_impl  (in libsystem_trace.dylib) + 20  [0x1800b74e4]
+    +                     !             :             1 _os_log  (in libsystem_trace.dylib) + 156  [0x1800b4280]
+    +                     !             :               1 _os_log_impl_flatten_and_send  (in libsystem_trace.dylib) + 9820  [0x1800b68f4]
+    +                     !             :                 1 _os_log_impl_stream  (in libsystem_trace.dylib) + 524  [0x1800b6e94]
+    +                     !             :                   1 _os_activity_stream_reflect  (in libsystem_trace.dylib) + 336  [0x1800a605c]
+    +                     !             :                     1 dyld4::APIs::dyld_image_path_containing_address(void const*)  (in dyld_sim) + 68  [0x1039c3184]
+    +                     !             :                       1 dyld4::APIs::findImageMappedAt(void const*, dyld3::MachOLoaded const**, bool*, char const**, void const**, unsigned long long*, unsign
+    +                     !             :                         1 dyld4::RuntimeLocks::withLoadersReadLock(void () block_pointer)  (in dyld_sim) + 60  [0x1039d139c]
+    +                     !             :                           1 invocation function for block in dyld4::APIs::findImageMappedAt(void const*, dyld3::MachOLoaded const**, bool*, char const**, void
+    +                     !             :                             1 dyld4::JustInTimeLoader::contains(dyld4::RuntimeState&, void const*, void const**, unsigned long long*, unsigned char*) const  (
+    +                     !             :                               1 mach_o::UnsafeHeader::forEachSegment(void (mach_o::UnsafeHeader::SegmentInfo const&, bool&) block_pointer) const  (in dyld_sim
+    +                     !             :                                 1 mach_o::UnsafeHeader::forEachLoadCommand(void (load_command const*, bool&) block_pointer) const  (in dyld_sim) + 200  [0x103
+    +                     !             :                                   1 invocation function for block in mach_o::UnsafeHeader::forEachSegment(void (mach_o::UnsafeHeader::SegmentInfo const&, bool
+    +                     !             :                                     1 <deduplicated_symbol>  (in dyld_sim) + 36  [0x1039f6e38]
+    +                     !             1 _UIAXBroadcastMainThread  (in UIAccessibility) + 796  [0x1952aae80]
+    +                     !               1 _os_log_impl  (in libsystem_trace.dylib) + 20  [0x1800b74e4]
+    +                     !                 1 _os_log  (in libsystem_trace.dylib) + 156  [0x1800b4280]
+    +                     !                   1 _os_log_impl_flatten_and_send  (in libsystem_trace.dylib) + 9820  [0x1800b68f4]
+    +                     !                     1 _os_log_impl_stream  (in libsystem_trace.dylib) + 524  [0x1800b6e94]
+    +                     !                       1 _os_activity_stream_reflect  (in libsystem_trace.dylib) + 540  [0x1800a6128]
+    +                     !                         1 dispatch_block_perform  (in libdispatch.dylib) + 112  [0x18018b474]
+    +                     !                           1 _dispatch_block_invoke_direct  (in libdispatch.dylib) + 376  [0x18018b5fc]
+    +                     !                             1 _dispatch_client_callout  (in libdispatch.dylib) + 12  [0x1801a0e98]
+    +                     !                               1 ___os_activity_stream_reflect_block_invoke_2  (in libsystem_trace.dylib) + 36  [0x1800a6884]
