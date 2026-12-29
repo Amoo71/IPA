@@ -140,7 +140,7 @@ final class AddonStore {
                 }
             case .script:
                 for s in a.scripts {
-                    let pre = a.isUserScript == true ? "var baId = '\(a.key)';\n" + AddonParser.gmShim : ""
+                    let pre = a.isUserScript == true ? "var __baId = '\(a.key)';\n" + AddonParser.gmShim : ""
                     out.append(.init(code: only(s, pre + "\n" + s.code), atStart: s.atStart))
                 }
             case .style:

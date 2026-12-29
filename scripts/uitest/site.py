@@ -15,7 +15,7 @@ e = io.BytesIO()
 with zipfile.ZipFile(e, "w", zipfile.ZIP_DEFLATED) as z:
     z.writestr("manifest.json", '{"manifest_version":3,"name":"Test extension","version":"1.0","permissions":["storage","tabs"],"host_permissions":["<all_urls>"],"action":{"default_popup":"popup.html"},"background":{"service_worker":"bg.js"},"content_scripts":[{"matches":["<all_urls>"],"js":["c.js"]}]}')
     z.writestr("bg.js", "chrome.runtime.onMessage.addListener((m,s,r)=>{chrome.storage.local.set({n:1}).then(()=>chrome.storage.local.get('n')).then(v=>r('background '+v.n));return true})")
-    z.writestr("c.js", "chrome.runtime.sendMessage('hi',a=>{const d=document.createElement('h2');d.textContent='extension: '+a;document.body.prepend(d)})")
+    z.writestr("c.js", "const show=t=>{const d=document.createElement('h2');d.textContent='extension: '+t;document.body.prepend(d)};chrome.runtime.sendMessage('hi').then(a=>show('P '+a),e=>show('E '+e));setTimeout(()=>chrome.runtime.sendMessage('hi',a=>show('C '+a+' '+(chrome.runtime.lastError&&chrome.runtime.lastError.message))),2000)")
     z.writestr("popup.html", "<body style='font:20px sans-serif;padding:20px'><b>Popup works</b><script src=p.js></script>")
     z.writestr("p.js", "chrome.tabs.query({active:true,currentWindow:true}).then(t=>{const p=document.createElement('p');p.textContent='tab: '+(t[0]&&t[0].title);document.body.append(p)})")
 FILES = {

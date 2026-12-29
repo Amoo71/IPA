@@ -69,7 +69,8 @@
     if (p === '<all_urls>' || p === '*') return /^https?:/.test(u);
     if (p.length > 2 && p[0] === '/' && p[p.length - 1] === '/') { try { return new RegExp(p.slice(1, -1)).test(u); } catch(e){ return false; } }
     var r = p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/^\*:\/\//, 'https?://').replace(/^http\*:/, 'https?:').replace(/:\/\/\*\\\./, '://([^/]+\\.)?').replace(/\*/g, '.*');
-    try { return new RegExp('^' + r + '$', 'i').test(u); } catch(e){ return false; }
+    // a pattern without a port is for every port
+    try { r = new RegExp('^' + r + '$', 'i'); return r.test(u) || (!!location.port && r.test(u.replace(':' + location.port, ''))); } catch(e){ return false; }
   }
   Object.defineProperty(window, '__baMatch', {value: function(m, x){ return (!m.length || m.some(hit)) && !x.some(hit); }});
   function test(t){

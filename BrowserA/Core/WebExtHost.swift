@@ -101,6 +101,8 @@ final class WebExt: NSObject, WKWebExtensionControllerDelegate {
                 for m in e.allRequestedMatchPatterns { c.setPermissionStatus(.grantedExplicitly, for: m) }
                 try controller.load(c)
                 contexts[a.key] = c
+                if e.hasBackgroundContent { c.loadBackgroundContent { err in Note.add("extension background \(err?.localizedDescription ?? "loaded")") } }
+                if Note.on { Task { try? await Task.sleep(nanoseconds: 9_000_000_000); Note.add("extension errors \(c.errors)") } }
                 problems[a.key] = nil
             } catch { problems[a.key] = error.localizedDescription }
         }
@@ -108,6 +110,7 @@ final class WebExt: NSObject, WKWebExtensionControllerDelegate {
 
     func press(_ key: String) -> Bool {
         guard let c = contexts[key] else { return false }
+        Note.add("extension pressed")
         c.performAction(for: Self.tab(Browser.shared.current))
         return true
     }
@@ -152,6 +155,7 @@ final class WebExt: NSObject, WKWebExtensionControllerDelegate {
     }
 
     func webExtensionController(_ c: WKWebExtensionController, presentActionPopup a: WKWebExtension.Action, for x: WKWebExtensionContext, completionHandler: @escaping ((any Error)?) -> Void) {
+        Note.add("extension popup \(a.popupViewController != nil) on \(Dialogs.top.map { "\(type(of: $0))" } ?? "-")")
         guard let v = a.popupViewController else { completionHandler(nil); return }
         v.modalPresentationStyle = .pageSheet
         v.sheetPresentationController?.detents = [.medium(), .large()]
