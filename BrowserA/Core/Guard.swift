@@ -1,4 +1,12 @@
 import Foundation
+import os
+
+/// Notes for the interface test; silent for everyone else.
+enum Note {
+    static let on = ProcessInfo.processInfo.environment["BA_LOG"] == "1"
+    private static let log = Logger(subsystem: "app.browsera", category: "test")
+    static func add(_ s: @autoclosure () -> String) { if on { let t = s(); log.notice("BA: \(t, privacy: .public)") } }
+}
 
 /// Protection against taps and events that arrive faster than they can be handled. Nothing visible:
 /// the interface reacts at once, but only one request goes out, and with several quick wishes the last one wins.

@@ -216,6 +216,7 @@ final class ScriptRouter: NSObject, WKScriptMessageHandler {
     }
 
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        Note.add("message \(m.name) \(m.body)")
         guard let d = m.body as? [String: Any], let tab = m.webView.flatMap({ Browser.shared.tab(of: $0) }) else { return }
         if m.name == "baform" { Autofill.shared.message(d, tab, m.frameInfo) } else { tab.message(d, m.frameInfo) }
     }
@@ -227,7 +228,11 @@ final class ScriptReplies: NSObject, WKScriptMessageHandlerWithReply {
 
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) async -> (Any?, String?) {
         guard let d = m.body as? [String: Any] else { return (NSNull(), nil) }
-        if m.name == "bapk" { return (await Vault.shared.passkey(d, frame: m.frameInfo), nil) }
+        if m.name == "bapk" {
+            let r = await Vault.shared.passkey(d, frame: m.frameInfo)
+            Note.add("passkey \(d["op"] ?? "") → \(r["error"] ?? "ok") \(r["text"] ?? "")")
+            return (r, nil)
+        }
         switch d["op"] as? String {
         case "css": return (await DarkMode.css(d["u"] as? String ?? "") ?? NSNull(), nil)
         case "fix": return (await DarkMode.fix(for: d["h"] as? String ?? ""), nil)

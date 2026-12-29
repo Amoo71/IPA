@@ -28,6 +28,8 @@ jobs:
       - if: steps.bt.outputs.cache-hit != 'true'
         run: scripts/build-torrent.sh iphonesimulator 2>&1 | tail -20
       - name: Interface test
+        env:
+          ONLY: ${{ vars.BA_ONLY }}
         run: |
           python3 scripts/uitest/site.py 8932 > site.log 2>&1 &
           xcodegen generate --spec project-test.yml
@@ -42,7 +44,9 @@ jobs:
       - name: Keep pictures
         if: always()
         run: |
-          mkdir -p shots; cp xcodebuild.log site.log shots/ 2>/dev/null || true
+          mkdir -p shots; cp site.log shots/ 2>/dev/null || true
+          grep -E 'error:|Test Case' xcodebuild.log > shots/tests.txt || true
+          xcrun simctl spawn booted log show --last 40m --style compact --predicate 'eventMessage BEGINSWITH "BA: "' | cut -c1-600 | tail -3000 > shots/app.log || true
           cd shots && for f in *.png; do sips -Z 900 "$f" >/dev/null 2>&1 || true; done
           git init -q -b browsera-test && git add -A && git -c user.name=test -c user.email=test@localhost commit -qm shots
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" browsera-test

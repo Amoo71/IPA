@@ -7,6 +7,7 @@ final class UITests: XCTestCase {
 
     func start(_ args: [String] = []) {
         app.launchArguments = ["-ap.language", "en", "-ap.autoupdate", "0"] + args
+        app.launchEnvironment["BA_LOG"] = "1"
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
         sleep(2)
@@ -72,7 +73,7 @@ final class UITests: XCTestCase {
 
     func test4Game() {
         start(["-ap.gamepad", "1", "-ap.gamefps", "1"])
-        open(site + "/game"); sleep(12)
+        open(site + "/game"); sleep(3)
         shot("40-game-page")
         if tap("Play in full screen", wait: 8) || tap("Game mode", wait: 1) { sleep(4); shot("41-game")
             XCUIDevice.shared.orientation = .landscapeLeft; sleep(4); shot("42-game-landscape")

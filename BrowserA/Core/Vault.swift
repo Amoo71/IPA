@@ -131,6 +131,7 @@ final class Vault {
             problem = nil
             return true
         } catch {
+            Note.add("vault \(error)")
             problem = L("The vault can't be opened on this device. Import a backup to use it again.", "Der Tresor lässt sich auf diesem Gerät nicht öffnen. Importiere ein Backup, um ihn wieder zu nutzen.")
             return false
         }
