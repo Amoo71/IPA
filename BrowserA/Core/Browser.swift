@@ -148,7 +148,7 @@ final class Browser {
         // a running video goes on small instead of disappearing
         if miniID == id { endMini(restore: true) }
         else if old.playing, old.video?.pip != true, keepVideo || Appearance.shared.miniOnSwitch { startMini(old) }
-        else { Task { await old.snap() } }
+        else { old.snap() }
         next.lastUsed = Date()
         currentID = id
         collapsed = false

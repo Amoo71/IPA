@@ -45,7 +45,7 @@ struct SettingsView: View {
     }
 
     private func link<D: View>(_ title: String, _ icon: String, _ color: Color, value: String? = nil, @ViewBuilder destination: @escaping () -> D) -> some View {
-        NavigationLink { destination().navigationBarTitleDisplayMode(.inline) } label: {
+        NavigationLink { destination().sheetPage() } label: {
             HStack(spacing: 12) {
                 Image(systemName: icon).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white).frame(width: 29, height: 29)
                     .background(color.gradient, in: RoundedRectangle(cornerRadius: 7, style: .continuous))

@@ -143,8 +143,8 @@ struct BarView: View {
 @MainActor func tick() { if Appearance.shared.haptics { UIImpactFeedbackGenerator(style: .light).impactOccurred() } }
 @MainActor func openTabs() {
     let b = Browser.shared
+    b.current.snap()
     b.showTabs = true
-    Task { await b.current.snap() }
 }
 
 /// The screen's real edges (also inside views that ignore them).

@@ -79,8 +79,8 @@ struct PasswordsView: View {
             if query.isEmpty {
                 Section {
                     Label { VStack(alignment: .leading, spacing: 2) {
-                        Text(v.quantum ? L("Quantum-safe encryption", "Quantensichere Verschlüsselung") : L("Strong encryption", "Starke Verschlüsselung")).font(.subheadline.weight(.semibold))
-                        Text(v.quantum ? "AES-256-GCM · ML-KEM-768 + P-256 · Secure Enclave" : "AES-256-GCM · P-256 · Secure Enclave").font(.caption).foregroundStyle(.secondary)
+                        Text(v.quantum ? L("Quantum-safe encryption", "Quantensichere Verschlüsselung") : v.weak ? L("Basic protection", "Einfacher Schutz") : L("Strong encryption", "Starke Verschlüsselung")).font(.subheadline.weight(.semibold))
+                        Text(v.quantum ? "AES-256-GCM · ML-KEM-768 + P-256 · Secure Enclave" : v.weak ? L("AES-256-GCM. This installation can't use the Secure Enclave, only iOS' file encryption.", "AES-256-GCM. Diese Installation kann die Secure Enclave nicht nutzen, nur die Datei-Verschlüsselung von iOS.") : "AES-256-GCM · P-256 · Secure Enclave").font(.caption).foregroundStyle(.secondary)
                     } } icon: { Image(systemName: "lock.shield.fill").foregroundStyle(Appearance.shared.brandStyle) }
                     if twice > 0 { Label(L("\(twice) logins share a password", "\(twice) Logins haben dasselbe Passwort"), systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange) }
                 }

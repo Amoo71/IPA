@@ -224,6 +224,7 @@ final class Tab: Identifiable {
         guard let wv = web, let u = wv.url else { return }
         if !isPrivate, u != recorded { recorded = u; Places.shared.visited(u, wv.title ?? "") }
         if wv.pageZoom != SiteStore.shared.zoom(u) { zoom() }
+        Browser.shared.touch()
         color(wv)
     }
 
@@ -284,11 +285,12 @@ final class Tab: Identifiable {
         else if abs(d) > 24 { lastY = y; if y < s.contentSize.height - s.bounds.height - 10 { Browser.shared.collapse(d > 0) } }
     }
 
-    func snap() async {
+    /// Started at once, while the page is still on screen.
+    func snap() {
         guard let wv = web, wv.window != nil, failure == nil else { return }
         let c = WKSnapshotConfiguration()
         c.snapshotWidth = 220
         c.afterScreenUpdates = false
-        if let i = try? await wv.takeSnapshot(configuration: c) { snapshot = i }
+        wv.takeSnapshot(with: c) { [weak self] i, _ in if let i { self?.snapshot = i } }
     }
 }

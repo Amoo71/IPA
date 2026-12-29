@@ -51,6 +51,8 @@ final class Vault {
     /// "Quantum-safe" lock in use (iOS 26 with Secure Enclave).
     private(set) var quantum = false
 
+    /// Neither Secure Enclave nor keychain could be used.
+    private(set) var weak = false
     @ObservationIgnored private var never: [String] = []
     @ObservationIgnored private var key: SymmetricKey?
     @ObservationIgnored private var loaded = false
@@ -58,6 +60,7 @@ final class Vault {
     @ObservationIgnored private var leftAt: Date?
     @ObservationIgnored private let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     private var file: URL { dir.appendingPathComponent("vault.bin") }
+    private var plainFile: URL { dir.appendingPathComponent("vault.key") }
     private var slotFile: URL { dir.appendingPathComponent("vault.slot") }
 
     // MARK: Key
@@ -72,6 +75,13 @@ final class Vault {
             if slot.v == 1, let better = try? VaultCrypto.wrap(k), better.v == 2 { try? store(better) }     // iOS was updated: stronger lock
             return k
         }
+        if let raw = try? Data(contentsOf: plainFile), raw.count == 32 {
+            let k = SymmetricKey(data: raw)
+            key = k
+            // possible by now? then lock it properly
+            if let s = try? VaultCrypto.wrap(k), let back = try? VaultCrypto.unwrap(s), back == k { try store(s); try? FileManager.default.removeItem(at: plainFile) } else { weak = true }
+            return k
+        }
         if let raw = Self.keychain() { let k = SymmetricKey(data: raw); key = k; return k }
         guard !FileManager.default.fileExists(atPath: file.path) else { throw VaultError.noKey }      // never write over a vault we can't open
         let k = VaultCrypto.newKey()
@@ -79,7 +89,9 @@ final class Vault {
             try store(slot)
             quantum = slot.v == 2
         } else {
-            guard Self.keychain(set: k.withUnsafeBytes { Data($0) }) != nil else { throw VaultError.noKey }
+            let raw = k.withUnsafeBytes { Data($0) }
+            // some sideloading setups allow neither enclave nor keychain: then iOS' own file encryption is all there is, and the app says so
+            if Self.keychain(set: raw) == nil { try raw.write(to: plainFile, options: [.atomic, .completeFileProtection]); weak = true }
         }
         key = k
         return k
@@ -135,6 +147,7 @@ final class Vault {
         let fm = FileManager.default
         try? fm.moveItem(at: file, to: dir.appendingPathComponent("vault-old-\(Int(Date().timeIntervalSince1970)).bin"))
         try? fm.removeItem(at: slotFile)
+        try? fm.removeItem(at: plainFile)
         key = nil; loaded = false; logins = []; passkeys = []; never = []
         _ = load()
     }

@@ -35,7 +35,7 @@ jobs:
           xcrun simctl boot $D || true; xcrun simctl bootstatus $D
           set -o pipefail
           xcodebuild test -project BrowserA.xcodeproj -scheme Test -configuration Release -destination "id=$D" -resultBundlePath out.xcresult \
-            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO 2>&1 | tee xcodebuild.log | grep -E "error:|Test Case|passed|failed|BUILD|Undefined" || true
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES 2>&1 | tee xcodebuild.log | grep -E "error:|Test Case|passed|failed|BUILD|Undefined" || true
           xcrun xcresulttool export attachments --path out.xcresult --output-path shots || true
           mkdir -p shots/crash; cp ~/Library/Logs/DiagnosticReports/BrowserA* shots/crash/ 2>/dev/null || true
           ls shots | head -80

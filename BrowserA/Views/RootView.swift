@@ -118,7 +118,7 @@ struct RootView: View {
         switch look.strip {
         case .black: Color.black
         case .theme: Color.clear
-        case .auto: if look.glassPages { Color.black.opacity(0.18) } else { (tab.tint ?? .black).animation(.smooth, value: tab.tint) }
+        case .auto: if look.glassPages { Color.black.opacity(0.18) } else { (tab.tint ?? (DarkMode.active(tab.url) ? Color(cssHex: look.darkBg) ?? .black : .black)).animation(.smooth, value: tab.tint) }
         }
     }
 

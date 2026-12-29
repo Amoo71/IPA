@@ -5,16 +5,12 @@ import WebKit
 /// Common frame of all sheets.
 struct SheetHost: View {
     let sheet: Panels.Sheet
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            content
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Done", "Fertig")) { dismiss() } } }
+            content.sheetPage()
         }
         .tint(Color.brand)
-        .foregroundStyle(.primary)
         .preferredColorScheme(.dark)
         .presentationDetents(sheet == .menu || sheet == .site ? [.medium, .large] : [.large])
         .presentationDragIndicator(.visible)
@@ -37,6 +33,14 @@ struct SheetHost: View {
     }
 }
 
+extension View {
+    /// Small title and "Done" on every page of a sheet, also deeper ones.
+    func sheetPage() -> some View {
+        navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Done", "Fertig")) { Panels.shared.sheet = nil } } }
+    }
+}
+
 @MainActor private func close() { Panels.shared.sheet = nil }
 
 // MARK: - Menu
@@ -54,7 +58,7 @@ struct MenuView: View {
                         SiteIcon(url: t.url, title: t.name, size: 40, radius: 10)
                         VStack(alignment: .leading, spacing: 2) { Text(t.name).font(.headline).lineLimit(1); Text(t.host).font(.caption).foregroundStyle(.secondary) }
                         Spacer()
-                        NavigationLink { SiteView(url: t.url) } label: { Image(systemName: "slider.horizontal.3").font(.title3) }.accessibilityLabel(L("Site settings", "Website-Einstellungen"))
+                        NavigationLink { SiteView(url: t.url).sheetPage() } label: { Image(systemName: "slider.horizontal.3").font(.title3) }.accessibilityLabel(L("Site settings", "Website-Einstellungen"))
                     }
                     grid {
                         tile("arrow.clockwise", L("Reload", "Neu laden")) { t.reload(); close() }
@@ -101,7 +105,7 @@ struct MenuView: View {
                     nav("puzzlepiece.extension.fill", "Add-ons", badge: AddonStore.shared.enabledCount) { AddonsView() }
                     nav("sparkles", "Cleaner") { CleanerView() }
                 }
-                NavigationLink { SettingsView() } label: { wide("paintpalette.fill", L("Customize & settings", "Anpassen & Einstellungen"), .white.opacity(0.08)) }.buttonStyle(BubbleButtonStyle())
+                NavigationLink { SettingsView().sheetPage() } label: { wide("paintpalette.fill", L("Customize & settings", "Anpassen & Einstellungen"), .white.opacity(0.08)) }.buttonStyle(BubbleButtonStyle())
                 Button { close(); later { Task { await Cleaner.shared.nuke() } } } label: { wide("flame.fill", "Nuke", .red.opacity(0.28)) }.buttonStyle(BubbleButtonStyle())
             }
             .padding(18)
@@ -124,7 +128,7 @@ struct MenuView: View {
         .contentShape(Rectangle())
     }
     private func tile(_ i: String, _ t: String, on: Bool = false, _ f: @escaping () -> Void) -> some View { Button { tick(); f() } label: { face(i, t, on: on) }.buttonStyle(BubbleButtonStyle()) }
-    private func nav<D: View>(_ i: String, _ t: String, badge: Int = 0, @ViewBuilder _ d: @escaping () -> D) -> some View { NavigationLink { d() } label: { face(i, t, badge: badge) }.buttonStyle(BubbleButtonStyle()) }
+    private func nav<D: View>(_ i: String, _ t: String, badge: Int = 0, @ViewBuilder _ d: @escaping () -> D) -> some View { NavigationLink { d().sheetPage() } label: { face(i, t, badge: badge) }.buttonStyle(BubbleButtonStyle()) }
     private func wide(_ i: String, _ t: String, _ c: Color) -> some View { Label(t, systemImage: i).font(.headline).frame(maxWidth: .infinity).frame(height: 52).background(c, in: Capsule()).contentShape(Capsule()) }
 }
 

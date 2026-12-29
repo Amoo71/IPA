@@ -25,10 +25,16 @@ final class UITests: XCTestCase {
 
     func menu(_ n: String) { tap("Menu"); app.swipeUp(); sleep(1); tap(n); sleep(1) }
 
+    /// The first page and the first HTTPS connection of a fresh simulator take ages.
+    func test0Warm() {
+        start(); open("https://example.com"); _ = app.webViews.staticTexts.firstMatch.waitForExistence(timeout: 120)
+        open("https://threejs.org/"); sleep(15); shot("00-warm")
+    }
+
     func test1Start() {
         start()
         shot("01-start")
-        tap("Search or address")
+        tap("Search or address"); sleep(3)
         shot("02-search")
         app.typeText("127.0.0.1:8932/light\n"); sleep(4)
         shot("03-light-darkened")
@@ -49,13 +55,13 @@ final class UITests: XCTestCase {
         open(site + "/light"); open("https://example.com"); open("https://en.wikipedia.org/wiki/Liquid"); sleep(3)
         shot("20-wikipedia")
         tap("Tabs"); sleep(1); shot("21-tabs")
-        app.terminate(); start(); sleep(4); shot("22-restored")
+        sleep(3); app.terminate(); start(); sleep(6); shot("22-restored")
         XCTAssertTrue(app.state == .runningForeground)
     }
 
     func test3Video() {
         start()
-        open(site + "/video"); sleep(6)
+        open(site + "/video"); sleep(12)
         shot("30-video-page")
         if tap("Player") { sleep(2); shot("31-player"); XCUIDevice.shared.orientation = .landscapeLeft; sleep(3); app.tap(); sleep(1); shot("32-player-landscape"); XCUIDevice.shared.orientation = .portrait; sleep(3)
             app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.3)).tap(); sleep(1); shot("33-player-tap")
@@ -66,7 +72,7 @@ final class UITests: XCTestCase {
 
     func test4Game() {
         start(["-ap.gamepad", "1", "-ap.gamefps", "1"])
-        open(site + "/game"); sleep(5)
+        open(site + "/game"); sleep(12)
         shot("40-game-page")
         if tap("Play in full screen", wait: 8) || tap("Game mode", wait: 1) { sleep(4); shot("41-game")
             XCUIDevice.shared.orientation = .landscapeLeft; sleep(4); shot("42-game-landscape")
