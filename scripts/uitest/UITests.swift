@@ -135,6 +135,17 @@ final class UITests: XCTestCase {
         XCTAssertTrue(app.state == .runningForeground)
     }
 
+    func test9Addons() {
+        app.launchEnvironment["BA_ADDONS"] = ["ext.zip", "style.user.css", "yes.user.js", "no.user.js"].map { site + "/" + $0 }.joined(separator: " ")
+        start(); sleep(12); app.launchEnvironment["BA_ADDONS"] = nil
+        open(site + "/light"); sleep(5); shot("90-addons")
+        menu("Add-ons"); shot("91-addon-list")
+        let b = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'menu' OR label CONTAINS[c] 'ellipsis' OR label CONTAINS[c] 'Test extension'")).firstMatch
+        if b.exists { b.tap(); sleep(3); shot("92-popup") }
+        app.terminate(); start(); open(site + "/light"); sleep(5); shot("93-after-restart")
+        app.terminate(); start(["-ap.autoupdate", "<false/>"]); menu("Customize & settings"); app.buttons["Wallpaper"].firstMatch.tap(); sleep(10); shot("94-wallpaper")
+    }
+
     func test8Looks() {
         start(["-ap.barstyle", "dockedTop", "-ap.theme", "lava", "-ap.glasspages", "<true/>", "-ap.darkwhen", "off"])
         shot("80-docked-top"); open("https://example.com"); shot("81-glass-page")

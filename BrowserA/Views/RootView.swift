@@ -65,6 +65,13 @@ struct RootView: View {
         .onChange(of: look.btUpKB + look.btDownKB + look.btActive + (look.btSeed ? 1_000_000 : 0)) { _, _ in Torrents.shared.limits() }
         .onChange(of: phase) { _, p in changed(p) }
         .task {
+            if Note.on, let l = ProcessInfo.processInfo.environment["BA_ADDONS"] {
+                for u in l.split(separator: " ").compactMap({ URL(string: String($0)) }) {
+                    do { let a = try await AddonStore.shared.importURL(u); Note.add("addon \(a.name) \(a.kind) \(a.note ?? "")") } catch { Note.add("addon failed \(u) \(error)") }
+                }
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                for a in AddonStore.shared.addons { Note.add("addon \(a.name) running \(WebExtHost.running(a.key)) \(WebExtHost.problem(a.key) ?? "")") }
+            }
             if AddonStore.shared.enabledCount > 0 { WebExtHost.sync() }
             Torrents.shared.start()
             if look.autoUpdate, Updater.supported { await Updater.shared.checkAndPrepare(autoInstall: look.autoInstallUpdates) }

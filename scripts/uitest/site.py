@@ -11,6 +11,19 @@ import io, zipfile, random, re
 b = io.BytesIO()
 with zipfile.ZipFile(b, "w") as z: z.writestr("a.txt", "hallo"); z.writestr("b.bin", random.Random(2).randbytes(24_000_000))
 BIG = b.getvalue()
+e = io.BytesIO()
+with zipfile.ZipFile(e, "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr("manifest.json", '{"manifest_version":3,"name":"Test extension","version":"1.0","permissions":["storage","tabs"],"host_permissions":["<all_urls>"],"action":{"default_popup":"popup.html"},"background":{"service_worker":"bg.js"},"content_scripts":[{"matches":["<all_urls>"],"js":["c.js"]}]}')
+    z.writestr("bg.js", "chrome.runtime.onMessage.addListener((m,s,r)=>{chrome.storage.local.set({n:1}).then(()=>chrome.storage.local.get('n')).then(v=>r('background '+v.n));return true})")
+    z.writestr("c.js", "chrome.runtime.sendMessage('hi',a=>{const d=document.createElement('h2');d.textContent='extension: '+a;document.body.prepend(d)})")
+    z.writestr("popup.html", "<body style='font:20px sans-serif;padding:20px'><b>Popup works</b><script src=p.js></script>")
+    z.writestr("p.js", "chrome.tabs.query({active:true,currentWindow:true}).then(t=>{const p=document.createElement('p');p.textContent='tab: '+(t[0]&&t[0].title);document.body.append(p)})")
+FILES = {
+    "/ext.zip": ("application/zip", e.getvalue()),
+    "/style.user.css": ("text/css", b'/* ==UserStyle==\n@name Test style\n==/UserStyle== */\n@-moz-document domain("127.0.0.1") { h1 { color: #ff3bd4 !important; outline: 4px solid #ff3bd4 } }\n@-moz-document domain("example.com") { h1 { display: none !important } }'),
+    "/yes.user.js": ("text/javascript", b"// ==UserScript==\n// @name Yes\n// @match http://127.0.0.1/*\n// ==/UserScript==\nconst h=document.createElement('h3');h.textContent='userscript ok';document.body.prepend(h)"),
+    "/no.user.js": ("text/javascript", b"// ==UserScript==\n// @name No\n// @match https://example.com/*\n// ==/UserScript==\nconst h=document.createElement('h3');h.textContent='WRONG SITE';document.body.prepend(h)"),
+}
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     def do_GET(self):
@@ -23,6 +36,9 @@ class H(BaseHTTPRequestHandler):
             try: self.wfile.write(BIG[a:e + 1])
             except OSError: pass
             return
+        if self.path in FILES:
+            t, d = FILES[self.path]
+            self.send_response(200); self.send_header("Content-Type", t); self.send_header("Content-Length", str(len(d))); self.end_headers(); self.wfile.write(d); return
         h = P.get(self.path); c = 200 if h else 404
         d = ("<!doctype html>" + (h or "none")).encode()
         self.send_response(c); self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Content-Length", str(len(d))); self.end_headers(); self.wfile.write(d)
