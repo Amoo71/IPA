@@ -46,7 +46,7 @@ final class Browser {
     func start() {
         ScriptRouter.shared.connect(scripts)
         PageScripts.install(on: scripts)
-        if Appearance.shared.restoreTabs { restore() }
+        if Appearance.shared.restoreTabs, !Note.fresh { restore() }
         _ = Net.shared
     }
 

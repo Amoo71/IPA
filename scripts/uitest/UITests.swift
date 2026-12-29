@@ -5,7 +5,8 @@ final class UITests: XCTestCase {
     let site = "http://127.0.0.1:8932"
     override func setUp() { continueAfterFailure = true; XCUIDevice.shared.orientation = .portrait }
 
-    func start(_ args: [String] = []) {
+    func start(_ args: [String] = [], keep: Bool = false) {
+        app.launchEnvironment["BA_FRESH"] = keep ? "0" : "1"
         app.launchArguments = ["-ap.language", "en", "-ap.autoupdate", "0"] + args
         app.launchEnvironment["BA_LOG"] = "1"
         app.launch()
@@ -57,7 +58,7 @@ final class UITests: XCTestCase {
         open(site + "/light"); app.swipeUp(); sleep(1); shot("04-collapsed"); app.swipeDown(); sleep(1); shot("05-expanded"); open("https://example.com"); open("https://en.wikipedia.org/wiki/Liquid"); sleep(3)
         shot("20-wikipedia")
         tap("Tabs"); sleep(1); shot("21-tabs")
-        sleep(3); app.terminate(); start(); sleep(6); shot("22-restored")
+        sleep(3); app.terminate(); start(keep: true); sleep(6); shot("22-restored")
         XCTAssertTrue(app.state == .runningForeground)
     }
 

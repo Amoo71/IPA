@@ -292,7 +292,7 @@ struct TabsView: View {
                     Color.clear.frame(height: 90)
                 }
                 .scrollIndicators(.hidden)
-                .onAppear { proxy.scrollTo(b.currentID, anchor: .center) }
+                .onAppear { proxy.scrollTo(b.currentID) }
             }
             .safeAreaInset(edge: .top) {
                 HStack(spacing: 10) {

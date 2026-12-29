@@ -4,6 +4,7 @@ import os
 /// Notes for the interface test; silent for everyone else.
 enum Note {
     static let on = ProcessInfo.processInfo.environment["BA_LOG"] == "1"
+    static let fresh = ProcessInfo.processInfo.environment["BA_FRESH"] == "1"
     private static let log = Logger(subsystem: "app.browsera", category: "test")
     static func add(_ s: @autoclosure () -> String) { if on { let t = s(); log.notice("BA: \(t, privacy: .public)") } }
 }

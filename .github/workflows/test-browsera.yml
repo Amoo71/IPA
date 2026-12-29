@@ -49,6 +49,7 @@ jobs:
           mkdir -p shots; cp site.log shots/ 2>/dev/null || true
           grep -E 'error:|Test Case' xcodebuild.log > shots/tests.txt || true
           xcrun simctl spawn booted log show --last 40m --style compact --predicate 'eventMessage BEGINSWITH "BA: "' | cut -c1-600 | tail -3000 > shots/app.log || true
+          find shots -type f ! -name "*.png" ! -name "*.log" ! -name "*.txt" ! -name manifest.json -delete
           cd shots && for f in *.png; do sips -Z 900 "$f" >/dev/null 2>&1 || true; done
           git init -q -b browsera-test && git add -A && git -c user.name=test -c user.email=test@localhost commit -qm shots
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" browsera-test
