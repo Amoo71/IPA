@@ -49,7 +49,6 @@ struct RootView: View {
                 if locked, tab.isPrivate { lockScreen }
                 if covered, tab.isPrivate { Color.black.ignoresSafeArea() }
                 if !Note.x("t") { ToastView() }
-                if Note.x("v") { EmptyView() } 
             }
         }
         .ignoresSafeArea(.keyboard, edges: Note.x("e") ? [] : .all)

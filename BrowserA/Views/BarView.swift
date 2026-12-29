@@ -280,6 +280,7 @@ struct PageExtras: View {
             }
         }
         .font(.subheadline.weight(.semibold))
+        .frame(maxWidth: .infinity)
         .padding(.bottom, look.barStyle.top ? 10 : BarView.height + max(8, SafeArea.bottom * 0.6) + look.barOffset + 10)
         .ignoresSafeArea(.container, edges: .bottom)
         .animation(look.spring, value: video)

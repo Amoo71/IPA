@@ -177,15 +177,17 @@ struct VaultCards: View {
         let a = Autofill.shared, v = Vault.shared
         let on = v.ask != nil || a.choosing != nil || a.save != nil
         ZStack(alignment: .bottom) {
+            Color.clear.allowsHitTesting(false)            // always as big as the screen, so nothing grows out of a zero-size frame
             if v.ask != nil || a.choosing != nil { Color.black.opacity(0.45).ignoresSafeArea().onTapGesture { v.ask?.answer(nil, false); a.choosing = nil }.transition(.opacity) }
-            Group {
-                if let q = v.ask { passkey(q) } else if let l = a.choosing { choose(l) } else if let s = a.save { save(s) }
+            if on {
+                Group {
+                    if let q = v.ask { passkey(q) } else if let l = a.choosing { choose(l) } else if let s = a.save { save(s) }
+                }
+                .frame(maxWidth: 460).padding(.horizontal, 14)
+                .padding(.bottom, (v.ask == nil && a.choosing == nil && !look.barStyle.top) ? BarView.height + 24 : 12)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            .frame(maxWidth: 460).padding(.horizontal, 14)
-            .padding(.bottom, (v.ask == nil && a.choosing == nil && !look.barStyle.top) ? BarView.height + 24 : 12)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
         }
-        .frame(maxHeight: .infinity, alignment: .bottom)
         .animation(look.spring, value: on)
     }
 

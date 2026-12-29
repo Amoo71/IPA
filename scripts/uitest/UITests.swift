@@ -7,7 +7,7 @@ final class UITests: XCTestCase {
 
     /// Which part breaks animations?
     func testX() {
-        for (n, x, a) in [("none", "", [String]()), ("noglass", "d", []), ("nosafe", "a", []), ("noedges", "b", []), ("noboard", "e", []), ("nocards", "vt", []), ("oled", "", ["-ap.theme", "oled"]), ("all", "dabevt", ["-ap.theme", "oled"])] {
+        for (n, x, a) in [("none", "", [String]()), ("nocards", "v", []), ("notoast", "t", []), ("neither", "vt", []), ("none2", "", [])] {
             app.launchEnvironment["BA_X"] = x
             start(a); tap("Search or address"); sleep(3); shot("x-\(n)"); app.terminate()
         }

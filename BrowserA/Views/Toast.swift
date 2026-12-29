@@ -24,7 +24,8 @@ final class Toast {
 struct ToastView: View {
     var body: some View {
         let m = Toast.shared.message
-        VStack {
+        ZStack(alignment: .top) {
+            Color.clear
             if let m {
                 Label { Text(m.text).lineLimit(2) } icon: { Image(systemName: m.icon).foregroundStyle(Appearance.shared.brandStyle) }
                     .font(.subheadline.weight(.semibold))
@@ -35,7 +36,6 @@ struct ToastView: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .id(m.id)
             }
-            Spacer()
         }
         .padding(.top, 6)
         .animation(.spring(duration: 0.4, bounce: 0.25), value: m)
